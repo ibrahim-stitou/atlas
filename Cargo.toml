@@ -18,6 +18,7 @@ lumen-core = { path = "crates/lumen-core" }
 lumen-claude = { path = "crates/lumen-claude" }
 lumen-term = { path = "crates/lumen-term" }
 lumen-git = { path = "crates/lumen-git" }
+lumen-lsp = { path = "crates/lumen-lsp" }
 
 [profile.release]
 codegen-units = 1

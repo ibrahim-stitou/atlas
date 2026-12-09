@@ -1,0 +1,184 @@
+//! Transport LSP : lance un serveur de langage et échange des messages JSON-RPC
+//! encadrés par `Content-Length` sur stdin/stdout. Le protocole lui-même
+//! (initialize, complétion, diagnostics…) est géré côté interface.
+
+use std::ffi::OsString;
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::Mutex;
+
+pub struct Server {
+    child: Child,
+    stdin: Mutex<ChildStdin>,
+}
+
+impl Server {
+    /// Lance `command` dans `cwd` ; `on_message` reçoit chaque message JSON, `on_exit` la fin du flux.
+    pub fn spawn(
+        command: &Path,
+        args: &[String],
+        cwd: &Path,
+        on_message: impl Fn(String) + Send + 'static,
+        on_exit: impl FnOnce() + Send + 'static,
+    ) -> io::Result<Self> {
+        let mut cmd = Command::new(command);
+        cmd.args(args)
+            .current_dir(cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = cmd.spawn()?;
+        let stdin = child.stdin.take().expect("stdin");
+        let stdout = child.stdout.take().expect("stdout");
+        std::thread::Builder::new()
+            .name("lsp-reader".into())
+            .spawn(move || {
+                let mut reader = BufReader::new(stdout);
+                while let Ok(Some(message)) = read_message(&mut reader) {
+                    on_message(message);
+                }
+                on_exit();
+            })?;
+        Ok(Self {
+            child,
+            stdin: Mutex::new(stdin),
+        })
+    }
+
+    pub fn send(&self, message: &str) -> io::Result<()> {
+        let mut stdin = self.stdin.lock().unwrap_or_else(|e| e.into_inner());
+        write_message(&mut *stdin, message)
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+pub fn write_message(out: &mut impl Write, message: &str) -> io::Result<()> {
+    write!(out, "Content-Length: {}\r\n\r\n", message.len())?;
+    out.write_all(message.as_bytes())?;
+    out.flush()
+}
+
+/// Lit un message ; `None` en fin de flux.
+pub fn read_message(reader: &mut impl BufRead) -> io::Result<Option<String>> {
+    let mut length = None;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 {
+            return Ok(None);
+        }
+        let header = line.trim_end();
+        if header.is_empty() {
+            if length.is_some() {
+                break;
+            }
+            continue;
+        }
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse::<usize>().ok();
+        }
+    }
+    let mut body = vec![0; length.unwrap_or(0)];
+    reader.read_exact(&mut body)?;
+    Ok(Some(String::from_utf8_lossy(&body).into_owned()))
+}
+
+/// Cherche un exécutable dans le PATH (avec les extensions de PATHEXT sous Windows).
+pub fn which(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let exts: Vec<OsString> = if cfg!(windows) {
+        let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+        pathext
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(OsString::from)
+            .collect()
+    } else {
+        vec![OsString::new()]
+    };
+    std::env::split_paths(&path).find_map(|dir| {
+        exts.iter().find_map(|ext| {
+            let mut file = dir.join(name).into_os_string();
+            file.push(ext);
+            let file = PathBuf::from(file);
+            file.is_file().then_some(file)
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn framing_roundtrip() {
+        let mut buf = Vec::new();
+        write_message(&mut buf, r#"{"id":1,"texte":"é"}"#).unwrap();
+        write_message(&mut buf, "{}").unwrap();
+        let mut reader = Cursor::new(buf);
+        assert_eq!(
+            read_message(&mut reader).unwrap().as_deref(),
+            Some(r#"{"id":1,"texte":"é"}"#)
+        );
+        assert_eq!(read_message(&mut reader).unwrap().as_deref(), Some("{}"));
+        assert_eq!(read_message(&mut reader).unwrap(), None);
+    }
+
+    #[test]
+    fn extra_headers_are_ignored() {
+        let raw = "Content-Type: application/vscode-jsonrpc\r\ncontent-length: 2\r\n\r\n{}";
+        assert_eq!(
+            read_message(&mut Cursor::new(raw)).unwrap().as_deref(),
+            Some("{}")
+        );
+    }
+
+    /// Échange réel avec rust-analyzer : `cargo test -p lumen-lsp -- --ignored`.
+    #[test]
+    #[ignore]
+    fn initialize_rust_analyzer() {
+        use std::sync::mpsc;
+        let command = which("rust-analyzer").expect("rust-analyzer dans le PATH");
+        let (tx, rx) = mpsc::channel();
+        let server = Server::spawn(
+            &command,
+            &[],
+            &std::env::temp_dir(),
+            move |m| tx.send(m).unwrap(),
+            || {},
+        )
+        .unwrap();
+        server
+            .send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#)
+            .unwrap();
+        let reply = rx
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .expect("réponse à initialize");
+        assert!(
+            reply.contains(r#""id":1"#) && reply.contains("capabilities"),
+            "{reply}"
+        );
+    }
+
+    #[test]
+    fn finds_git_in_path() {
+        assert!(which("git").is_some());
+        assert!(which("introuvable-lumen-xyz").is_none());
+    }
+}
