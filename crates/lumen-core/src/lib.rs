@@ -1,6 +1,7 @@
-//! Cœur de Lumen : système de fichiers, recherche et surveillance du workspace.
+//! Cœur de Lumen : système de fichiers, opérations de l'explorateur, recherche et surveillance.
 
 pub mod fs;
+pub mod ops;
 pub mod search;
 pub mod watch;
 
