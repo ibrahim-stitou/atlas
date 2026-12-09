@@ -12,6 +12,7 @@ import { indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { baselines, gitGutter } from "./gitGutter";
 import { fs } from "./ipc";
 import { loadLanguage } from "./languages";
 import { baseName, norm } from "./paths";
@@ -84,6 +85,10 @@ function extensions() {
     indentation.of(indentationExt()),
     wrapping.of(wrappingExt()),
     fontSize.of(fontSizeExt()),
+    gitGutter(() => {
+      const path = activePath();
+      return path ? baselines.get(norm(path)) : null;
+    }),
     EditorView.updateListener.of((u) => {
       const path = activePath();
       if (!path) return;

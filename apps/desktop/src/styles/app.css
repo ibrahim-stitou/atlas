@@ -168,3 +168,41 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 /* Barre d'état : éléments cliquables */
 .status-item { background: none; border: none; padding: 0 4px; font-size: 11px; border-radius: 3px; }
 .status-item:hover { background: var(--bg-hover); color: var(--fg-strong); }
+
+/* Git : vue de contrôle de code source */
+.scm { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: auto; height: 100%; }
+.scm-header { display: flex; align-items: center; gap: 4px; }
+.scm-header button { padding: 0 6px; }
+.scm-branch { background: none; border: none; font-weight: 600; color: var(--fg-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scm-message {
+  resize: vertical; min-height: 54px; background: var(--bg); color: var(--fg-strong); border: 1px solid var(--border);
+  border-radius: 4px; padding: 6px; font: inherit;
+}
+.scm-message:focus { outline: none; border-color: var(--accent); }
+.scm-commit { width: 100%; }
+.scm-group { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; text-transform: uppercase; opacity: 0.8; }
+.scm-group button { background: none; border: none; padding: 0 4px; }
+.scm-group .count { background: var(--bg-hover); border-radius: 8px; padding: 0 6px; }
+.scm-file { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 4px; border-radius: 3px; cursor: pointer; }
+.scm-file:hover { background: var(--bg-hover); }
+.scm-file.deleted .scm-name { text-decoration: line-through; }
+.scm-name { white-space: nowrap; }
+.scm-dir { flex: 1; min-width: 0; opacity: 0.55; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scm-actions { display: none; gap: 2px; }
+.scm-file:hover .scm-actions { display: flex; }
+.scm-actions button { background: none; border: none; padding: 0 4px; }
+.git-letter { width: 12px; text-align: center; font-weight: 600; font-size: 11px; }
+.git-M, .tree-row[data-git="M"] { color: #e2c08d; }
+.git-A, .git-U, .tree-row[data-git="A"], .tree-row[data-git="U"] { color: #73c991; }
+.git-D, .tree-row[data-git="D"] { color: #c74e39; }
+.git-R, .tree-row[data-git="R"] { color: #4fc1ff; }
+.git-conflict, .tree-row[data-git="!"] { color: #e4676b; }
+.sidebar-switch .badge { margin-left: 4px; background: var(--accent); color: #fff; border-radius: 8px; padding: 0 5px; font-size: 10px; }
+
+/* Gouttière Git de l'éditeur */
+.cm-git-gutter { width: 3px; margin-right: 2px; }
+.cm-git-gutter .cm-gutterElement { padding: 0; }
+.cm-git-added, .cm-git-modified { height: 100%; width: 3px; }
+.cm-git-added { background: #2ea043; }
+.cm-git-modified { background: #0078d4; }
+.cm-git-deleted { width: 0; height: 0; border-left: 4px solid #f85149; border-top: 4px solid transparent; border-bottom: 4px solid transparent; margin-top: -4px; }

@@ -13,6 +13,7 @@ import {
   startRename,
 } from "../lib/explorer";
 import { fs, type Entry } from "../lib/ipc";
+import { fileStates } from "../lib/git";
 import { norm } from "../lib/paths";
 import { affects, fsChange, mergeEntries, notifyChanged } from "../lib/project";
 import { activePath, openFile, setError, workspace } from "../lib/workspace";
@@ -128,6 +129,15 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
     return e && e.kind !== "rename" && open() && norm(e.dir) === norm(props.entry.path) ? e.kind : null;
   };
 
+  // Fichier : son état ; dossier : « M » s'il contient des modifications.
+  const gitLetter = () => {
+    const key = norm(props.entry.path);
+    const own = fileStates().get(key);
+    if (own || !props.entry.isDir) return own;
+    for (const p of fileStates().keys()) if (p.startsWith(key + "/")) return "M";
+    return undefined;
+  };
+
   return (
     <>
       <Show
@@ -140,6 +150,7 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
             active: activePath() === props.entry.path,
             selected: selected()?.path === props.entry.path,
           }}
+          data-git={gitLetter()}
           style={{ "padding-left": `${8 + props.depth * 12}px` }}
           onClick={onClick}
           onContextMenu={(e) => {

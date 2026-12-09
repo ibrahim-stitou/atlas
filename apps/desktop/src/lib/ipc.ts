@@ -135,3 +135,32 @@ export const claude = {
   onEvent: (cb: (e: ClaudeEvent) => void): Promise<UnlistenFn> =>
     listen<ClaudeEvent>("claude://event", (e) => cb(e.payload)),
 };
+
+export interface GitFile {
+  path: string;
+  from: string | null;
+  index: string;
+  worktree: string;
+  conflict: boolean;
+}
+
+export interface RepoStatus {
+  root: string;
+  branch: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+}
+
+export const git = {
+  status: (path: string) => invoke<RepoStatus | null>("git_status", { path }),
+  headText: (path: string) => invoke<string | null>("git_head_text", { path }),
+  stage: (root: string, paths: string[]) => invoke<void>("git_stage", { root, paths }),
+  unstage: (root: string, paths: string[]) => invoke<void>("git_unstage", { root, paths }),
+  discard: (root: string, paths: string[]) => invoke<void>("git_discard", { root, paths }),
+  commit: (root: string, message: string, amend = false) => invoke<string>("git_commit", { root, message, amend }),
+  sync: (root: string, action: "push" | "pull" | "fetch") => invoke<string>("git_sync", { root, action }),
+  branches: (root: string) => invoke<string[]>("git_branches", { root }),
+  switchBranch: (root: string, branch: string, create = false) => invoke<void>("git_switch", { root, branch, create }),
+};

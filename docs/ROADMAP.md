@@ -15,7 +15,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 | Paramètres utilisateur (police, tabulation, retour à la ligne…) | ✅ | ✅ settings.json | A |
 | Recherche globale, ouverture rapide, palette | ✅ | ✅ | — |
 | Terminal intégré | ✅ | ✅ | — |
-| Git : statut, diff, indexation, commit, branches | ✅ | ❌ | B |
+| Git : statut, diff, indexation, commit, branches | ✅ | 🟡 sans diff côte à côte | B |
 | Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | ❌ | C |
 | Formatage, panneau Problèmes, plan du fichier | ✅ | ❌ | D |
 | Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ❌ | D |
@@ -47,11 +47,13 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Paramètres persistants (taille de police, tabulation, retour à la ligne, enregistrement auto)
 - [x] Enregistrer tout, fermer les autres onglets, rouvrir l'onglet fermé
 
-## Lot B — Git (prochain)
-- [ ] Branche courante dans la barre d'état, statut des fichiers dans l'explorateur
-- [ ] Marques de diff dans la gouttière de l'éditeur
-- [ ] Vue « Contrôle de code source » : indexer / désindexer, commit, diff côte à côte
-- [ ] Changement et création de branche, pull / push
+## Lot B — Git (en cours)
+- [x] Branche courante, avance/retard dans la barre d'état ; statut des fichiers dans l'explorateur
+- [x] Marques de diff dans la gouttière de l'éditeur (ajout, modification, suppression)
+- [x] Vue « Contrôle de code source » : indexer / désindexer / annuler, commit (Ctrl+Entrée, amend)
+- [x] Changement de branche, pull (fast-forward) / push (publication de la branche)
+- [ ] Diff côte à côte d'un fichier modifié
+- [ ] Création de branche, stash, historique
 
 ## Lot C — Intelligence de code (LSP)
 - [ ] Crate `lumen-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace

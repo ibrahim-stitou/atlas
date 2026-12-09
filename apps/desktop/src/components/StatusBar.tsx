@@ -1,9 +1,32 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { languageName } from "../lib/languages";
 import { settings } from "../lib/settings";
-import { setPalette } from "../lib/ui";
-import { activePath, cursor, setEol, tabs, workspace } from "../lib/workspace";
+import { setPalette, showSidebar } from "../lib/ui";
+import { activePath, cursor, setEol, setError, tabs, workspace } from "../lib/workspace";
+import { openMenu } from "./ContextMenu";
+
+/** Menu des branches locales ; un clic change de branche. */
+export async function branchMenu(e: MouseEvent) {
+  const x = e.clientX;
+  const y = e.clientY;
+  try {
+    const current = repo()?.branch;
+    const names = await listBranches();
+    const fake = { clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} } as MouseEvent;
+    openMenu(
+      fake,
+      names.map((name) => ({
+        label: name === current ? `● ${name}` : name,
+        disabled: name === current,
+        run: () => void switchBranch(name),
+      })),
+    );
+  } catch (err) {
+    setError(String(err));
+  }
+}
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} Mo`;
 
@@ -20,6 +43,19 @@ export function StatusBar() {
 
   return (
     <footer class="statusbar">
+      <Show when={repo()}>
+        {(r) => (
+          <>
+            <button class="status-item" title="Changer de branche" onClick={(e) => void branchMenu(e)}>
+              ⎇ {r().branch ?? "HEAD détachée"}
+            </button>
+            <button class="status-item" title="Contrôle de code source (Ctrl+Shift+G)" onClick={() => showSidebar("git")}>
+              {r().ahead || r().behind ? `↑${r().ahead} ↓${r().behind} · ` : ""}
+              {r().files.length} modif.
+            </button>
+          </>
+        )}
+      </Show>
       <span>{workspace() ?? "Aucun dossier"}</span>
       <span class="spacer" />
       <Show when={activeTab()}>

@@ -1,6 +1,7 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
+import { refreshGit, sync } from "./git";
 import { fs } from "./ipc";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
@@ -140,6 +141,11 @@ export const commands: Command[] = [
       setNewTerminal((n) => n + 1);
     },
   },
+  { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
+  { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
+  { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
+  { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },
+  { id: "git.fetch", title: "Git : fetch", run: () => void sync("fetch") },
   { id: "view.claude", title: "Affichage : afficher/masquer Claude", keys: "Ctrl+Shift+A", matches: (e) => key(e, "a", true), run: () => setClaudeVisible(!claudeVisible()) },
 ];
 
