@@ -8,6 +8,10 @@ license.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 ignore.workspace = true
+grep-matcher = "0.1"
+grep-regex = "0.1"
+grep-searcher = "0.1"
+notify-debouncer-mini = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
