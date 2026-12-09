@@ -134,11 +134,16 @@ const DEFAULT_SETTINGS: &str = r#"{
   "editor.fontSize": 13,
   "editor.tabSize": 2,
   "editor.wordWrap": false,
-  "editor.lineNumbers": true,
   "files.autoSave": "off",
   "files.autoSaveDelay": 1000,
   "files.trimTrailingWhitespace": false,
   "files.insertFinalNewline": false,
-  "terminal.fontSize": 13
+  "terminal.fontSize": 13,
+
+  // Intelligence de code : serveurs de langage détectés dans le PATH.
+  "lsp.enabled": true,
+  // Serveurs supplémentaires ou remplaçant ceux du catalogue, par exemple :
+  // "lsp.servers": { "Vue": { "command": "vue-language-server", "args": ["--stdio"], "extensions": ["vue"] } }
+  "lsp.servers": {}
 }
 "#;

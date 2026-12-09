@@ -32,7 +32,15 @@ struct Message {
 pub fn lsp_find(names: Vec<String>) -> Option<String> {
     names
         .iter()
-        .find_map(|n| lumen_lsp::which(n))
+        .find_map(|n| {
+            // Chemin explicite (paramètres) ou nom à chercher dans le PATH.
+            let path = std::path::Path::new(n);
+            if path.is_absolute() {
+                path.is_file().then(|| path.to_path_buf())
+            } else {
+                lumen_lsp::which(n)
+            }
+        })
         .map(|p| p.to_string_lossy().into_owned())
 }
 
