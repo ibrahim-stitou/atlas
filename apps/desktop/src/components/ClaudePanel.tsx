@@ -125,8 +125,8 @@ export function ClaudePanel() {
     }
   };
 
-  onMount(async () => {
-    const unlisten = await claude.onEvent((e: ClaudeEvent) => {
+  onMount(() => {
+    const unlisten = claude.onEvent((e: ClaudeEvent) => {
       if (e.kind === "message") handleMessage(e.data);
       else if (e.kind === "stderr") push({ kind: "error", text: e.line });
       else {
@@ -134,8 +134,9 @@ export function ClaudePanel() {
         void refreshSessions();
       }
     });
+    // onCleanup doit être enregistré de façon synchrone, pas après un await.
     onCleanup(() => {
-      unlisten();
+      void unlisten.then((stop) => stop());
       void claude.stop();
     });
   });

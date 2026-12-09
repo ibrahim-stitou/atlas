@@ -24,7 +24,10 @@ pub enum FsError {
 
 impl FsError {
     fn io(path: &Path, source: std::io::Error) -> Self {
-        Self::Io { path: path.to_path_buf(), source }
+        Self::Io {
+            path: path.to_path_buf(),
+            source,
+        }
     }
 }
 
@@ -84,7 +87,10 @@ pub fn read_text(path: &Path) -> Result<String, FsError> {
 /// Un crash pendant la sauvegarde ne laisse jamais un fichier à moitié écrit.
 pub fn write_text(path: &Path, content: &str) -> Result<(), FsError> {
     let dir = path.parent().unwrap_or(Path::new("."));
-    let file_name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
     let tmp = dir.join(format!(".{file_name}.lumen-tmp"));
     let result = (|| {
         let mut f = fs::File::create(&tmp)?;
@@ -115,7 +121,11 @@ mod tests {
         fs::write(root.join("A.md"), "a").unwrap();
         fs::write(root.join(".gitignore"), "target/\n").unwrap();
 
-        let names: Vec<_> = list_dir(root).unwrap().into_iter().map(|e| e.name).collect();
+        let names: Vec<_> = list_dir(root)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
         assert_eq!(names, ["src", ".gitignore", "A.md", "b.txt"]);
     }
 

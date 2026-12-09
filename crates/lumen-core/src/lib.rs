@@ -2,4 +2,4 @@
 
 pub mod fs;
 
-pub use fs::{list_dir, read_text, write_text, Entry, FsError};
+pub use fs::{Entry, FsError, list_dir, read_text, write_text};

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
 
@@ -57,10 +57,16 @@ pub struct ClaudeOptions {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ClaudeEvent {
     /// Un événement `stream-json` tel quel (system, stream_event, assistant, user, result…).
-    Message { data: Value },
+    Message {
+        data: Value,
+    },
     /// Une ligne d'erreur du CLI (authentification manquante, option invalide…).
-    Stderr { line: String },
-    Exited { code: Option<i32> },
+    Stderr {
+        line: String,
+    },
+    Exited {
+        code: Option<i32>,
+    },
 }
 
 pub struct ClaudeProcess {
@@ -189,7 +195,10 @@ impl ClaudeProcess {
         });
         let mut bytes = serde_json::to_vec(&line).expect("json valide");
         bytes.push(b'\n');
-        stdin.write_all(&bytes).await.map_err(|_| ClaudeError::Closed)?;
+        stdin
+            .write_all(&bytes)
+            .await
+            .map_err(|_| ClaudeError::Closed)?;
         stdin.flush().await.map_err(|_| ClaudeError::Closed)?;
         Ok(())
     }
@@ -224,9 +233,21 @@ mod tests {
 
     #[test]
     fn rejects_session_id_that_could_inject_arguments() {
-        for bad in ["", "--dangerously-skip-permissions", "abc def", "a&calc", "x\"y"] {
-            let opts = ClaudeOptions { resume: Some(bad.into()), ..Default::default() };
-            assert!(matches!(build_args(&opts), Err(ClaudeError::InvalidSessionId)), "{bad}");
+        for bad in [
+            "",
+            "--dangerously-skip-permissions",
+            "abc def",
+            "a&calc",
+            "x\"y",
+        ] {
+            let opts = ClaudeOptions {
+                resume: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(
+                matches!(build_args(&opts), Err(ClaudeError::InvalidSessionId)),
+                "{bad}"
+            );
         }
     }
 }

@@ -7,8 +7,9 @@
 - [x] Panneau Claude : conversation en streaming via le CLI `claude`
 - [x] Liste et reprise des sessions Claude Code du workspace
 - [x] Barre d'état : mémoire du processus
-- [ ] Dialogue de confiance du workspace avant le lancement de Claude
-- [ ] CI GitHub Actions (lint, tests, build Windows/macOS/Linux)
+- [x] Dialogue de confiance du workspace avant le lancement de Claude
+- [x] CI GitHub Actions (lint, tests sur Windows/macOS/Linux)
+- [ ] Mesure mémoire incluant les processus WebView2, benchmark en release
 
 ## Phase 1 — IDE de base
 - [ ] Recherche dans les fichiers (crates `ignore` + `grep`), palette de commandes (Ctrl+P / Ctrl+Shift+P)

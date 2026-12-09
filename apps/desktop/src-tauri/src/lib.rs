@@ -62,7 +62,11 @@ async fn claude_sessions(workspace: PathBuf) -> Vec<SessionInfo> {
 }
 
 #[tauri::command]
-async fn claude_start(app: AppHandle, state: State<'_, AppState>, options: ClaudeOptions) -> CmdResult<()> {
+async fn claude_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    options: ClaudeOptions,
+) -> CmdResult<()> {
     let mut slot = state.claude.lock().await;
     if let Some(previous) = slot.take() {
         previous.stop().await;

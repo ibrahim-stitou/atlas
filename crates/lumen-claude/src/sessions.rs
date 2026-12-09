@@ -35,18 +35,22 @@ fn projects_root() -> Option<PathBuf> {
 
 /// Liste les sessions Claude Code du workspace, de la plus récente à la plus ancienne.
 pub fn list_sessions(workspace: &Path) -> Vec<SessionInfo> {
-    let Some(root) = projects_root() else { return Vec::new() };
+    let Some(root) = projects_root() else {
+        return Vec::new();
+    };
     list_sessions_in(&root.join(project_dir_name(workspace)))
 }
 
 pub fn list_sessions_in(dir: &Path) -> Vec<SessionInfo> {
-    let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut sessions: Vec<SessionInfo> = read
         .filter_map(Result::ok)
         .filter(|e| e.path().extension().is_some_and(|x| x == "jsonl"))
         .filter_map(|e| read_session(&e.path()))
         .collect();
-    sessions.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    sessions.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
     sessions
 }
 
@@ -75,7 +79,12 @@ fn read_session(path: &Path) -> Option<SessionInfo> {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis() as u64);
 
-    let mut info = SessionInfo { id, title: None, last_prompt: None, updated_at };
+    let mut info = SessionInfo {
+        id,
+        title: None,
+        last_prompt: None,
+        updated_at,
+    };
     let reader = BufReader::new(File::open(path).ok()?);
     for line in reader.lines().map_while(Result::ok) {
         // Filtre rapide avant tout parsing JSON : les transcripts font souvent plusieurs Mo.
@@ -97,8 +106,14 @@ mod tests {
 
     #[test]
     fn encodes_project_dir_like_claude_code() {
-        assert_eq!(project_dir_name(Path::new(r"C:\Users\lenovo")), "C--Users-lenovo");
-        assert_eq!(project_dir_name(Path::new("/home/me/my_app")), "-home-me-my-app");
+        assert_eq!(
+            project_dir_name(Path::new(r"C:\Users\lenovo")),
+            "C--Users-lenovo"
+        );
+        assert_eq!(
+            project_dir_name(Path::new("/home/me/my_app")),
+            "-home-me-my-app"
+        );
     }
 
     #[test]
@@ -107,12 +122,17 @@ mod tests {
         std::fs::write(
             t.path().join("abc.jsonl"),
             concat!(
-                r#"{"type":"mode","mode":"normal"}"#, "\n",
-                r#"{"type":"user","message":{"role":"user","content":"salut"}}"#, "\n",
+                r#"{"type":"mode","mode":"normal"}"#,
+                "\n",
+                r#"{"type":"user","message":{"role":"user","content":"salut"}}"#,
+                "\n",
                 "pas du json\n",
-                r#"{"type":"ai-title","aiTitle":"Premier titre","sessionId":"abc"}"#, "\n",
-                r#"{"type":"ai-title","aiTitle":"Titre final","sessionId":"abc"}"#, "\n",
-                r#"{"type":"last-prompt","lastPrompt":"corrige le bug","sessionId":"abc"}"#, "\n",
+                r#"{"type":"ai-title","aiTitle":"Premier titre","sessionId":"abc"}"#,
+                "\n",
+                r#"{"type":"ai-title","aiTitle":"Titre final","sessionId":"abc"}"#,
+                "\n",
+                r#"{"type":"last-prompt","lastPrompt":"corrige le bug","sessionId":"abc"}"#,
+                "\n",
             ),
         )
         .unwrap();
