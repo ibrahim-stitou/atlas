@@ -91,6 +91,8 @@ export const fs = {
   writeFile: (path: string, content: string) => invoke<void>("write_file", { path, content }),
   listFiles: (root: string) => invoke<FileItem[]>("list_files", { root }),
   search: (root: string, options: SearchOptions) => invoke<SearchResult>("search_text", { root, options }),
+  replaceInFiles: (paths: string[], options: SearchOptions, replacement: string) =>
+    invoke<{ files: string[]; replacements: number; failed: [string, string][] }>("replace_in_files", { paths, options, replacement }),
   /** Surveille le workspace ; les chemins changés arrivent via `onChanged`. */
   watch: (root: string) => invoke<void>("watch_workspace", { root }),
   onChanged: (cb: (paths: string[]) => void): Promise<UnlistenFn> =>

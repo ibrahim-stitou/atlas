@@ -2,6 +2,7 @@
 
 pub mod fs;
 pub mod ops;
+pub mod replace;
 pub mod search;
 pub mod watch;
 

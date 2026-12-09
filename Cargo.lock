@@ -2016,6 +2016,7 @@ dependencies = [
  "grep-searcher",
  "ignore",
  "notify-debouncer-mini",
+ "regex",
  "serde",
  "tempfile",
  "thiserror 2.0.21",

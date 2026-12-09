@@ -34,6 +34,7 @@ pub fn run() {
             fs::write_file,
             fs::list_files,
             fs::search_text,
+            fs::replace_in_files,
             fs::watch_workspace,
             fs::create_file,
             fs::create_dir,

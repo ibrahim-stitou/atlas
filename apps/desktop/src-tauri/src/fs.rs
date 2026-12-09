@@ -39,6 +39,17 @@ pub async fn search_text(root: PathBuf, options: SearchOptions) -> CmdResult<Sea
         .map_err(err)
 }
 
+#[tauri::command]
+pub async fn replace_in_files(
+    paths: Vec<PathBuf>,
+    options: SearchOptions,
+    replacement: String,
+) -> CmdResult<lumen_core::replace::ReplaceResult> {
+    blocking(move || lumen_core::replace::replace_in_files(&paths, &options, &replacement))
+        .await?
+        .map_err(err)
+}
+
 /// Un seul workspace surveillé à la fois ; remplacer le watcher arrête l'ancien.
 #[derive(Default)]
 pub struct WatchState(Mutex<Option<WorkspaceWatcher>>);

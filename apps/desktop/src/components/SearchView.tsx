@@ -1,7 +1,9 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { fs, type SearchMatch, type SearchResult } from "../lib/ipc";
 import { searchFocus } from "../lib/ui";
-import { openFile, workspace } from "../lib/workspace";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { norm } from "../lib/paths";
+import { openFile, tabs, workspace } from "../lib/workspace";
 
 interface Group {
   rel: string;
@@ -37,6 +39,39 @@ export function SearchView() {
   const [result, setResult] = createSignal<SearchResult | null>(null);
   const [failure, setFailure] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
+  const [replacing, setReplacing] = createSignal(false);
+  const [replacement, setReplacement] = createSignal("");
+  const [notice, setNotice] = createSignal<string | null>(null);
+
+  /** Remplace dans tous les fichiers trouvés, sauf ceux modifiés et non enregistrés dans l'éditeur. */
+  const replaceAll = async () => {
+    const r = result();
+    if (!r?.matches.length || busy()) return;
+    const dirty = new Set(tabs.filter((t) => t.dirty).map((t) => norm(t.path)));
+    const paths = groups().map((g) => g.path).filter((p) => !dirty.has(norm(p)));
+    const skipped = groups().length - paths.length;
+    if (!paths.length) return setNotice("Tous les fichiers concernés ont des modifications non enregistrées : enregistrez-les d'abord.");
+    const ok = await ask(
+      `Remplacer « ${query()} » par « ${replacement()} » dans ${paths.length} fichier${paths.length > 1 ? "s" : ""} ?` +
+        (skipped ? `\n${skipped} fichier(s) non enregistré(s) seront ignorés.` : "") +
+        (r.truncated ? "\nLa recherche a atteint sa limite : seuls les fichiers listés seront modifiés." : ""),
+      { title: "Remplacer dans les fichiers", kind: "warning", okLabel: "Remplacer", cancelLabel: "Annuler" },
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const done = await fs.replaceInFiles(paths, { query: query(), caseSensitive: caseSensitive(), regex: regex(), wholeWord: wholeWord() }, replacement());
+      setNotice(
+        `${done.replacements} remplacement${done.replacements > 1 ? "s" : ""} dans ${done.files.length} fichier${done.files.length > 1 ? "s" : ""}` +
+          (done.failed.length ? ` ; échec pour ${done.failed.map(([p]) => p.split(/[\\/]/).pop()).join(", ")}` : ""),
+      );
+    } catch (e) {
+      setFailure(String(e));
+    } finally {
+      setBusy(false);
+    }
+    await run();
+  };
   const [collapsed, setCollapsed] = createSignal(new Set<string>());
   let input!: HTMLInputElement;
   let seq = 0;
@@ -110,11 +145,29 @@ export function SearchView() {
           onKeyDown={(e) => e.key === "Enter" && void run()}
         />
         <div class="search-toggles">
+          <Toggle label="⇄" title="Remplacer" on={replacing()} set={setReplacing} />
           <Toggle label="Aa" title="Respecter la casse" on={caseSensitive()} set={setCaseSensitive} />
           <Toggle label="ab" title="Mot entier" on={wholeWord()} set={setWholeWord} />
           <Toggle label=".*" title="Expression régulière" on={regex()} set={setRegex} />
         </div>
       </div>
+      <Show when={replacing()}>
+        <div class="search-box replace-box">
+          <input
+            value={replacement()}
+            placeholder={regex() ? "Remplacer par ($1 pour un groupe)" : "Remplacer par"}
+            spellcheck={false}
+            onInput={(e) => setReplacement(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && void replaceAll()}
+          />
+          <button class="primary" disabled={busy() || !result()?.matches.length} title="Tout remplacer (Ctrl+Entrée)" onClick={() => void replaceAll()}>
+            Tout remplacer
+          </button>
+        </div>
+      </Show>
+      <Show when={notice()}>
+        <div class="search-summary search-notice">{notice()}</div>
+      </Show>
       <div class="search-summary">
         <Show when={failure()} fallback={
           <Show when={result()}>

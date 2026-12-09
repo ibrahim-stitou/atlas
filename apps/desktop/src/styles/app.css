@@ -260,3 +260,7 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .cm-lsp-signature { padding: 4px 8px; font-size: 12px; max-width: 560px; }
 .cm-lsp-signature-label { font-family: var(--font-code); }
 .cm-lsp-signature-label strong { color: var(--accent); text-decoration: underline; }
+.replace-box { display: flex; gap: 4px; align-items: center; }
+.replace-box input { flex: 1; min-width: 0; }
+.replace-box button { white-space: nowrap; }
+.search-notice { color: var(--ok); }
