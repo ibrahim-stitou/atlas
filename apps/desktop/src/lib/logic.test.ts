@@ -2,7 +2,8 @@
 // Logique pure (sans DOM) : paramètres, fins de ligne, chemins, recherche floue.
 import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "./fuzzy";
-import { baseName, norm, parentOf } from "./paths";
+import { baseName, norm, parentOf, resolveRelative } from "./paths";
+import { chainAt } from "./symbols";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -97,6 +98,30 @@ describe("chemins", () => {
     expect(norm("C:\\Users\\moi\\projet\\")).toBe("C:/Users/moi/projet");
     expect(parentOf("C:\\a\\b.rs")).toBe("C:/a");
     expect(baseName("C:\\a\\b.rs")).toBe("b.rs");
+  });
+  it("résout un lien relatif avec les séparateurs d'origine", () => {
+    expect(resolveRelative("C:\\p\\docs\\a.md", "../src/main.rs")).toBe("C:\\p\\src\\main.rs");
+    expect(resolveRelative("/home/u/p/README.md", "./docs/x.md")).toBe("/home/u/p/docs/x.md");
+  });
+});
+
+describe("fil d'Ariane", () => {
+  const range = (a: number, b: number, c: number, d: number) => ({ start: { line: a, character: b }, end: { line: c, character: d } });
+  it("suit les DocumentSymbol imbriqués", () => {
+    const tree = [
+      { name: "A", kind: 5, range: range(0, 0, 10, 0), children: [{ name: "m", kind: 6, range: range(2, 2, 4, 3), selectionRange: range(2, 6, 2, 7) }] },
+      { name: "B", kind: 5, range: range(11, 0, 12, 0) },
+    ];
+    expect(chainAt(tree, { line: 3, character: 0 }).map((c) => c.label)).toEqual(["A", "m"]);
+    expect(chainAt(tree, { line: 3, character: 0 })[1]).toMatchObject({ line: 3, column: 6, kind: "méthode" });
+    expect(chainAt(tree, { line: 13, character: 0 })).toEqual([]);
+  });
+  it("ordonne les SymbolInformation à plat par imbrication", () => {
+    const flat = [
+      { name: "f", kind: 12, location: { uri: "", range: range(2, 0, 3, 0) } },
+      { name: "M", kind: 2, location: { uri: "", range: range(0, 0, 9, 0) } },
+    ];
+    expect(chainAt(flat, { line: 2, character: 4 }).map((c) => c.label)).toEqual(["M", "f"]);
   });
 });
 

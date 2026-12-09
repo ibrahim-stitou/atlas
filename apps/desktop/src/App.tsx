@@ -3,7 +3,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ClaudePanel } from "./components/ClaudePanel";
 import { ContextMenu } from "./components/ContextMenu";
 import { CommandPalette } from "./components/CommandPalette";
+import { Breadcrumbs } from "./components/Breadcrumbs";
 import { DiffView } from "./components/DiffView";
+import { SecondaryPane } from "./components/SecondaryPane";
 import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
@@ -92,6 +94,7 @@ export function App() {
 
       <main class="main">
         <Tabs />
+        <Breadcrumbs />
         <Show when={error()}>
           {(msg) => (
             <div class="banner" onClick={() => setError(null)}>
@@ -101,6 +104,7 @@ export function App() {
         </Show>
         <div class="editor-area">
           <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
+          <SecondaryPane />
           <DiffView />
           <Show when={tabs.length === 0}>
             <div class="welcome">

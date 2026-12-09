@@ -34,6 +34,9 @@ import {
   setError,
   tabs,
   withView,
+  closeSecondary,
+  openSecondary,
+  secondary,
 } from "./workspace";
 
 export interface Command {
@@ -147,6 +150,21 @@ export const commands: Command[] = [
   { id: "editor.symbols", title: "Éditeur : aller au symbole dans le fichier", keys: "Ctrl+Shift+O", matches: (e) => key(e, "o", true), run: showSymbols },
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
   { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => withView(openLintPanel) },
+  {
+    id: "view.split",
+    title: "Affichage : scinder l'éditeur",
+    keys: "Ctrl+\\",
+    matches: (e) => ctrl(e) && !e.shiftKey && (e.key === "\\" || e.code === "Backslash"),
+    run: () => (secondary()?.kind === "split" ? closeSecondary() : openSecondary("split")),
+  },
+  {
+    id: "view.markdownPreview",
+    title: "Affichage : aperçu Markdown",
+    keys: "Ctrl+Shift+V",
+    matches: (e) => key(e, "v", true),
+    run: () => (secondary()?.kind === "preview" ? closeSecondary() : openSecondary("preview")),
+  },
+  { id: "view.closeSecondary", title: "Affichage : fermer le volet de droite", run: closeSecondary },
   { id: "view.explorer", title: "Affichage : explorateur", keys: "Ctrl+Shift+E", matches: (e) => key(e, "e", true), run: () => showSidebar("explorer") },
   { id: "view.search", title: "Affichage : rechercher dans les fichiers", keys: "Ctrl+Shift+F", matches: (e) => key(e, "f", true), run: () => showSidebar("search") },
   { id: "view.sidebar", title: "Affichage : afficher/masquer la barre latérale", keys: "Ctrl+B", matches: (e) => key(e, "b"), run: () => setSidebarVisible(!sidebarVisible()) },

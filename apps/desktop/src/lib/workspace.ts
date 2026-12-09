@@ -6,8 +6,8 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { message } from "@tauri-apps/plugin-dialog";
-import { Compartment, EditorState, type Extension, Facet, type Text } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { Annotation, Compartment, EditorState, type Extension, Facet, type Text, Transaction, type ChangeSet } from "@codemirror/state";
+import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { basicSetup } from "codemirror";
@@ -49,6 +49,19 @@ const fontSize = new Compartment();
 const theme = new Compartment();
 let view: EditorView | null = null;
 
+/** Volet de droite : seconde vue d'un onglet ouvert, ou aperçu Markdown. */
+export interface Secondary {
+  kind: "split" | "preview";
+  path: string;
+}
+export const [secondary, setSecondary] = createSignal<Secondary | null>(null);
+/** Incrémenté à chaque modification de texte (aperçus, fil d'Ariane). */
+export const [editTick, setEditTick] = createSignal(0);
+let splitView: EditorView | null = null;
+/** Marque les modifications recopiées d'une vue à l'autre, pour ne pas les renvoyer. */
+const mirrored = Annotation.define<boolean>();
+const splitPath = () => (secondary()?.kind === "split" ? secondary()!.path : null);
+
 /** Chemins récemment fermés, pour « Rouvrir l'onglet fermé ». */
 const closedStack: string[] = [];
 
@@ -89,7 +102,7 @@ export const editorHooks = {
   beforeSave: [] as ((path: string) => Promise<void>)[],
 };
 
-function extensions(path?: string) {
+function extensions(path?: string, owner: () => string | null = activePath) {
   return [
     path ? docPath.of(path) : [],
     ...editorHooks.extensions,
@@ -101,19 +114,49 @@ function extensions(path?: string) {
     wrapping.of(wrappingExt()),
     fontSize.of(fontSizeExt()),
     gitGutter(() => {
-      const path = activePath();
+      const path = owner();
       return path ? baselines.get(norm(path)) : null;
     }),
     EditorView.updateListener.of((u) => {
-      const path = activePath();
+      const path = owner();
       if (!path) return;
-      if (u.selectionSet || u.docChanged) trackCursor(u.state);
+      if (u.view === view && (u.selectionSet || u.docChanged)) trackCursor(u.state);
       if (!u.docChanged) return;
+      mirror(u, path);
+      setEditTick((n) => n + 1);
       const doc = docs.get(path);
       if (doc) markDirty(path, !u.state.doc.eq(doc.saved));
       scheduleAutoSave(path);
     }),
   ];
+}
+
+/** Recopie les modifications d'une vue vers l'autre quand les deux montrent le même fichier. */
+function mirror(u: ViewUpdate, path: string) {
+  const changes = u.transactions.filter((tr) => tr.docChanged && !tr.annotation(mirrored)).map((tr) => tr.changes);
+  if (!changes.length || splitPath() !== path) return;
+  if (u.view === splitView) {
+    const doc = docs.get(path);
+    if (!doc) return;
+    for (const c of changes) {
+      if (activePath() === path && view) view.dispatch({ changes: c, annotations: [mirrored.of(true), Transaction.addToHistory.of(false)] });
+      else doc.state = doc.state.update({ changes: c, annotations: [mirrored.of(true), Transaction.addToHistory.of(false)] }).state;
+    }
+  } else toSplit(path, changes);
+}
+
+function toSplit(path: string, changes: ChangeSet[]) {
+  if (!splitView || splitPath() !== path) return;
+  for (const c of changes) splitView.dispatch({ changes: c, annotations: [mirrored.of(true), Transaction.addToHistory.of(false)] });
+}
+
+/** Met à jour l'état mis de côté d'un onglet non affiché, et le volet scindé s'il le montre. */
+function commitStash(path: string, doc: Doc, tr: Transaction) {
+  doc.state = tr.state;
+  if (tr.docChanged) {
+    toSplit(path, [tr.changes]);
+    setEditTick((n) => n + 1);
+  }
 }
 
 /** Applique les paramètres à tous les documents ouverts (et à la vue). */
@@ -129,6 +172,7 @@ function reconfigureAll() {
     else doc.state = doc.state.update({ effects }).state;
   }
   if (!activePath() && view) view.dispatch({ effects });
+  splitView?.dispatch({ effects });
 }
 
 createRoot(() => {
@@ -172,13 +216,56 @@ export function goToLine(line: number, column = 0) {
   view.focus();
 }
 
-/** Donne accès à la vue (commandes CodeMirror lancées depuis la palette). */
+/** Donne accès à la vue qui a le focus (commandes CodeMirror lancées depuis la palette). */
 export function withView(fn: (v: EditorView) => void) {
-  if (view && activePath()) fn(view);
+  if (splitView?.hasFocus) fn(splitView);
+  else if (view && activePath()) fn(view);
 }
+
+/** Toutes les vues d'éditeur affichées. */
+export function eachView(fn: (v: EditorView) => void) {
+  if (view && activePath()) fn(view);
+  if (splitView) fn(splitView);
+}
+
+export const isPrimaryView = (v: EditorView) => v === view;
+
+/** Texte courant d'un onglet ouvert. */
+export const docText = (path: string) => stateOf(path)?.doc.toString() ?? null;
 
 export function focusEditor() {
   view?.focus();
+}
+
+// ── Volet de droite ─────────────────────────────────────────────────────────
+
+/** Ouvre l'onglet actif (ou `path`) dans le volet de droite. */
+export function openSecondary(kind: Secondary["kind"], path = activePath()) {
+  if (!path || !docs.has(path)) return;
+  setSecondary({ kind, path });
+}
+
+export function closeSecondary() {
+  setSecondary(null);
+  view?.focus();
+}
+
+/** Monte la seconde vue d'un onglet ; renvoyée fonction de nettoyage. */
+export function mountSplit(parent: HTMLElement, path: string) {
+  const state = stateOf(path);
+  if (!state) return () => {};
+  splitView = new EditorView({
+    parent,
+    state: EditorState.create({ doc: state.doc, selection: state.selection, extensions: extensions(path, splitPath) }),
+  });
+  const mine = splitView;
+  void loadLanguage(path).then((lang) => {
+    if (splitView === mine) mine.dispatch({ effects: language.reconfigure(lang ?? []) });
+  });
+  return () => {
+    mine.destroy();
+    if (splitView === mine) splitView = null;
+  };
 }
 
 // ── Ouverture, activation ───────────────────────────────────────────────────
@@ -237,6 +324,7 @@ function forceClose(path: string) {
   clearTimeout(autoSaveTimers.get(path));
   autoSaveTimers.delete(path);
   for (const hook of editorHooks.closed) hook(path);
+  if (secondary()?.path === path) setSecondary(null);
   closedStack.push(path);
   if (closedStack.length > 30) closedStack.shift();
   setTabs(produce((t) => t.splice(i, 1)));
@@ -320,7 +408,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   const tab = tabOf(path);
   if (!doc || !tab) return false;
   const isActive = activePath() === path && view;
-  if (isActive && settings["editor.formatOnSave"]) {
+  if ((isActive || splitPath() === path) && settings["editor.formatOnSave"]) {
     // Formatage borné à 2 s : un serveur lent ne bloque pas l'enregistrement.
     const limit = new Promise<void>((resolve) => setTimeout(resolve, 2000));
     for (const hook of editorHooks.beforeSave) await Promise.race([hook(path).catch(() => {}), limit]);
@@ -330,7 +418,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   if (changes.length) {
     const tr = state.update({ changes });
     if (isActive) view!.dispatch(tr);
-    else doc.state = tr.state;
+    else commitStash(path, doc, tr);
     state = tr.state;
   }
   const current = state.doc;
@@ -351,7 +439,7 @@ export async function saveDoc(path: string): Promise<boolean> {
 }
 
 export async function saveActive() {
-  const path = activePath();
+  const path = splitView?.hasFocus ? splitPath() : activePath();
   if (path) await saveDoc(path);
 }
 
@@ -400,7 +488,7 @@ export async function reloadCleanTabs() {
     const state = isActive ? view!.state : doc.state;
     const tr = state.update({ changes: { from: 0, to: state.doc.length, insert: text } });
     if (isActive) view!.dispatch(tr);
-    else doc.state = tr.state;
+    else commitStash(tab.path, doc, tr);
     doc.saved = tr.state.doc;
     markDirty(tab.path, false);
   }
@@ -424,6 +512,8 @@ export function renamePaths(from: string, to: string) {
     docs.set(next, doc);
     setTabs(i, { path: next, name: baseName(next) });
     if (activePath() === old) setActivePath(next);
+    const side = secondary();
+    if (side?.path === old) setSecondary({ ...side, path: next });
     applyLanguage(next);
   }
   persistSession();

@@ -14,7 +14,8 @@ import { createStore, reconcile } from "solid-js/store";
 import { extensionOf } from "./languages";
 import { norm } from "./paths";
 import { fromUri, toUri } from "./uri";
-import { activePath, docPath, editorHooks, openFile, setError, withView, workspace } from "./workspace";
+import { chainAt, type Crumb, SYMBOL_KINDS } from "./symbols";
+import { activePath, docPath, eachView, editorHooks, isPrimaryView, openFile, setError, withView, workspace } from "./workspace";
 
 interface ServerSpec {
   name: string;
@@ -350,8 +351,10 @@ function receiveDiagnostics(uri: string, list: LspDiagnostic[]) {
       else if (d.severity === 2) warnings++;
     }
   setProblemCounts({ errors, warnings });
-  const path = activePath();
-  if (path && norm(path) === key) withView(applyDiagnostics);
+  eachView((v) => {
+    const path = v.state.facet(docPath);
+    if (path && norm(path) === key) applyDiagnostics(v);
+  });
 }
 
 const SEVERITY = ["error", "error", "warning", "info", "hint"] as const;
@@ -658,11 +661,7 @@ export function showCodeActions(): boolean {
 
 // ── Symboles du fichier (Ctrl+Shift+O) ──────────────────────────────────────
 
-const SYMBOL_KINDS: Record<number, string> = {
-  2: "module", 3: "espace de noms", 4: "paquet", 5: "classe", 6: "méthode", 7: "propriété", 8: "champ",
-  9: "constructeur", 10: "énumération", 11: "interface", 12: "fonction", 13: "variable", 14: "constante",
-  22: "membre d'énumération", 23: "structure", 26: "type",
-};
+
 
 export interface DocSymbol {
   label: string;
@@ -705,6 +704,39 @@ export function showSymbols(): boolean {
   withView((view) => void symbolsOf(view));
   return true;
 }
+
+// ── Fil d'Ariane ────────────────────────────────────────────────────────────
+
+/** Symboles qui contiennent le curseur de l'éditeur principal, du plus large au plus précis. */
+export type { Crumb };
+export const [crumbs, setCrumbs] = createSignal<{ path: string; items: Crumb[] }>({ path: "", items: [] });
+let crumbTree: { path: string; items: any[] } | null = null;
+let crumbTimer = 0;
+
+function scheduleCrumbs(view: EditorView, stale: boolean) {
+  if (stale) crumbTree = null;
+  clearTimeout(crumbTimer);
+  crumbTimer = window.setTimeout(() => void updateCrumbs(view), stale ? 600 : 120);
+}
+
+async function updateCrumbs(view: EditorView) {
+  const path = view.state.facet(docPath);
+  if (!path || !isPrimaryView(view)) return;
+  if (!specFor(path)) return setCrumbs({ path, items: [] });
+  if (crumbTree?.path !== path) {
+    const ready = await readyClient(view);
+    if (!ready?.client.capabilities.documentSymbolProvider) return setCrumbs({ path, items: [] });
+    const items: any[] | null = await ready.client
+      .request("textDocument/documentSymbol", { textDocument: { uri: ready.uri } })
+      .catch(() => null);
+    crumbTree = { path, items: items ?? [] };
+  }
+  if (view.state.facet(docPath) !== path) return;
+  const pos = toPosition(view.state.doc, view.state.selection.main.head);
+  setCrumbs({ path, items: chainAt(crumbTree.items, pos) });
+}
+
+
 
 // ── Aide à la signature ─────────────────────────────────────────────────────
 
@@ -779,8 +811,10 @@ editorHooks.extensions.push(
     if (path && specFor(path)) {
       void didOpen(path, view.state.doc.toString()).then(() => setTimeout(() => applyDiagnostics(view)));
     }
+    if (path && isPrimaryView(view)) scheduleCrumbs(view, true);
     return {
       update(u) {
+        if (path && isPrimaryView(u.view) && (u.docChanged || u.selectionSet)) scheduleCrumbs(u.view, u.docChanged);
         if (!u.docChanged || !path) return;
         scheduleChange(path, () => u.view.state.doc.toString());
         // Aide à la signature sur « ( » et « , » (ou les déclencheurs du serveur) tapés.

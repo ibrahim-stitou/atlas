@@ -67,11 +67,12 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Symboles du fichier (Ctrl+Shift+O, palette « @ »), aide à la signature
 - [x] Serveurs configurables dans settings.json (`lsp.enabled`, `lsp.servers`)
 
-## Lot D — Confort d'édition
-- [ ] Formatage (LSP ou formateur externe), formatage à l'enregistrement
-- [ ] Remplacer dans tous les fichiers
-- [ ] Éditeur scindé, aperçu Markdown, fil d'Ariane
-- [ ] Thèmes clair / sombre
+## Lot D — Confort d'édition ✅
+- [x] Formatage via le serveur de langage (Maj+Alt+F), formatage à l'enregistrement (`editor.formatOnSave`)
+- [x] Remplacer dans tous les fichiers (littéral, mot entier, casse, regex avec `$1`)
+- [x] Éditeur scindé (Ctrl+\), aperçu Markdown (Ctrl+Maj+V), fil d'Ariane avec symboles
+- [x] Thèmes clair / sombre / système (`workbench.colorTheme`)
+- [ ] Plus tard : formateurs externes (Prettier, rustfmt…) sans serveur de langage
 
 ## Lot E — Claude, en profondeur
 - [ ] Revue des modifications de Claude en diff (accepter / refuser par bloc)
