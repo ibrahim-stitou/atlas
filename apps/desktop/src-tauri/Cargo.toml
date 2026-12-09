@@ -21,3 +21,4 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 lumen-core.workspace = true
 lumen-claude.workspace = true
 lumen-term.workspace = true
+dirs.workspace = true

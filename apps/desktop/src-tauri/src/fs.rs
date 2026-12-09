@@ -60,3 +60,85 @@ pub fn watch_workspace(
     *state.0.lock().unwrap() = Some(watcher);
     Ok(())
 }
+
+// ── Opérations de l'explorateur ──────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn create_file(dir: PathBuf, name: String) -> CmdResult<PathBuf> {
+    blocking(move || lumen_core::ops::create_file(&dir, &name))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn create_dir(dir: PathBuf, name: String) -> CmdResult<PathBuf> {
+    blocking(move || lumen_core::ops::create_dir(&dir, &name))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn rename_path(path: PathBuf, name: String) -> CmdResult<PathBuf> {
+    blocking(move || lumen_core::ops::rename(&path, &name))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn trash_path(path: PathBuf) -> CmdResult<()> {
+    blocking(move || lumen_core::ops::trash(&path))
+        .await?
+        .map_err(err)
+}
+
+/// Montre le fichier dans l'explorateur du système (Explorateur Windows, Finder…).
+#[tauri::command]
+pub fn reveal_path(path: PathBuf) -> CmdResult<()> {
+    use std::process::Command;
+    let status = if cfg!(windows) {
+        let mut arg = std::ffi::OsString::from("/select,");
+        arg.push(&path);
+        Command::new("explorer").arg(arg).spawn()
+    } else if cfg!(target_os = "macos") {
+        Command::new("open").arg("-R").arg(&path).spawn()
+    } else {
+        let dir = if path.is_dir() {
+            path.as_path()
+        } else {
+            path.parent().unwrap_or(&path)
+        };
+        Command::new("xdg-open").arg(dir).spawn()
+    };
+    status.map(|_| ()).map_err(err)
+}
+
+/// Chemin du fichier de paramètres utilisateur, créé avec les valeurs par défaut s'il manque.
+#[tauri::command]
+pub async fn settings_path() -> CmdResult<PathBuf> {
+    blocking(|| {
+        let dir = dirs::config_dir()
+            .ok_or("dossier de configuration introuvable")?
+            .join("Lumen");
+        let path = dir.join("settings.json");
+        if !path.exists() {
+            std::fs::create_dir_all(&dir).map_err(err)?;
+            lumen_core::write_text(&path, DEFAULT_SETTINGS).map_err(err)?;
+        }
+        Ok(path)
+    })
+    .await?
+}
+
+const DEFAULT_SETTINGS: &str = r#"{
+  // Paramètres de Lumen. Enregistrez (Ctrl+S) pour les appliquer.
+  "editor.fontSize": 13,
+  "editor.tabSize": 2,
+  "editor.wordWrap": false,
+  "editor.lineNumbers": true,
+  "files.autoSave": "off",
+  "files.autoSaveDelay": 1000,
+  "files.trimTrailingWhitespace": false,
+  "files.insertFinalNewline": false,
+  "terminal.fontSize": 13
+}
+"#;
