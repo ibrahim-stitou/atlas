@@ -1,6 +1,7 @@
-import { type Accessor, createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { type Accessor, createEffect, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { term } from "../lib/ipc";
+import { settings } from "../lib/settings";
 import { newTerminal, setTerminalVisible, terminalVisible } from "../lib/ui";
 import { setError, workspace } from "../lib/workspace";
 
@@ -53,7 +54,7 @@ function TerminalView(props: { session: Session; active: boolean }) {
     if (disposed) return;
     const xterm = new Terminal({
       fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
-      fontSize: 13,
+      fontSize: settings["terminal.fontSize"],
       cursorBlink: true,
       scrollback: 5000,
       theme: {
@@ -67,6 +68,20 @@ function TerminalView(props: { session: Session; active: boolean }) {
     xterm.loadAddon(fit);
     xterm.open(host);
     focus = () => xterm.focus();
+    // Taille de police suivie en direct depuis les paramètres.
+    const stopFont = createRoot((dispose) => {
+      createEffect(
+        on(
+          () => settings["terminal.fontSize"],
+          (px) => {
+            xterm.options.fontSize = px;
+            size();
+          },
+          { defer: true },
+        ),
+      );
+      return dispose;
+    });
     const size = () => {
       if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit();
     };
@@ -101,6 +116,7 @@ function TerminalView(props: { session: Session; active: boolean }) {
       observer.disconnect();
       input.dispose();
       resized.dispose();
+      stopFont();
       xterm.dispose();
     };
   });

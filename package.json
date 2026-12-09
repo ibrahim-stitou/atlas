@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @lumen/desktop tauri dev",
     "build": "pnpm --filter @lumen/desktop tauri build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
   }
 }

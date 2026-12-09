@@ -95,6 +95,13 @@ export const fs = {
   watch: (root: string) => invoke<void>("watch_workspace", { root }),
   onChanged: (cb: (paths: string[]) => void): Promise<UnlistenFn> =>
     listen<string[]>("fs://changed", (e) => cb(e.payload)),
+  createFile: (dir: string, name: string) => invoke<string>("create_file", { dir, name }),
+  createDir: (dir: string, name: string) => invoke<string>("create_dir", { dir, name }),
+  rename: (path: string, name: string) => invoke<string>("rename_path", { path, name }),
+  /** Vers la corbeille du système, jamais de suppression définitive. */
+  trash: (path: string) => invoke<void>("trash_path", { path }),
+  reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  settingsPath: () => invoke<string>("settings_path"),
 };
 
 export interface MemoryUsage {

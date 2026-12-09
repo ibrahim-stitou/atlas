@@ -3,41 +3,76 @@
 // Une seule EditorView pour toute l'application : chaque onglet garde son propre
 // EditorState (texte, historique d'annulation, sélection) et on échange l'état
 // affiché au changement d'onglet. Moins de DOM, moins de mémoire.
-import { createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { Compartment, EditorState, type Text } from "@codemirror/state";
+import { message } from "@tauri-apps/plugin-dialog";
+import { Compartment, EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
+import { indentUnit } from "@codemirror/language";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { fs } from "./ipc";
 import { loadLanguage } from "./languages";
+import { baseName, norm } from "./paths";
+import { loadSettings, settings, settingsPath } from "./settings";
+import { detectEol, type Eol, normalizeEol } from "./text";
+
+export type { Eol };
 
 export interface Tab {
   path: string;
   name: string;
   dirty: boolean;
+  eol: Eol;
 }
 
 export const [workspace, setWorkspace] = createSignal<string | null>(null);
 export const [tabs, setTabs] = createStore<Tab[]>([]);
 export const [activePath, setActivePath] = createSignal<string | null>(null);
 export const [error, setError] = createSignal<string | null>(null);
+/** Position du curseur dans l'onglet actif (ligne et colonne à partir de 1). */
+export const [cursor, setCursor] = createSignal({ line: 1, column: 1, selected: 0 });
 
 interface Doc {
   state: EditorState;
+  /** Texte tel qu'enregistré sur le disque (fins de ligne normalisées en `\n`). */
   saved: Text;
 }
 
 const docs = new Map<string, Doc>();
 const language = new Compartment();
+const indentation = new Compartment();
+const wrapping = new Compartment();
+const fontSize = new Compartment();
 let view: EditorView | null = null;
 
-const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+/** Chemins récemment fermés, pour « Rouvrir l'onglet fermé ». */
+const closedStack: string[] = [];
 
 function markDirty(path: string, dirty: boolean) {
   const i = tabs.findIndex((t) => t.path === path);
   if (i >= 0 && tabs[i].dirty !== dirty) setTabs(i, "dirty", dirty);
+}
+
+function tabOf(path: string) {
+  return tabs.find((t) => t.path === path);
+}
+
+// ── Paramètres → extensions ─────────────────────────────────────────────────
+
+function indentationExt(): Extension {
+  const size = settings["editor.tabSize"];
+  return [EditorState.tabSize.of(size), indentUnit.of(" ".repeat(size))];
+}
+const wrappingExt = (): Extension => (settings["editor.wordWrap"] ? EditorView.lineWrapping : []);
+const fontSizeExt = (): Extension =>
+  EditorView.theme({ ".cm-scroller": { fontSize: `${settings["editor.fontSize"]}px` } });
+
+function trackCursor(state: EditorState) {
+  const sel = state.selection.main;
+  const line = state.doc.lineAt(sel.head);
+  setCursor({ line: line.number, column: sel.head - line.from + 1, selected: Math.abs(sel.to - sel.from) });
 }
 
 function extensions() {
@@ -46,14 +81,46 @@ function extensions() {
     keymap.of([indentWithTab]),
     oneDark,
     language.of([]),
+    indentation.of(indentationExt()),
+    wrapping.of(wrappingExt()),
+    fontSize.of(fontSizeExt()),
     EditorView.updateListener.of((u) => {
       const path = activePath();
-      if (!u.docChanged || !path) return;
+      if (!path) return;
+      if (u.selectionSet || u.docChanged) trackCursor(u.state);
+      if (!u.docChanged) return;
       const doc = docs.get(path);
       if (doc) markDirty(path, !u.state.doc.eq(doc.saved));
+      scheduleAutoSave(path);
     }),
   ];
 }
+
+/** Applique les paramètres à tous les documents ouverts (et à la vue). */
+function reconfigureAll() {
+  const effects = [
+    indentation.reconfigure(indentationExt()),
+    wrapping.reconfigure(wrappingExt()),
+    fontSize.reconfigure(fontSizeExt()),
+  ];
+  for (const [path, doc] of docs) {
+    if (path === activePath() && view) view.dispatch({ effects });
+    else doc.state = doc.state.update({ effects }).state;
+  }
+  if (!activePath() && view) view.dispatch({ effects });
+}
+
+createRoot(() => {
+  createEffect(
+    on(
+      () => [settings["editor.tabSize"], settings["editor.wordWrap"], settings["editor.fontSize"]],
+      reconfigureAll,
+      { defer: true },
+    ),
+  );
+});
+
+// ── Vue ─────────────────────────────────────────────────────────────────────
 
 export function mountEditor(parent: HTMLElement) {
   view = new EditorView({ parent, state: EditorState.create({ extensions: extensions() }) });
@@ -67,6 +134,11 @@ function stashActive() {
   const path = activePath();
   const doc = path && docs.get(path);
   if (doc && view) doc.state = view.state;
+}
+
+function stateOf(path: string): EditorState | null {
+  if (path === activePath() && view) return view.state;
+  return docs.get(path)?.state ?? null;
 }
 
 /** Place le curseur sur `line` (à partir de 1), `column` (à partir de 0) et centre la vue. */
@@ -84,6 +156,22 @@ export function withView(fn: (v: EditorView) => void) {
   if (view && activePath()) fn(view);
 }
 
+export function focusEditor() {
+  view?.focus();
+}
+
+// ── Ouverture, activation ───────────────────────────────────────────────────
+
+function applyLanguage(path: string) {
+  void loadLanguage(path).then((lang) => {
+    const doc = docs.get(path);
+    if (!doc) return;
+    const effects = language.reconfigure(lang ?? []);
+    if (activePath() === path && view) view.dispatch({ effects });
+    else doc.state = doc.state.update({ effects }).state;
+  });
+}
+
 export async function openFile(path: string, at?: { line: number; column?: number }) {
   setError(null);
   if (!docs.has(path)) {
@@ -94,35 +182,41 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
       setError(String(e));
       return;
     }
-    const state = EditorState.create({ doc: text, extensions: extensions() });
+    if (docs.has(path)) return activate(path); // ouvert entre-temps
+    const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions() });
     docs.set(path, { state, saved: state.doc });
-    setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false })));
-    void loadLanguage(path).then((lang) => {
-      const doc = docs.get(path);
-      if (!lang || !doc) return;
-      const effects = language.reconfigure(lang);
-      if (activePath() === path && view) view.dispatch({ effects });
-      else doc.state = doc.state.update({ effects }).state;
-    });
+    setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
+    applyLanguage(path);
   }
   activate(path);
   if (at) goToLine(at.line, at.column);
+  persistSession();
 }
 
 export function activate(path: string) {
   if (activePath() === path) return;
+  if (settings["files.autoSave"] === "onFocusChange") void saveAll();
   stashActive();
   const doc = docs.get(path);
   if (!doc || !view) return;
   setActivePath(path);
   view.setState(doc.state);
+  trackCursor(doc.state);
   view.focus();
+  persistSession();
 }
 
-export function closeTab(path: string) {
+// ── Fermeture ───────────────────────────────────────────────────────────────
+
+/** Ferme sans rien demander. */
+function forceClose(path: string) {
   const i = tabs.findIndex((t) => t.path === path);
   if (i < 0) return;
   docs.delete(path);
+  clearTimeout(autoSaveTimers.get(path));
+  autoSaveTimers.delete(path);
+  closedStack.push(path);
+  if (closedStack.length > 30) closedStack.shift();
   setTabs(produce((t) => t.splice(i, 1)));
   if (activePath() === path) {
     setActivePath(null);
@@ -130,33 +224,149 @@ export function closeTab(path: string) {
     if (next) activate(next.path);
     else view?.setState(EditorState.create({ extensions: extensions() }));
   }
+  persistSession();
+}
+
+/** Demande quoi faire des modifications non enregistrées de `paths`. */
+async function confirmDiscard(paths: string[]): Promise<boolean> {
+  const dirty = paths.filter((p) => tabOf(p)?.dirty);
+  if (dirty.length === 0) return true;
+  const names = dirty.map(baseName);
+  const what = dirty.length === 1 ? `« ${names[0]} »` : `${dirty.length} fichiers (${names.slice(0, 5).join(", ")}${dirty.length > 5 ? "…" : ""})`;
+  const choice = await message(`Enregistrer les modifications de ${what} ?`, {
+    title: "Lumen",
+    kind: "warning",
+    buttons: { yes: "Enregistrer", no: "Ne pas enregistrer", cancel: "Annuler" },
+  });
+  if (choice === "Enregistrer" || choice === "Yes") {
+    for (const p of dirty) if (!(await saveDoc(p))) return false;
+    return true;
+  }
+  return choice === "Ne pas enregistrer" || choice === "No";
+}
+
+export async function closeTab(path: string): Promise<boolean> {
+  if (!(await confirmDiscard([path]))) return false;
+  forceClose(path);
+  return true;
+}
+
+export async function closeTabs(paths: string[]): Promise<boolean> {
+  if (!(await confirmDiscard(paths))) return false;
+  for (const p of paths) forceClose(p);
+  return true;
+}
+
+export const closeAll = () => closeTabs(tabs.map((t) => t.path));
+export const closeOthers = (keep: string) => closeTabs(tabs.filter((t) => t.path !== keep).map((t) => t.path));
+export function closeToRight(path: string) {
+  const i = tabs.findIndex((t) => t.path === path);
+  return closeTabs(tabs.slice(i + 1).map((t) => t.path));
+}
+
+/** Avant de quitter : vrai si on peut fermer la fenêtre. */
+export const confirmQuit = () => confirmDiscard(tabs.map((t) => t.path));
+
+export function reopenClosed() {
+  while (closedStack.length) {
+    const path = closedStack.pop()!;
+    if (!docs.has(path)) return void openFile(path);
+  }
+}
+
+// ── Enregistrement ──────────────────────────────────────────────────────────
+
+/** Nettoyages à l'enregistrement, appliqués au document pour qu'il reste identique au disque. */
+function saveEdits(state: EditorState) {
+  const changes: { from: number; to: number; insert?: string }[] = [];
+  if (settings["files.trimTrailingWhitespace"]) {
+    for (let n = 1; n <= state.doc.lines; n++) {
+      const line = state.doc.line(n);
+      const m = /[ \t]+$/.exec(line.text);
+      if (m) changes.push({ from: line.from + m.index, to: line.to });
+    }
+  }
+  if (settings["files.insertFinalNewline"] && state.doc.length > 0 && !state.doc.sliceString(state.doc.length - 1).endsWith("\n")) {
+    changes.push({ from: state.doc.length, to: state.doc.length, insert: "\n" });
+  }
+  return changes;
+}
+
+/** Enregistre un onglet (actif ou non). Renvoie faux en cas d'échec. */
+export async function saveDoc(path: string): Promise<boolean> {
+  const doc = docs.get(path);
+  const tab = tabOf(path);
+  if (!doc || !tab) return false;
+  const isActive = activePath() === path && view;
+  let state = stateOf(path)!;
+  const changes = saveEdits(state);
+  if (changes.length) {
+    const tr = state.update({ changes });
+    if (isActive) view!.dispatch(tr);
+    else doc.state = tr.state;
+    state = tr.state;
+  }
+  const current = state.doc;
+  try {
+    await fs.writeFile(path, current.sliceString(0, current.length, tab.eol));
+    doc.saved = current;
+    markDirty(path, !(stateOf(path)?.doc.eq(current) ?? true));
+    if (settingsPath() && norm(path) === norm(settingsPath()!)) {
+      const problem = await loadSettings();
+      if (problem) setError(problem);
+    }
+    return true;
+  } catch (e) {
+    setError(String(e));
+    return false;
+  }
 }
 
 export async function saveActive() {
   const path = activePath();
-  const doc = path && docs.get(path);
-  if (!path || !doc || !view) return;
-  const current = view.state.doc;
-  try {
-    await fs.writeFile(path, current.toString());
-    doc.saved = current;
-    markDirty(path, !view.state.doc.eq(current));
-  } catch (e) {
-    setError(String(e));
-  }
+  if (path) await saveDoc(path);
 }
+
+export async function saveAll() {
+  for (const t of tabs.filter((t) => t.dirty)) await saveDoc(t.path);
+}
+
+const autoSaveTimers = new Map<string, number>();
+
+function scheduleAutoSave(path: string) {
+  if (settings["files.autoSave"] !== "afterDelay") return;
+  clearTimeout(autoSaveTimers.get(path));
+  autoSaveTimers.set(
+    path,
+    window.setTimeout(() => {
+      autoSaveTimers.delete(path);
+      if (tabOf(path)?.dirty) void saveDoc(path);
+    }, settings["files.autoSaveDelay"]),
+  );
+}
+
+/** Change la fin de ligne d'un onglet ; prend effet au prochain enregistrement. */
+export function setEol(path: string, eol: Eol) {
+  const i = tabs.findIndex((t) => t.path === path);
+  if (i < 0 || tabs[i].eol === eol) return;
+  setTabs(i, "eol", eol);
+  setTabs(i, "dirty", true);
+}
+
+// ── Synchronisation avec le disque ──────────────────────────────────────────
 
 /** Recharge depuis le disque les onglets non modifiés (après une action de Claude par ex.). */
 export async function reloadCleanTabs() {
-  for (const tab of tabs) {
+  for (const tab of [...tabs]) {
     const doc = docs.get(tab.path);
     if (!doc || tab.dirty) continue;
-    let text: string;
+    let raw: string;
     try {
-      text = await fs.readFile(tab.path);
+      raw = await fs.readFile(tab.path);
     } catch {
       continue;
     }
+    const text = normalizeEol(raw);
     if (text === doc.saved.toString()) continue;
     const isActive = activePath() === tab.path && view;
     const state = isActive ? view!.state : doc.state;
@@ -166,4 +376,73 @@ export async function reloadCleanTabs() {
     doc.saved = tr.state.doc;
     markDirty(tab.path, false);
   }
+}
+
+const under = (path: string, dir: string) => {
+  const p = norm(path);
+  const d = norm(dir);
+  return p === d || p.startsWith(d + "/");
+};
+
+/** Suit un renommage (fichier ou dossier) : les onglets concernés changent de chemin. */
+export function renamePaths(from: string, to: string) {
+  for (let i = 0; i < tabs.length; i++) {
+    const old = tabs[i].path;
+    if (!under(old, from)) continue;
+    // Les chemins viennent tous du cœur Rust, avec les mêmes séparateurs que `from`.
+    const next = to + old.slice(from.length);
+    const doc = docs.get(old)!;
+    docs.delete(old);
+    docs.set(next, doc);
+    setTabs(i, { path: next, name: baseName(next) });
+    if (activePath() === old) setActivePath(next);
+    applyLanguage(next);
+  }
+  persistSession();
+}
+
+/** Ferme sans confirmation les onglets d'un fichier ou dossier supprimé. */
+export function closeDeleted(path: string) {
+  for (const t of tabs.filter((t) => under(t.path, path))) forceClose(t.path);
+}
+
+// ── Session ─────────────────────────────────────────────────────────────────
+
+const SESSION_KEY = (root: string) => `lumen.session:${norm(root)}`;
+let restoring = false;
+
+function persistSession() {
+  const root = workspace();
+  if (!root || restoring) return;
+  localStorage.setItem(SESSION_KEY(root), JSON.stringify({ tabs: tabs.map((t) => t.path), active: activePath() }));
+}
+
+/** Rouvre les onglets de la dernière session de ce workspace (les fichiers disparus sont ignorés). */
+export async function restoreSession(root: string) {
+  let saved: { tabs?: unknown; active?: unknown } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(SESSION_KEY(root)) ?? "{}");
+  } catch {
+    return;
+  }
+  const paths = Array.isArray(saved.tabs) ? saved.tabs.filter((p): p is string => typeof p === "string") : [];
+  restoring = true;
+  try {
+    for (const p of paths) {
+      try {
+        const text = await fs.readFile(p);
+        if (docs.has(p)) continue;
+        const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions() });
+        docs.set(p, { state, saved: state.doc });
+        setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text) })));
+        applyLanguage(p);
+      } catch {
+        // fichier supprimé ou devenu illisible depuis
+      }
+    }
+  } finally {
+    restoring = false;
+  }
+  const active = typeof saved.active === "string" && docs.has(saved.active) ? saved.active : tabs[0]?.path;
+  if (active) activate(active);
 }

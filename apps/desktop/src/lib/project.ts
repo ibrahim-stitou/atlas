@@ -3,7 +3,8 @@ import { createSignal } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import { fs, type Entry, type FileItem } from "./ipc";
 import { norm, parentOf } from "./paths";
-import { reloadCleanTabs, setError, setWorkspace, tabs, workspace } from "./workspace";
+import { loadSettings } from "./settings";
+import { closeAll, reloadCleanTabs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
 
 const LAST_WORKSPACE = "lumen.lastWorkspace";
 
@@ -50,7 +51,8 @@ async function refreshRoot() {
   if (root) setRootEntries(mergeEntries(rootEntries(), await fs.listDir(root)));
 }
 
-function onDiskChange(paths: string[]) {
+/** Changements disque : du watcher, ou signalés directement après une opération de l'explorateur. */
+export function notifyChanged(paths: string[]) {
   const root = workspace();
   if (!root) return;
   const all = paths.some((p) => norm(p) === norm(root));
@@ -69,15 +71,18 @@ let listening = false;
 export async function openWorkspace(dir: string) {
   try {
     const entries = await fs.listDir(dir);
+    const previous = workspace();
+    if (previous && norm(previous) !== norm(dir) && !(await closeAll())) return;
     setWorkspace(dir);
     setRootEntries(entries);
     fileIndex = null;
     localStorage.setItem(LAST_WORKSPACE, dir);
     if (!listening) {
       listening = true;
-      void fs.onChanged(onDiskChange);
+      void fs.onChanged(notifyChanged);
     }
     await fs.watch(dir).catch((e) => setError(`Surveillance des fichiers indisponible : ${e}`));
+    if (tabs.length === 0) await restoreSession(dir);
   } catch (e) {
     setError(String(e));
   }
@@ -88,7 +93,10 @@ export async function pickFolder() {
   if (typeof dir === "string") await openWorkspace(dir);
 }
 
-export function restoreLastWorkspace() {
+/** Au démarrage : paramètres, puis dernier dossier ouvert et ses onglets. */
+export async function startup() {
+  const problem = await loadSettings();
+  if (problem) setError(problem);
   const last = localStorage.getItem(LAST_WORKSPACE);
-  if (last) void openWorkspace(last);
+  if (last) await openWorkspace(last);
 }

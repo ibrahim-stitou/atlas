@@ -1,5 +1,7 @@
 import { onCleanup, onMount, Show } from "solid-js";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ClaudePanel } from "./components/ClaudePanel";
+import { ContextMenu } from "./components/ContextMenu";
 import { CommandPalette } from "./components/CommandPalette";
 import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
@@ -7,9 +9,10 @@ import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { installShortcuts } from "./lib/commands";
-import { pickFolder, restoreLastWorkspace, rootEntries } from "./lib/project";
+import { startCreate } from "./lib/explorer";
+import { pickFolder, rootEntries, startup } from "./lib/project";
 import { claudeVisible, setPalette, showSidebar, sidebarView, sidebarVisible } from "./lib/ui";
-import { error, mountEditor, setError, tabs, workspace } from "./lib/workspace";
+import { confirmQuit, error, mountEditor, setError, tabs, workspace } from "./lib/workspace";
 
 export function App() {
   let editorHost!: HTMLDivElement;
@@ -17,7 +20,13 @@ export function App() {
   onMount(() => {
     onCleanup(mountEditor(editorHost));
     onCleanup(installShortcuts());
-    restoreLastWorkspace();
+    void startup();
+
+    // Fermeture de la fenêtre : proposer d'enregistrer les modifications en cours.
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await confirmQuit())) event.preventDefault();
+    });
+    onCleanup(() => void unlisten.then((stop) => stop()));
   });
 
   const columns = () => `${sidebarVisible() ? "240px " : ""}1fr${claudeVisible() ? " 380px" : ""}`;
@@ -37,9 +46,19 @@ export function App() {
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
             <header class="sidebar-header">
               <span title={workspace() ?? ""}>{workspace()?.split(/[\\/]/).pop() ?? "Explorateur"}</span>
-              <button onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)">
-                Ouvrir…
-              </button>
+              <div class="sidebar-actions">
+                <Show when={workspace()}>
+                  <button onClick={() => startCreate("file", workspace()!)} title="Nouveau fichier (Ctrl+N)">
+                    +F
+                  </button>
+                  <button onClick={() => startCreate("dir", workspace()!)} title="Nouveau dossier">
+                    +D
+                  </button>
+                </Show>
+                <button onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)">
+                  Ouvrir…
+                </button>
+              </div>
             </header>
             <Explorer root={rootEntries()} />
           </div>
@@ -80,6 +99,7 @@ export function App() {
       </div>
       <StatusBar />
       <CommandPalette />
+      <ContextMenu />
     </div>
   );
 }

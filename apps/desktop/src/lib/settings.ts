@@ -1,0 +1,105 @@
+// Paramètres utilisateur : un fichier settings.json (avec commentaires) dans le dossier
+// de configuration du système, ouvrable dans l'éditeur et appliqué à l'enregistrement.
+import { createStore, reconcile } from "solid-js/store";
+import { fs } from "./ipc";
+
+export interface Settings {
+  "editor.fontSize": number;
+  "editor.tabSize": number;
+  "editor.wordWrap": boolean;
+  "files.autoSave": "off" | "afterDelay" | "onFocusChange";
+  "files.autoSaveDelay": number;
+  "files.trimTrailingWhitespace": boolean;
+  "files.insertFinalNewline": boolean;
+  "terminal.fontSize": number;
+}
+
+export const DEFAULTS: Settings = {
+  "editor.fontSize": 13,
+  "editor.tabSize": 2,
+  "editor.wordWrap": false,
+  "files.autoSave": "off",
+  "files.autoSaveDelay": 1000,
+  "files.trimTrailingWhitespace": false,
+  "files.insertFinalNewline": false,
+  "terminal.fontSize": 13,
+};
+
+export const [settings, setSettings] = createStore<Settings>({ ...DEFAULTS });
+
+let path: string | null = null;
+export const settingsPath = () => path;
+
+/** JSON avec commentaires (`//`, `/* *\/`) et virgules finales, comme les fichiers de VS Code. */
+export function parseJsonc(text: string): unknown {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"') {
+      // Chaîne : copiée telle quelle, échappements compris.
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+    } else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+}
+
+/** Ne garde que les clés connues, avec le bon type ; le reste revient aux valeurs par défaut. */
+export function sanitize(raw: unknown): Settings {
+  const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out: Settings = { ...DEFAULTS };
+  for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+    const value = input[key];
+    if (value === undefined || typeof value !== typeof DEFAULTS[key]) continue;
+    if (typeof value === "number" && !(Number.isFinite(value) && value > 0)) continue;
+    (out as unknown as Record<string, unknown>)[key] = value;
+  }
+  if (!["off", "afterDelay", "onFocusChange"].includes(out["files.autoSave"])) out["files.autoSave"] = "off";
+  out["editor.fontSize"] = Math.min(Math.max(out["editor.fontSize"], 8), 40);
+  out["terminal.fontSize"] = Math.min(Math.max(out["terminal.fontSize"], 8), 40);
+  out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
+  return out;
+}
+
+/** Charge (ou recharge) le fichier ; renvoie un message d'erreur lisible si le JSON est invalide. */
+export async function loadSettings(): Promise<string | null> {
+  try {
+    path ??= await fs.settingsPath();
+    setSettings(reconcile(sanitize(parseJsonc(await fs.readFile(path)))));
+    return null;
+  } catch (e) {
+    return `Paramètres ignorés (${path ?? "settings.json"}) : ${e}`;
+  }
+}
+
+/** Remplace (ou ajoute) la valeur d'une clé de premier niveau en gardant commentaires et mise en forme. */
+export function setJsoncValue(text: string, key: string, value: unknown): string {
+  const literal = JSON.stringify(value);
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`("${escaped}"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|[^,}\\n\\r]+?)(\\s*[,}\\n\\r])`);
+  if (re.test(text)) return text.replace(re, (_m, head: string, _old: string, tail: string) => head + literal + tail);
+  // Clé absente : ajoutée avant l'accolade fermante.
+  const end = text.lastIndexOf("}");
+  if (end < 0) return JSON.stringify({ [key]: value }, null, 2) + "\n";
+  const before = text.slice(0, end).trimEnd();
+  const comma = before.endsWith("{") ? "" : ",";
+  return `${before}${comma}\n  "${key}": ${literal}\n${text.slice(end)}`;
+}
+
+/** Modifie une clé dans le fichier en gardant ses commentaires et sa mise en forme. */
+export async function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  setSettings(key, value as never);
+  if (!path) return;
+  await fs.writeFile(path, setJsoncValue(await fs.readFile(path), key, value));
+}

@@ -1,5 +1,7 @@
 import { For } from "solid-js";
-import { activate, activePath, closeTab, tabs } from "../lib/workspace";
+import { copyPath, reveal } from "../lib/explorer";
+import { activate, activePath, closeAll, closeOthers, closeTab, closeToRight, tabs } from "../lib/workspace";
+import { openMenu } from "./ContextMenu";
 
 export function Tabs() {
   return (
@@ -10,7 +12,19 @@ export function Tabs() {
             class="tab"
             classList={{ active: activePath() === tab.path }}
             onClick={() => activate(tab.path)}
-            onAuxClick={(e) => e.button === 1 && closeTab(tab.path)}
+            onAuxClick={(e) => e.button === 1 && void closeTab(tab.path)}
+            onContextMenu={(e) =>
+              openMenu(e, [
+                { label: "Fermer", keys: "Ctrl+W", run: () => void closeTab(tab.path) },
+                { label: "Fermer les autres", run: () => void closeOthers(tab.path) },
+                { label: "Fermer les onglets à droite", run: () => void closeToRight(tab.path) },
+                { label: "Fermer tout", run: () => void closeAll() },
+                "separator",
+                { label: "Copier le chemin", run: () => void copyPath(tab.path) },
+                { label: "Copier le chemin relatif", run: () => void copyPath(tab.path, true) },
+                { label: "Afficher dans l'explorateur du système", run: () => reveal(tab.path) },
+              ])
+            }
             title={tab.path}
           >
             <span>{tab.name}</span>
@@ -19,7 +33,7 @@ export function Tabs() {
               classList={{ dirty: tab.dirty }}
               onClick={(e) => {
                 e.stopPropagation();
-                closeTab(tab.path);
+                void closeTab(tab.path);
               }}
               aria-label="Fermer"
             >

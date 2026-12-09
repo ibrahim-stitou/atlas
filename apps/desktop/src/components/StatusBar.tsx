@@ -1,7 +1,9 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { languageName } from "../lib/languages";
-import { activePath, workspace } from "../lib/workspace";
+import { settings } from "../lib/settings";
+import { setPalette } from "../lib/ui";
+import { activePath, cursor, setEol, tabs, workspace } from "../lib/workspace";
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} Mo`;
 
@@ -14,11 +16,31 @@ export function StatusBar() {
     onCleanup(() => clearInterval(id));
   });
 
+  const activeTab = () => tabs.find((t) => t.path === activePath());
+
   return (
     <footer class="statusbar">
       <span>{workspace() ?? "Aucun dossier"}</span>
       <span class="spacer" />
-      <Show when={activePath()}>{(p) => <span>{languageName(p())}</span>}</Show>
+      <Show when={activeTab()}>
+        {(tab) => (
+          <>
+            <button class="status-item" title="Aller à la ligne (Ctrl+G)" onClick={() => setPalette(":")}>
+              Ln {cursor().line}, Col {cursor().column}
+              {cursor().selected ? ` (${cursor().selected} sélectionnés)` : ""}
+            </button>
+            <span title="Taille de tabulation (paramètre editor.tabSize)">Espaces : {settings["editor.tabSize"]}</span>
+            <button
+              class="status-item"
+              title="Fin de ligne : cliquer pour basculer LF / CRLF (appliqué à l'enregistrement)"
+              onClick={() => setEol(tab().path, tab().eol === "\n" ? "\r\n" : "\n")}
+            >
+              {tab().eol === "\n" ? "LF" : "CRLF"}
+            </button>
+            <span>{languageName(tab().path)}</span>
+          </>
+        )}
+      </Show>
       <Show when={memory()}>
         {(m) => (
           <span

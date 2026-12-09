@@ -1,17 +1,84 @@
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onMount, Show } from "solid-js";
+import {
+  commitEdit,
+  copyPath,
+  editing,
+  expandRequest,
+  removePath,
+  reveal,
+  selected,
+  setEditing,
+  setSelected,
+  startCreate,
+  startRename,
+} from "../lib/explorer";
 import { fs, type Entry } from "../lib/ipc";
-import { affects, fsChange, mergeEntries } from "../lib/project";
-import { activePath, openFile, setError } from "../lib/workspace";
+import { norm } from "../lib/paths";
+import { affects, fsChange, mergeEntries, notifyChanged } from "../lib/project";
+import { activePath, openFile, setError, workspace } from "../lib/workspace";
+import { openMenu, type MenuItem } from "./ContextMenu";
 
-function Node(props: { entry: Entry; depth: number }) {
+/** Champ de saisie en ligne (nouveau nom). Entrée ou perte du focus valide, Échap annule. */
+function NameInput(props: { initial: string; depth: number; icon: string }) {
+  let input!: HTMLInputElement;
+  let done = false;
+  const finish = (commit: boolean) => {
+    if (done) return;
+    done = true;
+    if (commit) void commitEdit(input.value);
+    else setEditing(null);
+  };
+  onMount(() => {
+    input.focus();
+    // Sélectionne le nom sans l'extension, comme les autres éditeurs.
+    const dot = props.initial.lastIndexOf(".");
+    input.setSelectionRange(0, dot > 0 ? dot : props.initial.length);
+  });
+  return (
+    <div class="tree-row editing" style={{ "padding-left": `${8 + props.depth * 12}px` }}>
+      <span class="tree-icon">{props.icon}</span>
+      <input
+        ref={input}
+        class="tree-input"
+        value={props.initial}
+        spellcheck={false}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") finish(true);
+          else if (e.key === "Escape") finish(false);
+        }}
+        onBlur={() => finish(true)}
+      />
+    </div>
+  );
+}
+
+function itemsFor(entry: Entry, parent: string): MenuItem[] {
+  const dir = entry.isDir ? entry.path : parent;
+  return [
+    ...(entry.isDir
+      ? []
+      : [{ label: "Ouvrir", run: () => void openFile(entry.path) }, "separator" as const]),
+    { label: "Nouveau fichier…", keys: "Ctrl+N", run: () => startCreate("file", dir) },
+    { label: "Nouveau dossier…", run: () => startCreate("dir", dir) },
+    "separator",
+    { label: "Renommer…", keys: "F2", run: () => startRename(entry.path) },
+    { label: "Mettre à la corbeille", keys: "Suppr", run: () => void removePath(entry.path) },
+    "separator",
+    { label: "Copier le chemin", run: () => void copyPath(entry.path) },
+    { label: "Copier le chemin relatif", run: () => void copyPath(entry.path, true) },
+    { label: "Afficher dans l'explorateur du système", run: () => reveal(entry.path) },
+  ];
+}
+
+function Node(props: { entry: Entry; depth: number; parent: string }) {
   const [open, setOpen] = createSignal(false);
   const [children, setChildren] = createSignal<Entry[] | null>(null);
 
   const load = async () => setChildren(mergeEntries(children(), await fs.listDir(props.entry.path)));
 
-  const toggle = async () => {
-    if (!props.entry.isDir) return void openFile(props.entry.path);
-    if (!open() && children() === null) {
+  const expand = async () => {
+    if (children() === null) {
       try {
         await load();
       } catch (e) {
@@ -19,7 +86,16 @@ function Node(props: { entry: Entry; depth: number }) {
         return;
       }
     }
-    setOpen(!open());
+    setOpen(true);
+  };
+
+  const select = () => setSelected({ path: props.entry.path, isDir: props.entry.isDir, parent: props.parent });
+
+  const onClick = () => {
+    select();
+    if (!props.entry.isDir) return void openFile(props.entry.path);
+    if (open()) setOpen(false);
+    else void expand();
   };
 
   // Un dossier déjà chargé se relit quand son contenu change sur le disque ;
@@ -36,29 +112,94 @@ function Node(props: { entry: Entry; depth: number }) {
     ),
   );
 
+  // Création demandée dans ce dossier : on le déplie.
+  createEffect(
+    on(expandRequest, (dir) => {
+      if (props.entry.isDir && dir && norm(dir) === norm(props.entry.path)) void expand();
+    }),
+  );
+
+  const renaming = () => {
+    const e = editing();
+    return e?.kind === "rename" && norm(e.path) === norm(props.entry.path);
+  };
+  const creatingHere = () => {
+    const e = editing();
+    return e && e.kind !== "rename" && open() && norm(e.dir) === norm(props.entry.path) ? e.kind : null;
+  };
+
   return (
     <>
-      <div
-        class="tree-row"
-        classList={{ active: activePath() === props.entry.path }}
-        style={{ "padding-left": `${8 + props.depth * 12}px` }}
-        onClick={toggle}
-        title={props.entry.path}
+      <Show
+        when={!renaming()}
+        fallback={<NameInput initial={props.entry.name} depth={props.depth} icon={props.entry.isDir ? "▸" : ""} />}
       >
-        <span class="tree-icon">{props.entry.isDir ? (open() ? "▾" : "▸") : ""}</span>
-        {props.entry.name}
-      </div>
+        <div
+          class="tree-row"
+          classList={{
+            active: activePath() === props.entry.path,
+            selected: selected()?.path === props.entry.path,
+          }}
+          style={{ "padding-left": `${8 + props.depth * 12}px` }}
+          onClick={onClick}
+          onContextMenu={(e) => {
+            select();
+            openMenu(e, itemsFor(props.entry, props.parent));
+          }}
+          title={props.entry.path}
+        >
+          <span class="tree-icon">{props.entry.isDir ? (open() ? "▾" : "▸") : ""}</span>
+          {props.entry.name}
+        </div>
+      </Show>
       <Show when={open()}>
-        <For each={children()}>{(child) => <Node entry={child} depth={props.depth + 1} />}</For>
+        <Show when={creatingHere()}>
+          {(kind) => <NameInput initial="" depth={props.depth + 1} icon={kind() === "dir" ? "▸" : ""} />}
+        </Show>
+        <For each={children()}>
+          {(child) => <Node entry={child} depth={props.depth + 1} parent={props.entry.path} />}
+        </For>
       </Show>
     </>
   );
 }
 
 export function Explorer(props: { root: Entry[] }) {
+  const creatingAtRoot = () => {
+    const e = editing();
+    const root = workspace();
+    return e && e.kind !== "rename" && root && norm(e.dir) === norm(root) ? e.kind : null;
+  };
+
+  const rootMenu = (e: MouseEvent) => {
+    const root = workspace();
+    if (!root) return;
+    setSelected(null);
+    openMenu(e, [
+      { label: "Nouveau fichier…", keys: "Ctrl+N", run: () => startCreate("file", root) },
+      { label: "Nouveau dossier…", run: () => startCreate("dir", root) },
+      "separator",
+      { label: "Actualiser", run: () => notifyChanged([root]) },
+      { label: "Afficher dans l'explorateur du système", run: () => reveal(root) },
+    ]);
+  };
+
+  // F2 / Suppr quand l'arbre a le focus.
+  const onKey = (e: KeyboardEvent) => {
+    if (editing() || !selected()) return;
+    if (e.key === "F2") startRename();
+    else if (e.key === "Delete") void removePath();
+    else if (e.key === "Enter" && !selected()!.isDir) void openFile(selected()!.path);
+    else return;
+    e.preventDefault();
+  };
+
   return (
-    <div class="tree">
-      <For each={props.root}>{(entry) => <Node entry={entry} depth={0} />}</For>
+    <div class="tree" tabIndex={0} onKeyDown={onKey} onContextMenu={rootMenu}>
+      <Show when={creatingAtRoot()}>
+        {(kind) => <NameInput initial="" depth={0} icon={kind() === "dir" ? "▸" : ""} />}
+      </Show>
+      <For each={props.root}>{(entry) => <Node entry={entry} depth={0} parent={workspace() ?? ""} />}</For>
     </div>
   );
 }

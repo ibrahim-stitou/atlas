@@ -1,6 +1,9 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
+import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
+import { fs } from "./ipc";
 import { pickFolder } from "./project";
+import { DEFAULTS, settings, updateSetting } from "./settings";
 import {
   claudeVisible,
   setClaudeVisible,
@@ -12,7 +15,20 @@ import {
   sidebarVisible,
   terminalVisible,
 } from "./ui";
-import { activePath, closeTab, saveActive, withView } from "./workspace";
+import {
+  activePath,
+  closeAll,
+  closeOthers,
+  closeTab,
+  openFile,
+  reopenClosed,
+  saveActive,
+  saveAll,
+  setEol,
+  setError,
+  tabs,
+  withView,
+} from "./workspace";
 
 export interface Command {
   id: string;
@@ -37,12 +53,72 @@ export const commands: Command[] = [
     matches: (e) => key(e, "w"),
     run: () => {
       const p = activePath();
-      if (p) closeTab(p);
+      if (p) void closeTab(p);
     },
+  },
+  { id: "file.new", title: "Fichier : nouveau fichier…", keys: "Ctrl+N", matches: (e) => key(e, "n"), run: () => startCreate("file") },
+  { id: "file.newFolder", title: "Fichier : nouveau dossier…", run: () => startCreate("dir") },
+  { id: "file.saveAll", title: "Fichier : enregistrer tout", run: () => void saveAll() },
+  { id: "file.closeAll", title: "Fichier : fermer tous les onglets", run: () => void closeAll() },
+  { id: "file.closeOthers", title: "Fichier : fermer les autres onglets", run: () => withActive((p) => void closeOthers(p)) },
+  { id: "file.reopen", title: "Fichier : rouvrir l'onglet fermé", keys: "Ctrl+Shift+T", matches: (e) => key(e, "t", true), run: reopenClosed },
+  { id: "file.rename", title: "Fichier : renommer…", keys: "F2", run: () => startRename(selected()?.path ?? activePath() ?? undefined) },
+  { id: "file.trash", title: "Fichier : mettre à la corbeille", run: () => void removePath(selected()?.path ?? activePath() ?? undefined) },
+  { id: "file.copyPath", title: "Fichier : copier le chemin du fichier actif", run: () => withActive((p) => void copyPath(p)) },
+  { id: "file.copyRelativePath", title: "Fichier : copier le chemin relatif du fichier actif", run: () => withActive((p) => void copyPath(p, true)) },
+  { id: "file.reveal", title: "Fichier : afficher dans l'explorateur du système", run: () => withActive(reveal) },
+  {
+    id: "settings.open",
+    title: "Préférences : ouvrir les paramètres (JSON)",
+    keys: "Ctrl+,",
+    matches: (e) => key(e, ","),
+    run: () => void fs.settingsPath().then((p) => openFile(p), (e) => setError(String(e))),
+  },
+  {
+    id: "settings.autoSave",
+    title: "Préférences : activer/désactiver l'enregistrement automatique",
+    run: () => void updateSetting("files.autoSave", settings["files.autoSave"] === "off" ? "afterDelay" : "off"),
   },
   { id: "palette", title: "Afficher toutes les commandes", keys: "Ctrl+Shift+P", matches: (e) => key(e, "p", true), run: () => setPalette(">") },
   { id: "editor.goToLine", title: "Éditeur : aller à la ligne…", keys: "Ctrl+G", matches: (e) => key(e, "g"), run: () => setPalette(":") },
   { id: "editor.find", title: "Éditeur : rechercher / remplacer dans le fichier", keys: "Ctrl+F", run: () => withView(openSearchPanel) },
+  {
+    id: "editor.wordWrap",
+    title: "Éditeur : retour à la ligne automatique",
+    keys: "Alt+Z",
+    matches: (e) => e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "z",
+    run: () => void updateSetting("editor.wordWrap", !settings["editor.wordWrap"]),
+  },
+  {
+    id: "editor.eol",
+    title: "Éditeur : basculer la fin de ligne (LF / CRLF)",
+    run: () =>
+      withActive((p) => {
+        const tab = tabs.find((t) => t.path === p);
+        if (tab) setEol(p, tab.eol === "\n" ? "\r\n" : "\n");
+      }),
+  },
+  {
+    id: "editor.zoomIn",
+    title: "Éditeur : agrandir le texte",
+    keys: "Ctrl+=",
+    matches: (e) => ctrl(e) && ["=", "+"].includes(e.key),
+    run: () => void updateSetting("editor.fontSize", Math.min(settings["editor.fontSize"] + 1, 40)),
+  },
+  {
+    id: "editor.zoomOut",
+    title: "Éditeur : réduire le texte",
+    keys: "Ctrl+-",
+    matches: (e) => ctrl(e) && ["-", "_"].includes(e.key),
+    run: () => void updateSetting("editor.fontSize", Math.max(settings["editor.fontSize"] - 1, 8)),
+  },
+  {
+    id: "editor.zoomReset",
+    title: "Éditeur : taille de texte par défaut",
+    keys: "Ctrl+0",
+    matches: (e) => key(e, "0") || (ctrl(e) && e.code === "Digit0"),
+    run: () => void updateSetting("editor.fontSize", DEFAULTS["editor.fontSize"]),
+  },
   { id: "view.explorer", title: "Affichage : explorateur", keys: "Ctrl+Shift+E", matches: (e) => key(e, "e", true), run: () => showSidebar("explorer") },
   { id: "view.search", title: "Affichage : rechercher dans les fichiers", keys: "Ctrl+Shift+F", matches: (e) => key(e, "f", true), run: () => showSidebar("search") },
   { id: "view.sidebar", title: "Affichage : afficher/masquer la barre latérale", keys: "Ctrl+B", matches: (e) => key(e, "b"), run: () => setSidebarVisible(!sidebarVisible()) },
@@ -66,6 +142,11 @@ export const commands: Command[] = [
   },
   { id: "view.claude", title: "Affichage : afficher/masquer Claude", keys: "Ctrl+Shift+A", matches: (e) => key(e, "a", true), run: () => setClaudeVisible(!claudeVisible()) },
 ];
+
+function withActive(fn: (path: string) => void) {
+  const p = activePath();
+  if (p) fn(p);
+}
 
 /** Raccourcis globaux, en phase de capture pour passer avant l'éditeur et le terminal. */
 export function installShortcuts(): () => void {

@@ -1,0 +1,113 @@
+// @vitest-environment node
+// Logique pure (sans DOM) : paramètres, fins de ligne, chemins, recherche floue.
+import { describe, expect, it } from "vitest";
+import { fuzzy, rank } from "./fuzzy";
+import { baseName, norm, parentOf } from "./paths";
+import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
+import { detectEol, normalizeEol } from "./text";
+
+describe("parseJsonc", () => {
+  it("ignore les commentaires et les virgules finales, pas le contenu des chaînes", () => {
+    const text = `{
+      // commentaire
+      "a": 1, /* bloc */
+      "url": "http://exemple.fr/*pas un commentaire*/",
+      "s": "guillemet \\" puis // texte",
+      "list": [1, 2,],
+    }`;
+    expect(parseJsonc(text)).toEqual({
+      a: 1,
+      url: "http://exemple.fr/*pas un commentaire*/",
+      s: 'guillemet " puis // texte',
+      list: [1, 2],
+    });
+  });
+
+  it("lève une erreur sur un JSON invalide", () => {
+    expect(() => parseJsonc("{ a: 1 }")).toThrow();
+  });
+});
+
+describe("sanitize", () => {
+  it("garde les clés connues et bien typées, borne les nombres", () => {
+    const s = sanitize({ "editor.fontSize": 200, "editor.tabSize": "4", "editor.wordWrap": true, inconnu: 1 });
+    expect(s["editor.fontSize"]).toBe(40);
+    expect(s["editor.tabSize"]).toBe(DEFAULTS["editor.tabSize"]);
+    expect(s["editor.wordWrap"]).toBe(true);
+    expect(s).not.toHaveProperty("inconnu");
+  });
+
+  it("rejette une valeur d'enregistrement automatique inconnue", () => {
+    expect(sanitize({ "files.autoSave": "toujours" })["files.autoSave"]).toBe("off");
+    expect(sanitize(null)).toEqual(DEFAULTS);
+  });
+});
+
+describe("setJsoncValue", () => {
+  const file = `{
+  // Paramètres
+  "editor.fontSize": 13,
+  "editor.wordWrap": false,
+  "files.autoSave": "off"
+}
+`;
+
+  it("remplace une valeur en gardant les commentaires", () => {
+    const next = setJsoncValue(file, "editor.wordWrap", true);
+    expect(next).toContain("// Paramètres");
+    expect(next).toContain('"editor.wordWrap": true,');
+    expect(parseJsonc(next)).toMatchObject({ "editor.fontSize": 13, "editor.wordWrap": true });
+  });
+
+  it("remplace la dernière valeur, chaîne comprise", () => {
+    const next = setJsoncValue(file, "files.autoSave", "afterDelay");
+    expect(parseJsonc(next)).toMatchObject({ "files.autoSave": "afterDelay" });
+  });
+
+  it("ajoute une clé absente avant l'accolade fermante", () => {
+    const next = setJsoncValue(file, "terminal.fontSize", 15);
+    expect(parseJsonc(next)).toMatchObject({ "terminal.fontSize": 15, "files.autoSave": "off" });
+    expect(parseJsonc(setJsoncValue("{}", "a", 1))).toEqual({ a: 1 });
+  });
+
+  it("ne confond pas une clé avec une autre qui la contient", () => {
+    const text = `{ "editor.fontSize": 13, "terminal.editor.fontSize": 9 }`;
+    expect(parseJsonc(setJsoncValue(text, "editor.fontSize", 20))).toEqual({
+      "editor.fontSize": 20,
+      "terminal.editor.fontSize": 9,
+    });
+  });
+});
+
+describe("fins de ligne", () => {
+  it("détecte la convention dominante", () => {
+    expect(detectEol("a\r\nb\r\nc\n")).toBe("\r\n");
+    expect(detectEol("a\nb\nc\r\n")).toBe("\n");
+    expect(detectEol("seule ligne", "\n")).toBe("\n");
+    expect(detectEol("seule ligne", "\r\n")).toBe("\r\n");
+  });
+
+  it("normalise en LF", () => {
+    expect(normalizeEol("a\r\nb\rc\n")).toBe("a\nb\nc\n");
+  });
+});
+
+describe("chemins", () => {
+  it("compare quel que soit le séparateur", () => {
+    expect(norm("C:\\Users\\moi\\projet\\")).toBe("C:/Users/moi/projet");
+    expect(parentOf("C:\\a\\b.rs")).toBe("C:/a");
+    expect(baseName("C:\\a\\b.rs")).toBe("b.rs");
+  });
+});
+
+describe("fuzzy", () => {
+  it("exige les caractères dans l'ordre", () => {
+    expect(fuzzy("mrs", "src/main.rs")).not.toBeNull();
+    expect(fuzzy("srm", "main.rs")).toBeNull();
+  });
+
+  it("préfère le nom de fichier et les correspondances contiguës", () => {
+    const files = ["docs/app/notes.md", "src/app.tsx", "src/lib/apply.ts"];
+    expect(rank(files, "app", (f) => f)[0].item).toBe("src/app.tsx");
+  });
+});
