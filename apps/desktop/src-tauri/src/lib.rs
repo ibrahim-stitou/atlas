@@ -1,5 +1,6 @@
 mod claude;
 mod fs;
+mod git;
 mod system;
 mod terminal;
 
@@ -37,6 +38,15 @@ pub fn run() {
             fs::trash_path,
             fs::reveal_path,
             fs::settings_path,
+            git::git_status,
+            git::git_head_text,
+            git::git_stage,
+            git::git_unstage,
+            git::git_discard,
+            git::git_commit,
+            git::git_sync,
+            git::git_branches,
+            git::git_switch,
             terminal::term_spawn,
             terminal::term_write,
             terminal::term_resize,
