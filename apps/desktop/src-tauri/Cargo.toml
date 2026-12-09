@@ -17,6 +17,7 @@ tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-memory-stats = "1"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 lumen-core.workspace = true
 lumen-claude.workspace = true
+lumen-term.workspace = true
