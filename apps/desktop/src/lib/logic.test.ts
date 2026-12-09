@@ -111,3 +111,18 @@ describe("fuzzy", () => {
     expect(rank(files, "app", (f) => f)[0].item).toBe("src/app.tsx");
   });
 });
+
+describe("URI LSP", () => {
+  it("convertit un chemin Windows dans les deux sens", async () => {
+    const { fromUri, toUri } = await import("./uri");
+    expect(toUri("C:\\Users\\moi\\mon projet\\a#b.ts")).toBe("file:///C:/Users/moi/mon%20projet/a%23b.ts");
+    expect(fromUri("file:///c%3A/Users/moi/mon%20projet/a%23b.ts")).toBe("C:\\Users\\moi\\mon projet\\a#b.ts");
+    expect(fromUri(toUri("D:\\x\\é.rs"))).toBe("D:\\x\\é.rs");
+  });
+
+  it("garde les chemins Unix", async () => {
+    const { fromUri, toUri } = await import("./uri");
+    expect(toUri("/home/moi/src/main.rs")).toBe("file:///home/moi/src/main.rs");
+    expect(fromUri("file:///home/moi/src/main.rs")).toBe("/home/moi/src/main.rs");
+  });
+});

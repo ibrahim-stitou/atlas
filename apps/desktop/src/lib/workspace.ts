@@ -6,7 +6,7 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { message } from "@tauri-apps/plugin-dialog";
-import { Compartment, EditorState, type Extension, type Text } from "@codemirror/state";
+import { Compartment, EditorState, type Extension, Facet, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
@@ -76,8 +76,20 @@ function trackCursor(state: EditorState) {
   setCursor({ line: line.number, column: sel.head - line.from + 1, selected: Math.abs(sel.to - sel.from) });
 }
 
-function extensions() {
+/** Chemin du fichier porté par chaque état d'éditeur. */
+export const docPath = Facet.define<string, string | null>({ combine: (values) => values[0] ?? null });
+
+/** Extensions et rappels fournis par d'autres modules (LSP…), sans import circulaire. */
+export const editorHooks = {
+  extensions: [] as Extension[],
+  closed: [] as ((path: string) => void)[],
+  saved: [] as ((path: string, text: string) => void)[],
+};
+
+function extensions(path?: string) {
   return [
+    path ? docPath.of(path) : [],
+    ...editorHooks.extensions,
     basicSetup,
     keymap.of([indentWithTab]),
     oneDark,
@@ -188,7 +200,7 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
       return;
     }
     if (docs.has(path)) return activate(path); // ouvert entre-temps
-    const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions() });
+    const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions(path) });
     docs.set(path, { state, saved: state.doc });
     setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
     applyLanguage(path);
@@ -220,6 +232,7 @@ function forceClose(path: string) {
   docs.delete(path);
   clearTimeout(autoSaveTimers.get(path));
   autoSaveTimers.delete(path);
+  for (const hook of editorHooks.closed) hook(path);
   closedStack.push(path);
   if (closedStack.length > 30) closedStack.shift();
   setTabs(produce((t) => t.splice(i, 1)));
@@ -314,6 +327,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   const current = state.doc;
   try {
     await fs.writeFile(path, current.sliceString(0, current.length, tab.eol));
+    for (const hook of editorHooks.saved) hook(path, current.toString());
     doc.saved = current;
     markDirty(path, !(stateOf(path)?.doc.eq(current) ?? true));
     if (settingsPath() && norm(path) === norm(settingsPath()!)) {
@@ -437,7 +451,7 @@ export async function restoreSession(root: string) {
       try {
         const text = await fs.readFile(p);
         if (docs.has(p)) continue;
-        const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions() });
+        const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions(p) });
         docs.set(p, { state, saved: state.doc });
         setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text) })));
         applyLanguage(p);

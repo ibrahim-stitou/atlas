@@ -216,3 +216,12 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .diff-body .cm-mergeView { height: 100%; }
 .diff-body .cm-editor { height: auto; }
 .diff-body .cm-scroller { font-family: var(--font-code); }
+
+/* LSP : survol, état du serveur, diagnostics */
+.cm-tooltip.cm-tooltip-hover { max-width: 560px; max-height: 320px; overflow: auto; }
+.cm-lsp-hover { padding: 4px 8px; font-size: 12px; }
+.cm-lsp-hover p { margin: 4px 0; white-space: pre-wrap; }
+.cm-lsp-hover pre { margin: 4px 0; padding: 4px 6px; background: var(--bg); border-radius: 3px; white-space: pre-wrap; font-family: var(--font-code); }
+.lsp-status { font-size: 11px; }
+.lsp-status.missing { opacity: 0.6; }
+.lsp-status.stopped { color: #e4676b; }

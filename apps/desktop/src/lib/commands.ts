@@ -3,7 +3,9 @@ import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget } from "../components/DiffView";
 import { refreshGit, sync } from "./git";
+import { openLintPanel } from "@codemirror/lint";
 import { fs } from "./ipc";
+import { formatDocument, goToDefinition } from "./lsp";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import {
@@ -121,6 +123,9 @@ export const commands: Command[] = [
     matches: (e) => key(e, "0") || (ctrl(e) && e.code === "Digit0"),
     run: () => void updateSetting("editor.fontSize", DEFAULTS["editor.fontSize"]),
   },
+  { id: "editor.definition", title: "Éditeur : aller à la définition", keys: "F12 / Ctrl+clic", run: goToDefinition },
+  { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
+  { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => withView(openLintPanel) },
   { id: "view.explorer", title: "Affichage : explorateur", keys: "Ctrl+Shift+E", matches: (e) => key(e, "e", true), run: () => showSidebar("explorer") },
   { id: "view.search", title: "Affichage : rechercher dans les fichiers", keys: "Ctrl+Shift+F", matches: (e) => key(e, "f", true), run: () => showSidebar("search") },
   { id: "view.sidebar", title: "Affichage : afficher/masquer la barre latérale", keys: "Ctrl+B", matches: (e) => key(e, "b"), run: () => setSidebarVisible(!sidebarVisible()) },

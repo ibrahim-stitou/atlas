@@ -16,7 +16,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 | Recherche globale, ouverture rapide, palette | ✅ | ✅ | — |
 | Terminal intégré | ✅ | ✅ | — |
 | Git : statut, diff, indexation, commit, branches | ✅ | ✅ (création de branche via terminal) | B |
-| Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | ❌ | C |
+| Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | 🟡 sans références ni renommage | C |
 | Formatage, panneau Problèmes, plan du fichier | ✅ | ❌ | D |
 | Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ❌ | D |
 | IA intégrée | Copilot / AI Assistant | ✅ Claude Code (base) | E |
@@ -47,7 +47,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Paramètres persistants (taille de police, tabulation, retour à la ligne, enregistrement auto)
 - [x] Enregistrer tout, fermer les autres onglets, rouvrir l'onglet fermé
 
-## Lot B — Git (en cours)
+## Lot B — Git ✅
 - [x] Branche courante, avance/retard dans la barre d'état ; statut des fichiers dans l'explorateur
 - [x] Marques de diff dans la gouttière de l'éditeur (ajout, modification, suppression)
 - [x] Vue « Contrôle de code source » : indexer / désindexer / annuler, commit (Ctrl+Entrée, amend)
@@ -55,12 +55,16 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Diff côte à côte d'un fichier modifié (HEAD ↔ arbre de travail, zones inchangées repliées)
 - [ ] Création de branche, stash, historique
 
-## Lot C — Intelligence de code (LSP)
-- [ ] Crate `lumen-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace
-- [ ] Détection des serveurs installés (rust-analyzer, typescript-language-server, pyright,
-      intelephense, gopls, clangd…)
-- [ ] Diagnostics, complétion, survol, aller à la définition, références, renommage
-- [ ] Panneau Problèmes et plan du fichier (symboles)
+## Lot C — Intelligence de code (LSP) (en cours)
+- [x] Crate `lumen-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace,
+      arrêtés à la fermeture (pas d'orphelins sous Windows)
+- [x] Détection des serveurs installés (rust-analyzer, typescript-language-server, pyright,
+      intelephense, gopls, clangd, CSS/HTML/JSON) avec la commande d'installation sinon
+- [x] Diagnostics, complétion, survol, aller à la définition (F12, Ctrl+clic), formatage (Maj+Alt+F)
+- [x] Compteur d'erreurs/avertissements, panneau Problèmes (Ctrl+Shift+M)
+- [ ] Références, renommage de symbole, actions de code
+- [ ] Plan du fichier (symboles), aide à la signature
+- [ ] Serveurs configurables dans settings.json
 
 ## Lot D — Confort d'édition
 - [ ] Formatage (LSP ou formateur externe), formatage à l'enregistrement

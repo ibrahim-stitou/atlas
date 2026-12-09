@@ -1,10 +1,12 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
+import { problemCounts, serverInfo } from "../lib/lsp";
+import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
 import { settings } from "../lib/settings";
 import { setPalette, showSidebar } from "../lib/ui";
-import { activePath, cursor, setEol, setError, tabs, workspace } from "../lib/workspace";
+import { activePath, cursor, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 
 /** Menu des branches locales ; un clic change de branche. */
@@ -57,6 +59,9 @@ export function StatusBar() {
         )}
       </Show>
       <span>{workspace() ?? "Aucun dossier"}</span>
+      <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>
+        ⊗ {problemCounts().errors} ⚠ {problemCounts().warnings}
+      </button>
       <span class="spacer" />
       <Show when={activeTab()}>
         {(tab) => (
@@ -74,6 +79,22 @@ export function StatusBar() {
               {tab().eol === "\n" ? "LF" : "CRLF"}
             </button>
             <span>{languageName(tab().path)}</span>
+            <Show when={serverInfo(tab().path)}>
+              {(srv) => (
+                <span
+                  class="lsp-status"
+                  classList={{ [srv().status ?? "idle"]: true }}
+                  title={
+                    srv().status === "missing"
+                      ? `Serveur de langage ${srv().name} introuvable dans le PATH.
+Installation : ${srv().install}`
+                      : `Serveur de langage ${srv().name} : ${srv().status === "ready" ? "actif" : srv().status === "stopped" ? "arrêté" : "démarrage…"}`
+                  }
+                >
+                  {srv().status === "ready" ? "✓" : srv().status === "missing" ? "✗" : "…"} {srv().name}
+                </span>
+              )}
+            </Show>
           </>
         )}
       </Show>
