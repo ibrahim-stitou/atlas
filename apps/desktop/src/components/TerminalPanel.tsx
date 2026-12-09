@@ -1,0 +1,185 @@
+import { type Accessor, createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import { term } from "../lib/ipc";
+import { newTerminal, setTerminalVisible, terminalVisible } from "../lib/ui";
+import { setError, workspace } from "../lib/workspace";
+
+// Les sorties arrivent sur un seul canal d'événements ; on les aiguille par identifiant.
+// Ce qui arrive avant que la vue soit branchée est mis de côté.
+const sinks = new Map<number, (data: string) => void>();
+const pending = new Map<number, string[]>();
+const exits = new Map<number, (code: number | null) => void>();
+let listening: Promise<UnlistenFn[]> | null = null;
+
+function listenOnce() {
+  listening ??= Promise.all([
+    term.onOutput(({ id, data }) => {
+      const sink = sinks.get(id);
+      if (sink) sink(data);
+      else pending.set(id, [...(pending.get(id) ?? []), data]);
+    }),
+    term.onExit(({ id, code }) => exits.get(id)?.(code)),
+  ]);
+  return listening;
+}
+
+const css = getComputedStyle(document.documentElement);
+const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+
+/** Objet stable : `For` réutilise la vue (et donc le shell) tant que la référence ne change pas. */
+interface Session {
+  key: number;
+  title: string;
+  exited: Accessor<boolean>;
+  setExited: (v: boolean) => void;
+}
+
+function TerminalView(props: { session: Session; active: boolean }) {
+  let host!: HTMLDivElement;
+  let id: number | null = null;
+  let disposed = false;
+  let focus = () => {};
+  // Rempli après les `await` : onCleanup n'a plus de propriétaire à ce moment-là.
+  let teardown = () => {};
+
+  onMount(async () => {
+    await listenOnce();
+    // xterm n'est chargé qu'à l'ouverture du premier terminal.
+    const [{ Terminal }, { FitAddon }] = await Promise.all([
+      import("@xterm/xterm"),
+      import("@xterm/addon-fit"),
+      import("@xterm/xterm/css/xterm.css"),
+    ]);
+    if (disposed) return;
+    const xterm = new Terminal({
+      fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+      fontSize: 13,
+      cursorBlink: true,
+      scrollback: 5000,
+      theme: {
+        background: color("--bg", "#1e2127"),
+        foreground: color("--fg", "#abb2bf"),
+        cursor: color("--accent", "#d97757"),
+        selectionBackground: "#3e4451",
+      },
+    });
+    const fit = new FitAddon();
+    xterm.loadAddon(fit);
+    xterm.open(host);
+    focus = () => xterm.focus();
+    const size = () => {
+      if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit();
+    };
+    size();
+
+    try {
+      id = await term.spawn(workspace() ?? ".", xterm.cols, xterm.rows);
+    } catch (e) {
+      xterm.writeln(`\x1b[31mImpossible de lancer le shell : ${e}\x1b[0m`);
+      return;
+    }
+    if (disposed) {
+      void term.kill(id);
+      return;
+    }
+    const tid = id;
+    sinks.set(tid, (data) => xterm.write(data));
+    for (const chunk of pending.get(tid) ?? []) xterm.write(chunk);
+    pending.delete(tid);
+    exits.set(tid, (code) => {
+      xterm.writeln(`\r\n\x1b[2m[processus terminé${code === null ? "" : ` avec le code ${code}`}]\x1b[0m`);
+      props.session.setExited(true);
+    });
+
+    const input = xterm.onData((data) => void term.write(tid, data).catch(() => {}));
+    const resized = xterm.onResize(({ cols, rows }) => void term.resize(tid, cols, rows).catch(() => {}));
+    const observer = new ResizeObserver(size);
+    observer.observe(host);
+    if (props.active) xterm.focus();
+
+    teardown = () => {
+      observer.disconnect();
+      input.dispose();
+      resized.dispose();
+      xterm.dispose();
+    };
+  });
+
+  createEffect(on(() => props.active && terminalVisible(), (shown) => shown && queueMicrotask(focus)));
+
+  onCleanup(() => {
+    disposed = true;
+    teardown();
+    if (id !== null) {
+      sinks.delete(id);
+      exits.delete(id);
+      void term.kill(id);
+    }
+  });
+
+  return <div class="terminal-host" ref={host} style={{ display: props.active ? "block" : "none" }} />;
+}
+
+export function TerminalPanel() {
+  const [sessions, setSessions] = createSignal<Session[]>([]);
+  const [active, setActive] = createSignal<number | null>(null);
+  let counter = 0;
+
+  const add = () => {
+    if (!workspace()) {
+      setError("Ouvrez un dossier avant de lancer un terminal.");
+      return;
+    }
+    const key = ++counter;
+    const [exited, setExited] = createSignal(false);
+    setSessions((s) => [...s, { key, title: `Terminal ${key}`, exited, setExited }]);
+    setActive(key);
+  };
+
+  const remove = (key: number) => {
+    const list = sessions();
+    const i = list.findIndex((s) => s.key === key);
+    const next = list.filter((s) => s.key !== key);
+    setSessions(next);
+    if (active() === key) setActive(next[Math.min(i, next.length - 1)]?.key ?? null);
+    if (next.length === 0) setTerminalVisible(false);
+  };
+
+  // Afficher le panneau sans terminal en ouvre un ; « nouveau terminal » en ajoute un.
+  createEffect(on(terminalVisible, (shown) => shown && sessions().length === 0 && add()));
+  createEffect(on(newTerminal, () => sessions().length > 0 && add(), { defer: true }));
+
+  return (
+    <section class="terminal-panel" style={{ display: terminalVisible() ? "flex" : "none" }}>
+      <header class="terminal-tabs">
+        <For each={sessions()}>
+          {(s) => (
+            <div class="terminal-tab" classList={{ active: active() === s.key, exited: s.exited() }} onClick={() => setActive(s.key)}>
+              {s.title}
+              <button class="tab-close" title="Fermer le terminal" onClick={(e) => (e.stopPropagation(), remove(s.key))}>
+                ×
+              </button>
+            </div>
+          )}
+        </For>
+        <button class="terminal-action" title="Nouveau terminal (Ctrl+Shift+`)" onClick={add}>
+          +
+        </button>
+        <span class="spacer" />
+        <button class="terminal-action" title="Masquer le panneau (Ctrl+J)" onClick={() => setTerminalVisible(false)}>
+          ⌄
+        </button>
+      </header>
+      <div class="terminal-body">
+        <For each={sessions()}>
+          {(s) => (
+            <TerminalView session={s} active={active() === s.key} />
+          )}
+        </For>
+        <Show when={sessions().length === 0}>
+          <div class="hint terminal-empty">Aucun terminal.</div>
+        </Show>
+      </div>
+    </section>
+  );
+}

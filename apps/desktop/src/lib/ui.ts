@@ -1,0 +1,28 @@
+// État de la mise en page : panneaux visibles, vue latérale, palette.
+import { createSignal } from "solid-js";
+
+export type SidebarView = "explorer" | "search";
+
+export const [sidebarView, setSidebarView] = createSignal<SidebarView>("explorer");
+export const [sidebarVisible, setSidebarVisible] = createSignal(true);
+export const [claudeVisible, setClaudeVisible] = createSignal(true);
+export const [terminalVisible, setTerminalVisible] = createSignal(false);
+
+/** Texte initial de la palette ouverte (`>` commandes, `:` ligne, sinon fichiers), ou null. */
+export const [palette, setPalette] = createSignal<string | null>(null);
+
+/** Demande de focus sur le champ de recherche (incrémenté à chaque Ctrl+Shift+F). */
+export const [searchFocus, setSearchFocus] = createSignal(0);
+
+/** Demande d'ouverture d'un nouveau terminal (incrémenté). */
+export const [newTerminal, setNewTerminal] = createSignal(0);
+
+export function showSidebar(view: SidebarView) {
+  if (sidebarVisible() && sidebarView() === view && view === "explorer") {
+    setSidebarVisible(false);
+    return;
+  }
+  setSidebarView(view);
+  setSidebarVisible(true);
+  if (view === "search") setSearchFocus((n) => n + 1);
+}

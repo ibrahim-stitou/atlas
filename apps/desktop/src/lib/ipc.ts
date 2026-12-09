@@ -56,14 +56,68 @@ export type ContentBlock =
   | { type: "tool_result"; tool_use_id: string; is_error?: boolean; content?: unknown }
   | { type: string; [key: string]: unknown };
 
+export interface FileItem {
+  path: string;
+  /** Chemin relatif au workspace, séparateur `/`. */
+  rel: string;
+}
+
+export interface SearchOptions {
+  query: string;
+  caseSensitive: boolean;
+  regex: boolean;
+  wholeWord: boolean;
+  maxResults?: number;
+}
+
+export interface SearchMatch {
+  path: string;
+  rel: string;
+  /** À partir de 1. */
+  line: number;
+  /** En caractères, à partir de 0. */
+  column: number;
+  text: string;
+}
+
+export interface SearchResult {
+  matches: SearchMatch[];
+  truncated: boolean;
+}
+
 export const fs = {
   listDir: (path: string) => invoke<Entry[]>("list_dir", { path }),
   readFile: (path: string) => invoke<string>("read_file", { path }),
   writeFile: (path: string, content: string) => invoke<void>("write_file", { path, content }),
+  listFiles: (root: string) => invoke<FileItem[]>("list_files", { root }),
+  search: (root: string, options: SearchOptions) => invoke<SearchResult>("search_text", { root, options }),
+  /** Surveille le workspace ; les chemins changés arrivent via `onChanged`. */
+  watch: (root: string) => invoke<void>("watch_workspace", { root }),
+  onChanged: (cb: (paths: string[]) => void): Promise<UnlistenFn> =>
+    listen<string[]>("fs://changed", (e) => cb(e.payload)),
 };
 
+export interface MemoryUsage {
+  /** Processus Lumen seul. */
+  core: number;
+  /** Lumen + descendants (WebView2, terminaux, Claude…). */
+  total: number;
+  processes: number;
+}
+
 export const system = {
-  memoryUsage: () => invoke<number | null>("memory_usage"),
+  memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
+};
+
+export const term = {
+  spawn: (cwd: string, cols: number, rows: number) => invoke<number>("term_spawn", { cwd, cols, rows }),
+  write: (id: number, data: string) => invoke<void>("term_write", { id, data }),
+  resize: (id: number, cols: number, rows: number) => invoke<void>("term_resize", { id, cols, rows }),
+  kill: (id: number) => invoke<void>("term_kill", { id }),
+  onOutput: (cb: (e: { id: number; data: string }) => void) =>
+    listen<{ id: number; data: string }>("term://output", (e) => cb(e.payload)),
+  onExit: (cb: (e: { id: number; code: number | null }) => void) =>
+    listen<{ id: number; code: number | null }>("term://exit", (e) => cb(e.payload)),
 };
 
 export const claude = {

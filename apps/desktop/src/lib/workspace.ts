@@ -69,7 +69,22 @@ function stashActive() {
   if (doc && view) doc.state = view.state;
 }
 
-export async function openFile(path: string) {
+/** Place le curseur sur `line` (à partir de 1), `column` (à partir de 0) et centre la vue. */
+export function goToLine(line: number, column = 0) {
+  if (!view || !activePath()) return;
+  const doc = view.state.doc;
+  const l = doc.line(Math.min(Math.max(1, line), doc.lines));
+  const pos = Math.min(l.from + column, l.to);
+  view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+  view.focus();
+}
+
+/** Donne accès à la vue (commandes CodeMirror lancées depuis la palette). */
+export function withView(fn: (v: EditorView) => void) {
+  if (view && activePath()) fn(view);
+}
+
+export async function openFile(path: string, at?: { line: number; column?: number }) {
   setError(null);
   if (!docs.has(path)) {
     let text: string;
@@ -91,6 +106,7 @@ export async function openFile(path: string) {
     });
   }
   activate(path);
+  if (at) goToLine(at.line, at.column);
 }
 
 export function activate(path: string) {

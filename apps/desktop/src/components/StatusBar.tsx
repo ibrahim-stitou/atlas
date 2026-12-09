@@ -1,12 +1,12 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { system } from "../lib/ipc";
+import { system, type MemoryUsage } from "../lib/ipc";
 import { languageName } from "../lib/languages";
 import { activePath, workspace } from "../lib/workspace";
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} Mo`;
 
 export function StatusBar() {
-  const [memory, setMemory] = createSignal<number | null>(null);
+  const [memory, setMemory] = createSignal<MemoryUsage | null>(null);
   onMount(() => {
     const tick = () => system.memoryUsage().then(setMemory).catch(() => {});
     tick();
@@ -20,7 +20,17 @@ export function StatusBar() {
       <span class="spacer" />
       <Show when={activePath()}>{(p) => <span>{languageName(p())}</span>}</Show>
       <Show when={memory()}>
-        {(m) => <span title="Mémoire physique du cœur Lumen (hors WebView)">RAM cœur {mb(m())}</span>}
+        {(m) => (
+          <span
+            title={
+              `Cœur Lumen : ${mb(m().core)}\n` +
+              `Total avec ${m().processes - 1} processus enfants (WebView2, terminaux, Claude…) : ${mb(m().total)}\n` +
+              "Mémoire privée (comme le Gestionnaire des tâches) ; RSS hors Windows."
+            }
+          >
+            RAM {mb(m().total)}
+          </span>
+        )}
       </Show>
       <span class="brand">Powered by Claude</span>
     </footer>
