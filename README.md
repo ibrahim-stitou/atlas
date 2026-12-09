@@ -47,8 +47,9 @@ cargo test      # tests du cœur Rust
 
 ```
 apps/desktop/          application Tauri (UI SolidJS + src-tauri)
-crates/lumen-core/     système de fichiers, arborescence, recherche
+crates/lumen-core/     système de fichiers, recherche (ripgrep), surveillance du disque
 crates/lumen-claude/   pilotage du CLI Claude Code, lecture des sessions
+crates/lumen-term/     terminal intégré (pseudo-terminal natif)
 docs/                  architecture, feuille de route
 ```
 

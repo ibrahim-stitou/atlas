@@ -12,7 +12,8 @@
 │ src-tauri (Rust) : commandes, état de l'application                   │
 │  ├─ lumen-core    fs, arborescence (ignore), recherche, watcher       │
 │  ├─ lumen-claude  processus `claude` en stream-json, sessions .jsonl  │
-│  ├─ (à venir) lumen-lsp, lumen-term (portable-pty), lumen-git (gix)   │
+│  ├─ lumen-term    terminaux intégrés (portable-pty, ConPTY sous Win)  │
+│  ├─ (à venir) lumen-lsp, lumen-git (gix)                              │
 │  └─ (à venir) lumen-ext  hôte d'extensions WASM (wasmtime)            │
 └───────────────────────────────────────────────────────────────────────┘
 ```

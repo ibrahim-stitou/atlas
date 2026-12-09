@@ -9,12 +9,16 @@
 - [x] Barre d'état : mémoire du processus
 - [x] Dialogue de confiance du workspace avant le lancement de Claude
 - [x] CI GitHub Actions (lint, tests sur Windows/macOS/Linux)
-- [ ] Mesure mémoire incluant les processus WebView2, benchmark en release
+- [x] Mesure mémoire incluant les processus enfants (WebView2, terminaux, Claude)
+- [ ] Benchmark mémoire en build release
 
 ## Phase 1 — IDE de base
-- [ ] Recherche dans les fichiers (crates `ignore` + `grep`), palette de commandes (Ctrl+P / Ctrl+Shift+P)
-- [ ] Surveillance des fichiers (`notify`), rechargement des onglets modifiés sur disque
-- [ ] Terminal intégré (`portable-pty` + xterm.js)
+- [x] Recherche dans les fichiers (crates `ignore` + `grep`), casse / mot entier / regex (Ctrl+Shift+F)
+- [x] Ouverture rapide floue (Ctrl+P), palette de commandes (Ctrl+Shift+P), aller à la ligne (Ctrl+G)
+- [x] Surveillance des fichiers (`notify`), explorateur et onglets non modifiés rechargés
+- [x] Terminal intégré multi-onglets (`portable-pty` + xterm.js chargé à la demande, Ctrl+J)
+- [x] Panneaux masquables sans perte d'état (Ctrl+B, Ctrl+Shift+A)
+- [ ] Créer / renommer / supprimer depuis l'explorateur
 - [ ] Client LSP générique (diagnostics, complétion, survol, aller à la définition)
 - [ ] Formatage à la sauvegarde, configurable par langage
 - [ ] Git : statut dans l'explorateur, diff, commit
