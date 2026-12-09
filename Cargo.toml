@@ -16,6 +16,7 @@ ignore = "0.4"
 dirs = "6"
 lumen-core = { path = "crates/lumen-core" }
 lumen-claude = { path = "crates/lumen-claude" }
+lumen-term = { path = "crates/lumen-term" }
 
 [profile.release]
 codegen-units = 1
