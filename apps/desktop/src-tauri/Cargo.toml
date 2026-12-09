@@ -22,4 +22,5 @@ lumen-core.workspace = true
 lumen-claude.workspace = true
 lumen-term.workspace = true
 lumen-git.workspace = true
+lumen-lsp.workspace = true
 dirs.workspace = true
