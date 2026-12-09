@@ -1,0 +1,12 @@
+//! Intégration de Lumen avec Claude Code.
+//!
+//! - [`process`] pilote le CLI `claude` installé par l'utilisateur, en `stream-json`.
+//!   Lumen ne gère aucun identifiant : il utilise la connexion faite par l'utilisateur
+//!   dans Claude Code, ou sa clé API Console.
+//! - [`sessions`] liste les sessions Claude Code d'un workspace pour les reprendre.
+
+pub mod process;
+pub mod sessions;
+
+pub use process::{ClaudeEvent, ClaudeOptions, ClaudeProcess, PermissionMode};
+pub use sessions::{list_sessions, project_dir_name, SessionInfo};
