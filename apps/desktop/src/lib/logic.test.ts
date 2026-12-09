@@ -126,3 +126,20 @@ describe("URI LSP", () => {
     expect(fromUri("file:///home/moi/src/main.rs")).toBe("/home/moi/src/main.rs");
   });
 });
+
+describe("lsp.servers", () => {
+  it("garde les serveurs valides et normalise les extensions", () => {
+    const s = sanitize({
+      "lsp.servers": {
+        Vue: { command: " vue-language-server ", args: ["--stdio", 3], extensions: [".Vue"] },
+        Cassé: { command: "", extensions: ["x"] },
+        SansExt: { command: "srv" },
+      },
+    });
+    expect(s["lsp.servers"]).toEqual({
+      Vue: { command: "vue-language-server", args: ["--stdio"], extensions: ["vue"], languageId: undefined },
+    });
+    expect(sanitize({ "lsp.servers": [] })["lsp.servers"]).toEqual({});
+    expect(sanitize({})["lsp.enabled"]).toBe(true);
+  });
+});

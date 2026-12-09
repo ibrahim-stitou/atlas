@@ -16,7 +16,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 | Recherche globale, ouverture rapide, palette | ✅ | ✅ | — |
 | Terminal intégré | ✅ | ✅ | — |
 | Git : statut, diff, indexation, commit, branches | ✅ | ✅ (création de branche via terminal) | B |
-| Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | 🟡 sans références ni renommage | C |
+| Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | ✅ | C |
 | Formatage, panneau Problèmes, plan du fichier | ✅ | ❌ | D |
 | Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ❌ | D |
 | IA intégrée | Copilot / AI Assistant | ✅ Claude Code (base) | E |
@@ -53,18 +53,19 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Vue « Contrôle de code source » : indexer / désindexer / annuler, commit (Ctrl+Entrée, amend)
 - [x] Changement de branche, pull (fast-forward) / push (publication de la branche)
 - [x] Diff côte à côte d'un fichier modifié (HEAD ↔ arbre de travail, zones inchangées repliées)
-- [ ] Création de branche, stash, historique
+- [x] Création de branche
+- [ ] Stash, historique
 
-## Lot C — Intelligence de code (LSP) (en cours)
+## Lot C — Intelligence de code (LSP) ✅
 - [x] Crate `lumen-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace,
       arrêtés à la fermeture (pas d'orphelins sous Windows)
 - [x] Détection des serveurs installés (rust-analyzer, typescript-language-server, pyright,
       intelephense, gopls, clangd, CSS/HTML/JSON) avec la commande d'installation sinon
 - [x] Diagnostics, complétion, survol, aller à la définition (F12, Ctrl+clic), formatage (Maj+Alt+F)
 - [x] Compteur d'erreurs/avertissements, panneau Problèmes (Ctrl+Shift+M)
-- [ ] Références, renommage de symbole, actions de code
-- [ ] Plan du fichier (symboles), aide à la signature
-- [ ] Serveurs configurables dans settings.json
+- [x] Références (Maj+F12, vue latérale avec aperçu), renommage de symbole (F2), actions de code (Ctrl+.)
+- [x] Symboles du fichier (Ctrl+Shift+O, palette « @ »), aide à la signature
+- [x] Serveurs configurables dans settings.json (`lsp.enabled`, `lsp.servers`)
 
 ## Lot D — Confort d'édition
 - [ ] Formatage (LSP ou formateur externe), formatage à l'enregistrement

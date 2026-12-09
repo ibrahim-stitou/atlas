@@ -2,8 +2,11 @@
 // (complétion, diagnostics, survol, aller à la définition, formatage).
 import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
-import { EditorState, type Text } from "@codemirror/state";
-import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
+import { EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
+import { EditorView, hoverTooltip, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
+import { openMenu } from "../components/ContextMenu";
+import { settings } from "./settings";
+import { promptText, setPalette, showSidebar } from "./ui";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
@@ -46,7 +49,20 @@ const SERVERS: ServerSpec[] = [
   { name: "JSON", commands: ["vscode-json-language-server"], args: ["--stdio"], languages: { json: "json", jsonc: "jsonc" }, install: "npm i -g vscode-langservers-extracted" },
 ];
 
-const specFor = (path: string) => SERVERS.find((s) => extensionOf(path) in s.languages);
+/** Serveurs de settings.json (prioritaires), puis le catalogue. */
+function allSpecs(): ServerSpec[] {
+  const user = Object.entries(settings["lsp.servers"]).map(([name, s]) => ({
+    name,
+    commands: [s.command],
+    args: s.args,
+    languages: Object.fromEntries(s.extensions.map((ext) => [ext, s.languageId ?? ext])),
+    install: `commande « ${s.command} » déclarée dans settings.json (lsp.servers)`,
+  }));
+  return [...user, ...SERVERS];
+}
+
+const specFor = (path: string) =>
+  settings["lsp.enabled"] ? allSpecs().find((s) => extensionOf(path) in s.languages) : undefined;
 
 // ── Positions ───────────────────────────────────────────────────────────────
 
@@ -107,8 +123,24 @@ class Client {
           definition: { linkSupport: true },
           formatting: {},
           publishDiagnostics: { relatedInformation: false },
+          references: {},
+          rename: { prepareSupport: false },
+          documentSymbol: { hierarchicalDocumentSymbolSupport: true },
+          signatureHelp: {
+            signatureInformation: { documentationFormat: ["markdown", "plaintext"], parameterInformation: { labelOffsetSupport: true } },
+          },
+          codeAction: {
+            codeActionLiteralSupport: {
+              codeActionKind: {
+                valueSet: ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll"],
+              },
+            },
+            resolveSupport: { properties: ["edit"] },
+            dataSupport: true,
+            isPreferredSupport: true,
+          },
         },
-        workspace: { configuration: true, workspaceFolders: true },
+        workspace: { configuration: true, workspaceFolders: true, applyEdit: true, workspaceEdit: { documentChanges: true } },
         window: { workDoneProgress: false },
       },
     });
@@ -141,6 +173,12 @@ class Client {
       this.pending.delete(msg.id);
       if (msg.error) waiter?.reject(new Error(msg.error.message));
       else waiter?.resolve(msg.result);
+      return;
+    }
+    if (msg.method === "workspace/applyEdit") {
+      void applyWorkspaceEdit(msg.params?.edit).then((applied) =>
+        this.send({ jsonrpc: "2.0", id: msg.id, result: { applied } }).catch(() => {}),
+      );
       return;
     }
     if (msg.id !== undefined) {
@@ -461,6 +499,257 @@ export function formatDocument(): boolean {
   return true;
 }
 
+// ── Modifications multi-fichiers (renommage, actions de code) ───────────────
+
+interface TextEdit {
+  range: Range;
+  newText: string;
+}
+
+/** Applique un WorkspaceEdit dans l'éditeur : les fichiers touchés s'ouvrent, modifiés et non enregistrés. */
+export async function applyWorkspaceEdit(edit: any): Promise<boolean> {
+  if (!edit) return false;
+  const byUri = new Map<string, TextEdit[]>();
+  for (const [uri, edits] of Object.entries(edit.changes ?? {})) byUri.set(uri, edits as TextEdit[]);
+  for (const change of edit.documentChanges ?? []) {
+    // Création, renommage, suppression de fichiers : pas encore pris en charge.
+    if (!change.textDocument || !change.edits) continue;
+    byUri.set(change.textDocument.uri, [...(byUri.get(change.textDocument.uri) ?? []), ...change.edits]);
+  }
+  const previous = activePath();
+  for (const [uri, edits] of byUri) {
+    await openFile(fromUri(uri));
+    withView((view) => {
+      const doc = view.state.doc;
+      view.dispatch({
+        changes: edits.map((e) => ({ from: toOffset(doc, e.range.start), to: toOffset(doc, e.range.end), insert: e.newText.replace(/\r\n?/g, "\n") })),
+        userEvent: "lsp.edit",
+      });
+    });
+  }
+  if (previous && byUri.size > 1) await openFile(previous);
+  return byUri.size > 0;
+}
+
+// ── Références ──────────────────────────────────────────────────────────────
+
+export interface Location {
+  path: string;
+  line: number;
+  column: number;
+}
+
+/** Dernière recherche de références (vue latérale « Références »). */
+export const [references, setReferences] = createSignal<{ title: string; items: Location[] } | null>(null);
+
+async function findReferences(view: EditorView) {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.referencesProvider) return setError("Le serveur de langage ne fournit pas les références.");
+  const pos = view.state.selection.main.head;
+  const word = view.state.wordAt(pos);
+  const result: any[] | null = await ready.client
+    .request("textDocument/references", {
+      textDocument: { uri: ready.uri },
+      position: toPosition(view.state.doc, pos),
+      context: { includeDeclaration: true },
+    })
+    .catch(() => null);
+  const items = (result ?? []).map((l) => ({ path: fromUri(l.uri), line: l.range.start.line + 1, column: l.range.start.character }));
+  setReferences({ title: word ? view.state.sliceDoc(word.from, word.to) : "symbole", items });
+  showSidebar("refs");
+}
+
+export function showReferences(): boolean {
+  withView((view) => void findReferences(view));
+  return true;
+}
+
+// ── Renommage ───────────────────────────────────────────────────────────────
+
+async function renameAt(view: EditorView) {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.renameProvider) return setError("Le serveur de langage ne sait pas renommer.");
+  const pos = view.state.selection.main.head;
+  const word = view.state.wordAt(pos);
+  if (!word) return setError("Placez le curseur sur un symbole à renommer.");
+  const position = toPosition(view.state.doc, pos);
+  const old = view.state.sliceDoc(word.from, word.to);
+  const newName = await promptText(`Renommer « ${old} » dans tout le projet`, old);
+  if (!newName || newName === old) return;
+  const edit = await ready.client
+    .request("textDocument/rename", { textDocument: { uri: ready.uri }, position, newName })
+    .catch((e) => (setError(String(e)), null));
+  if (edit && !(await applyWorkspaceEdit(edit))) setError(`Rien à renommer pour « ${old} ».`);
+}
+
+export function renameSymbol(): boolean {
+  withView((view) => void renameAt(view));
+  return true;
+}
+
+// ── Actions de code (Ctrl+.) ────────────────────────────────────────────────
+
+function execCommand(client: Client, command: { command: string; arguments?: unknown[] }) {
+  return client
+    .request("workspace/executeCommand", { command: command.command, arguments: command.arguments })
+    .catch((e) => setError(String(e)));
+}
+
+async function runCodeAction(client: Client, action: any) {
+  if (typeof action.command === "string") return execCommand(client, action); // simple Command
+  let resolved = action;
+  if (!resolved.edit && client.capabilities.codeActionProvider?.resolveProvider) {
+    resolved = await client.request("codeAction/resolve", action).catch(() => action);
+  }
+  if (resolved.edit) await applyWorkspaceEdit(resolved.edit);
+  if (resolved.command) await execCommand(client, resolved.command);
+}
+
+async function codeActionsAt(view: EditorView) {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.codeActionProvider) return setError("Le serveur de langage ne propose pas d'actions de code.");
+  const { from, to, head } = view.state.selection.main;
+  const doc = view.state.doc;
+  const path = view.state.facet(docPath) ?? "";
+  const nearby = (diagnostics[norm(path)] ?? []).filter(
+    (d) => toOffset(doc, d.range.start) <= to && toOffset(doc, d.range.end) >= from,
+  );
+  const actions: any[] =
+    (await ready.client
+      .request("textDocument/codeAction", {
+        textDocument: { uri: ready.uri },
+        range: { start: toPosition(doc, from), end: toPosition(doc, to) },
+        context: { diagnostics: nearby, triggerKind: 1 },
+      })
+      .catch(() => null)) ?? [];
+  if (!actions.length) return setError("Aucune action de code ici.");
+  actions.sort((a, b) => Number(!!b.isPreferred) - Number(!!a.isPreferred));
+  const coords = view.coordsAtPos(head);
+  const at = { clientX: coords?.left ?? 200, clientY: coords?.bottom ?? 200, preventDefault() {}, stopPropagation() {} } as MouseEvent;
+  openMenu(
+    at,
+    actions.slice(0, 40).map((a) => ({
+      label: (a.isPreferred ? "★ " : "") + a.title,
+      disabled: !!a.disabled,
+      run: () => void runCodeAction(ready.client, a),
+    })),
+  );
+}
+
+export function showCodeActions(): boolean {
+  withView((view) => void codeActionsAt(view));
+  return true;
+}
+
+// ── Symboles du fichier (Ctrl+Shift+O) ──────────────────────────────────────
+
+const SYMBOL_KINDS: Record<number, string> = {
+  2: "module", 3: "espace de noms", 4: "paquet", 5: "classe", 6: "méthode", 7: "propriété", 8: "champ",
+  9: "constructeur", 10: "énumération", 11: "interface", 12: "fonction", 13: "variable", 14: "constante",
+  22: "membre d'énumération", 23: "structure", 26: "type",
+};
+
+export interface DocSymbol {
+  label: string;
+  detail: string;
+  line: number;
+  column: number;
+}
+
+/** Symboles du fichier actif, lus par la palette en mode « @ ». */
+export const [docSymbols, setDocSymbols] = createSignal<DocSymbol[]>([]);
+
+function flattenSymbols(items: any[], container = "", out: DocSymbol[] = []): DocSymbol[] {
+  for (const s of items) {
+    const range: Range = s.selectionRange ?? s.range ?? s.location?.range;
+    const parent = container || s.containerName || "";
+    out.push({
+      label: s.name,
+      detail: [SYMBOL_KINDS[s.kind] ?? "", parent].filter(Boolean).join(" · "),
+      line: range.start.line + 1,
+      column: range.start.character,
+    });
+    if (s.children?.length) flattenSymbols(s.children, parent ? `${parent}.${s.name}` : s.name, out);
+  }
+  return out;
+}
+
+async function symbolsOf(view: EditorView) {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.documentSymbolProvider) return setError("Le serveur de langage ne fournit pas les symboles.");
+  const result: any[] | null = await ready.client
+    .request("textDocument/documentSymbol", { textDocument: { uri: ready.uri } })
+    .catch(() => null);
+  const list = flattenSymbols(result ?? []);
+  list.sort((a, b) => a.line - b.line);
+  setDocSymbols(list);
+  setPalette("@");
+}
+
+export function showSymbols(): boolean {
+  withView((view) => void symbolsOf(view));
+  return true;
+}
+
+// ── Aide à la signature ─────────────────────────────────────────────────────
+
+const setSignature = StateEffect.define<Tooltip | null>();
+
+const signatureField = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setSignature)) return e.value;
+    if (!value) return value;
+    if (tr.docChanged) value = { ...value, pos: tr.changes.mapPos(value.pos) };
+    // Fermée quand le curseur quitte la ligne.
+    const doc = tr.state.doc;
+    if (doc.lineAt(tr.state.selection.main.head).number !== doc.lineAt(Math.min(value.pos, doc.length)).number) return null;
+    return value;
+  },
+  provide: (f) => showTooltip.from(f),
+});
+
+function signatureDom(help: any): HTMLElement | null {
+  const sig = help?.signatures?.[help.activeSignature ?? 0] ?? help?.signatures?.[0];
+  if (!sig) return null;
+  const dom = document.createElement("div");
+  dom.className = "cm-lsp-signature";
+  const head = document.createElement("div");
+  head.className = "cm-lsp-signature-label";
+  const label: string = sig.label;
+  const param = sig.parameters?.[sig.activeParameter ?? help.activeParameter ?? 0];
+  let range: [number, number] | null = null;
+  if (Array.isArray(param?.label)) range = param.label;
+  else if (typeof param?.label === "string") {
+    const i = label.indexOf(param.label);
+    if (i >= 0) range = [i, i + param.label.length];
+  }
+  if (range) {
+    const strong = document.createElement("strong");
+    strong.textContent = label.slice(range[0], range[1]);
+    head.append(label.slice(0, range[0]), strong, label.slice(range[1]));
+  } else head.textContent = label;
+  dom.append(head);
+  const docs = docText(param?.documentation) ?? docText(sig.documentation);
+  if (docs) dom.append(renderMarkdown(docs));
+  return dom;
+}
+
+async function requestSignature(view: EditorView, trigger: string) {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.signatureHelpProvider) return;
+  const pos = view.state.selection.main.head;
+  const help = await ready.client
+    .request("textDocument/signatureHelp", {
+      textDocument: { uri: ready.uri },
+      position: toPosition(view.state.doc, pos),
+      context: { triggerKind: 2, triggerCharacter: trigger, isRetrigger: !!view.state.field(signatureField, false) },
+    })
+    .catch(() => null);
+  const dom = signatureDom(help);
+  view.dispatch({ effects: setSignature.of(dom ? { pos, above: true, create: () => ({ dom }) } : null) });
+}
+
 /** Nom du serveur et état pour le fichier, ou null s'il n'y en a pas au catalogue. */
 export function serverInfo(path: string) {
   const spec = specFor(path);
@@ -477,15 +766,43 @@ editorHooks.extensions.push(
     }
     return {
       update(u) {
-        if (u.docChanged && path) scheduleChange(path, () => u.view.state.doc.toString());
+        if (!u.docChanged || !path) return;
+        scheduleChange(path, () => u.view.state.doc.toString());
+        // Aide à la signature sur « ( » et « , » (ou les déclencheurs du serveur) tapés.
+        if (!u.transactions.some((tr) => tr.isUserEvent("input.type"))) return;
+        const head = u.state.selection.main.head;
+        const typed = u.state.sliceDoc(head - 1, head);
+        if (typed === ")") {
+          if (u.state.field(signatureField, false)) queueMicrotask(() => u.view.dispatch({ effects: setSignature.of(null) }));
+          return;
+        }
+        const spec = specFor(path);
+        void clients.get(spec?.name ?? "")?.then((c) => {
+          const provider = c?.capabilities.signatureHelpProvider;
+          if (!provider) return;
+          const triggers: string[] = [...(provider.triggerCharacters ?? ["(", ","]), ...(provider.retriggerCharacters ?? [])];
+          if (triggers.includes(typed)) void requestSignature(u.view, typed);
+        });
       },
     };
   }),
+  signatureField,
   EditorState.languageData.of(() => [{ autocomplete: completion }]),
   hover,
   keymap.of([
     { key: "F12", run: goToDefinition },
+    { key: "Shift-F12", run: showReferences },
+    { key: "F2", run: renameSymbol },
+    { key: "Mod-.", run: showCodeActions },
     { key: "Shift-Alt-f", run: formatDocument },
+    {
+      key: "Escape",
+      run: (view) => {
+        if (!view.state.field(signatureField, false)) return false;
+        view.dispatch({ effects: setSignature.of(null) });
+        return true;
+      },
+    },
   ]),
   EditorView.domEventHandlers({
     mousedown(e, view) {

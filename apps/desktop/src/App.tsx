@@ -7,6 +7,9 @@ import { DiffView } from "./components/DiffView";
 import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
+import { InputBox } from "./components/InputBox";
+import { ReferencesView } from "./components/ReferencesView";
+import { references } from "./lib/lsp";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { TerminalPanel } from "./components/TerminalPanel";
@@ -51,6 +54,11 @@ export function App() {
                 <span class="badge">{repo()!.files.length}</span>
               </Show>
             </button>
+            <Show when={references()}>
+              <button classList={{ on: sidebarView() === "refs" }} onClick={() => showSidebar("refs")} title="Références (Maj+F12)">
+                Réf.
+              </button>
+            </Show>
           </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
             <header class="sidebar-header">
@@ -76,6 +84,9 @@ export function App() {
           </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "git" }}>
             <SourceControl />
+          </div>
+          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
+            <ReferencesView />
           </div>
       </nav>
 
@@ -113,6 +124,7 @@ export function App() {
       <StatusBar />
       <CommandPalette />
       <ContextMenu />
+      <InputBox />
     </div>
   );
 }

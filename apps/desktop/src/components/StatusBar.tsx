@@ -5,7 +5,7 @@ import { problemCounts, serverInfo } from "../lib/lsp";
 import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
 import { settings } from "../lib/settings";
-import { setPalette, showSidebar } from "../lib/ui";
+import { promptText, setPalette, showSidebar } from "../lib/ui";
 import { activePath, cursor, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 
@@ -23,7 +23,14 @@ export async function branchMenu(e: MouseEvent) {
         label: name === current ? `● ${name}` : name,
         disabled: name === current,
         run: () => void switchBranch(name),
-      })),
+      })).concat([
+        "separator" as never,
+        {
+          label: "Nouvelle branche…",
+          disabled: false,
+          run: () => void promptText("Nom de la nouvelle branche").then((n) => void (n && switchBranch(n, true))),
+        },
+      ]),
     );
   } catch (err) {
     setError(String(err));

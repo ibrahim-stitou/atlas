@@ -12,6 +12,17 @@ export interface Settings {
   "files.trimTrailingWhitespace": boolean;
   "files.insertFinalNewline": boolean;
   "terminal.fontSize": number;
+  "lsp.enabled": boolean;
+  /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
+  "lsp.servers": Record<string, UserServer>;
+}
+
+export interface UserServer {
+  command: string;
+  args: string[];
+  /** Extensions de fichier sans le point, ex. ["vue"]. */
+  extensions: string[];
+  languageId?: string;
 }
 
 export const DEFAULTS: Settings = {
@@ -23,6 +34,8 @@ export const DEFAULTS: Settings = {
   "files.trimTrailingWhitespace": false,
   "files.insertFinalNewline": false,
   "terminal.fontSize": 13,
+  "lsp.enabled": true,
+  "lsp.servers": {},
 };
 
 export const [settings, setSettings] = createStore<Settings>({ ...DEFAULTS });
@@ -56,6 +69,22 @@ export function parseJsonc(text: string): unknown {
 }
 
 /** Ne garde que les clés connues, avec le bon type ; le reste revient aux valeurs par défaut. */
+function sanitizeServers(raw: unknown): Record<string, UserServer> {
+  const out: Record<string, UserServer> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    const v = value as Partial<UserServer> | null;
+    if (!v || typeof v.command !== "string" || !v.command.trim() || !Array.isArray(v.extensions)) continue;
+    out[name] = {
+      command: v.command.trim(),
+      args: Array.isArray(v.args) ? v.args.filter((a): a is string => typeof a === "string") : [],
+      extensions: v.extensions.filter((e): e is string => typeof e === "string").map((e) => e.replace(/^[.]/, "").toLowerCase()),
+      languageId: typeof v.languageId === "string" ? v.languageId : undefined,
+    };
+  }
+  return out;
+}
+
 export function sanitize(raw: unknown): Settings {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out: Settings = { ...DEFAULTS };
@@ -68,6 +97,7 @@ export function sanitize(raw: unknown): Settings {
   if (!["off", "afterDelay", "onFocusChange"].includes(out["files.autoSave"])) out["files.autoSave"] = "off";
   out["editor.fontSize"] = Math.min(Math.max(out["editor.fontSize"], 8), 40);
   out["terminal.fontSize"] = Math.min(Math.max(out["terminal.fontSize"], 8), 40);
+  out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);
   out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
   return out;
 }

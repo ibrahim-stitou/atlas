@@ -2,10 +2,11 @@
 import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget } from "../components/DiffView";
-import { refreshGit, sync } from "./git";
+import { refreshGit, switchBranch, sync } from "./git";
 import { openLintPanel } from "@codemirror/lint";
 import { fs } from "./ipc";
-import { formatDocument, goToDefinition } from "./lsp";
+import { formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
+import { promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import {
@@ -124,6 +125,10 @@ export const commands: Command[] = [
     run: () => void updateSetting("editor.fontSize", DEFAULTS["editor.fontSize"]),
   },
   { id: "editor.definition", title: "Éditeur : aller à la définition", keys: "F12 / Ctrl+clic", run: goToDefinition },
+  { id: "editor.references", title: "Éditeur : rechercher toutes les références", keys: "Maj+F12", run: showReferences },
+  { id: "editor.rename", title: "Éditeur : renommer le symbole", keys: "F2 (dans l'éditeur)", run: renameSymbol },
+  { id: "editor.codeActions", title: "Éditeur : actions de code / correctifs rapides", keys: "Ctrl+.", run: showCodeActions },
+  { id: "editor.symbols", title: "Éditeur : aller au symbole dans le fichier", keys: "Ctrl+Shift+O", matches: (e) => key(e, "o", true), run: showSymbols },
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
   { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => withView(openLintPanel) },
   { id: "view.explorer", title: "Affichage : explorateur", keys: "Ctrl+Shift+E", matches: (e) => key(e, "e", true), run: () => showSidebar("explorer") },
@@ -149,6 +154,11 @@ export const commands: Command[] = [
   },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
   { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(setDiffTarget) },
+  {
+    id: "git.newBranch",
+    title: "Git : créer une branche…",
+    run: () => void promptText("Nom de la nouvelle branche (créée depuis la position actuelle)").then((name) => void (name && switchBranch(name, true))),
+  },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },

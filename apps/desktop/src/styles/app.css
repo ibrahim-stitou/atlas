@@ -225,3 +225,25 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .lsp-status { font-size: 11px; }
 .lsp-status.missing { opacity: 0.6; }
 .lsp-status.stopped { color: #e4676b; }
+
+/* Saisie, références, signature */
+.input-box { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.input-box-title { font-size: 12px; opacity: 0.8; }
+.input-box input {
+  background: var(--bg); color: var(--fg-strong); border: 1px solid var(--accent); border-radius: 4px;
+  padding: 6px 8px; font: inherit; outline: none;
+}
+.input-box-hint { font-size: 11px; opacity: 0.5; }
+.refs { display: flex; flex-direction: column; padding: 8px; gap: 4px; overflow: auto; height: 100%; }
+.refs-header { display: flex; align-items: center; gap: 4px; font-weight: 600; }
+.refs-header button { background: none; border: none; }
+.refs-file { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 600; }
+.refs-dir { flex: 1; min-width: 0; font-weight: normal; opacity: 0.55; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refs-file .count { background: var(--bg-hover); border-radius: 8px; padding: 0 6px; font-size: 11px; font-weight: normal; }
+.refs-item { display: flex; gap: 8px; padding: 1px 4px 1px 12px; border-radius: 3px; cursor: pointer; font-size: 12px; }
+.refs-item:hover { background: var(--bg-hover); }
+.refs-line { opacity: 0.55; min-width: 28px; text-align: right; font-family: var(--font-code); }
+.refs-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
+.cm-lsp-signature { padding: 4px 8px; font-size: 12px; max-width: 560px; }
+.cm-lsp-signature-label { font-family: var(--font-code); }
+.cm-lsp-signature-label strong { color: var(--accent); text-decoration: underline; }

@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
+import { docSymbols } from "../lib/lsp";
 import { commands } from "../lib/commands";
 import { rank, type FuzzyMatch } from "../lib/fuzzy";
 import type { FileItem } from "../lib/ipc";
@@ -60,6 +61,16 @@ export function CommandPalette() {
         detail: item.keys,
         match,
         run: item.run,
+      }));
+    }
+    if (q.startsWith("@")) {
+      const list = docSymbols();
+      if (!list.length) return [{ label: "Aucun symbole (serveur de langage absent ou fichier vide)", run: () => {} }];
+      return rank(list, q.slice(1), (s) => s.label, 200).map(({ item, match }) => ({
+        label: item.label,
+        detail: `${item.detail}  :${item.line}`,
+        match,
+        run: () => goToLine(item.line, item.column),
       }));
     }
     if (q.startsWith(":")) {

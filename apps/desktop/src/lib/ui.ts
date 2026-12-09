@@ -1,7 +1,7 @@
 // État de la mise en page : panneaux visibles, vue latérale, palette.
 import { createSignal } from "solid-js";
 
-export type SidebarView = "explorer" | "search" | "git";
+export type SidebarView = "explorer" | "search" | "git" | "refs";
 
 export const [sidebarView, setSidebarView] = createSignal<SidebarView>("explorer");
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);
@@ -25,4 +25,17 @@ export function showSidebar(view: SidebarView) {
   setSidebarView(view);
   setSidebarVisible(true);
   if (view === "search") setSearchFocus((n) => n + 1);
+}
+
+/** Saisie demandée à l'utilisateur (boîte en haut de la fenêtre), ou null. */
+export const [inputRequest, setInputRequest] = createSignal<{
+  title: string;
+  value: string;
+  resolve: (value: string | null) => void;
+} | null>(null);
+
+/** Demande un texte ; null si annulé. */
+export function promptText(title: string, value = ""): Promise<string | null> {
+  inputRequest()?.resolve(null);
+  return new Promise((resolve) => setInputRequest({ title, value, resolve }));
 }
