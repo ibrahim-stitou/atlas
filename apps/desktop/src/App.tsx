@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ClaudePanel } from "./components/ClaudePanel";
 import { ContextMenu } from "./components/ContextMenu";
 import { CommandPalette } from "./components/CommandPalette";
+import { DiffView } from "./components/DiffView";
 import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
@@ -89,6 +90,7 @@ export function App() {
         </Show>
         <div class="editor-area">
           <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
+          <DiffView />
           <Show when={tabs.length === 0}>
             <div class="welcome">
               <h1>Lumen</h1>

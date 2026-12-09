@@ -1,6 +1,7 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
+import { setDiffTarget } from "../components/DiffView";
 import { refreshGit, sync } from "./git";
 import { fs } from "./ipc";
 import { pickFolder } from "./project";
@@ -142,6 +143,7 @@ export const commands: Command[] = [
     },
   },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
+  { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(setDiffTarget) },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },

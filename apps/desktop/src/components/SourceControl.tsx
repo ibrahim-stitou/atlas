@@ -17,6 +17,7 @@ import type { GitFile } from "../lib/ipc";
 import { baseName, parentOf } from "../lib/paths";
 import { openFile, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
+import { setDiffTarget } from "./DiffView";
 import { branchMenu } from "./StatusBar";
 
 export function SourceControl() {
@@ -115,7 +116,8 @@ function Group(props: { title: string; files: GitFile[]; staged?: boolean }) {
               class="scm-file"
               classList={{ deleted }}
               title={f.from ? `${f.from} → ${f.path}` : f.path}
-              onClick={() => !deleted && void openFile(absPath(f.path))}
+              onClick={() => (letter === "U" || letter === "A" ? void openFile(absPath(f.path)) : setDiffTarget(absPath(f.path)))}
+              onDblClick={() => !deleted && void openFile(absPath(f.path))}
             >
               <span class="scm-name">{baseName(f.path)}</span>
               <span class="scm-dir">{f.path.includes("/") ? parentOf(f.path) : ""}</span>

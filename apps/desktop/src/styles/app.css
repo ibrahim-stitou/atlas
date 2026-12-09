@@ -206,3 +206,13 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .cm-git-added { background: #2ea043; }
 .cm-git-modified { background: #0078d4; }
 .cm-git-deleted { width: 0; height: 0; border-left: 4px solid #f85149; border-top: 4px solid transparent; border-bottom: 4px solid transparent; margin-top: -4px; }
+
+/* Diff côte à côte */
+.diff-view { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--bg); }
+.diff-view.hidden { display: none; }
+.diff-header { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--border); background: var(--bg-alt); }
+.diff-header .muted { opacity: 0.6; font-size: 11px; margin-left: 6px; }
+.diff-body { flex: 1; min-height: 0; overflow: auto; }
+.diff-body .cm-mergeView { height: 100%; }
+.diff-body .cm-editor { height: auto; }
+.diff-body .cm-scroller { font-family: var(--font-code); }

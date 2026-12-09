@@ -15,7 +15,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 | Paramètres utilisateur (police, tabulation, retour à la ligne…) | ✅ | ✅ settings.json | A |
 | Recherche globale, ouverture rapide, palette | ✅ | ✅ | — |
 | Terminal intégré | ✅ | ✅ | — |
-| Git : statut, diff, indexation, commit, branches | ✅ | 🟡 sans diff côte à côte | B |
+| Git : statut, diff, indexation, commit, branches | ✅ | ✅ (création de branche via terminal) | B |
 | Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | ❌ | C |
 | Formatage, panneau Problèmes, plan du fichier | ✅ | ❌ | D |
 | Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ❌ | D |
@@ -52,7 +52,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Marques de diff dans la gouttière de l'éditeur (ajout, modification, suppression)
 - [x] Vue « Contrôle de code source » : indexer / désindexer / annuler, commit (Ctrl+Entrée, amend)
 - [x] Changement de branche, pull (fast-forward) / push (publication de la branche)
-- [ ] Diff côte à côte d'un fichier modifié
+- [x] Diff côte à côte d'un fichier modifié (HEAD ↔ arbre de travail, zones inchangées repliées)
 - [ ] Création de branche, stash, historique
 
 ## Lot C — Intelligence de code (LSP)
