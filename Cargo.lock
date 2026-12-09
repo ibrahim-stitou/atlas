@@ -2029,6 +2029,7 @@ dependencies = [
  "dirs 6.0.0",
  "lumen-claude",
  "lumen-core",
+ "lumen-git",
  "lumen-term",
  "serde",
  "serde_json",
@@ -2037,6 +2038,15 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tokio",
+]
+
+[[package]]
+name = "lumen-git"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
