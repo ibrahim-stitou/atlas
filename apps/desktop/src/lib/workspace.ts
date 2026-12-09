@@ -11,7 +11,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { basicSetup } from "codemirror";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { editorTheme, isDark } from "./theme";
 import { baselines, gitGutter } from "./gitGutter";
 import { fs } from "./ipc";
 import { loadLanguage } from "./languages";
@@ -46,6 +46,7 @@ const language = new Compartment();
 const indentation = new Compartment();
 const wrapping = new Compartment();
 const fontSize = new Compartment();
+const theme = new Compartment();
 let view: EditorView | null = null;
 
 /** Chemins récemment fermés, pour « Rouvrir l'onglet fermé ». */
@@ -84,6 +85,8 @@ export const editorHooks = {
   extensions: [] as Extension[],
   closed: [] as ((path: string) => void)[],
   saved: [] as ((path: string, text: string) => void)[],
+  /** Avant l'enregistrement du document affiché (formatage…). */
+  beforeSave: [] as ((path: string) => Promise<void>)[],
 };
 
 function extensions(path?: string) {
@@ -92,7 +95,7 @@ function extensions(path?: string) {
     ...editorHooks.extensions,
     basicSetup,
     keymap.of([indentWithTab]),
-    oneDark,
+    theme.of(editorTheme()),
     language.of([]),
     indentation.of(indentationExt()),
     wrapping.of(wrappingExt()),
@@ -119,6 +122,7 @@ function reconfigureAll() {
     indentation.reconfigure(indentationExt()),
     wrapping.reconfigure(wrappingExt()),
     fontSize.reconfigure(fontSizeExt()),
+    theme.reconfigure(editorTheme()),
   ];
   for (const [path, doc] of docs) {
     if (path === activePath() && view) view.dispatch({ effects });
@@ -130,7 +134,7 @@ function reconfigureAll() {
 createRoot(() => {
   createEffect(
     on(
-      () => [settings["editor.tabSize"], settings["editor.wordWrap"], settings["editor.fontSize"]],
+      () => [settings["editor.tabSize"], settings["editor.wordWrap"], settings["editor.fontSize"], isDark()],
       reconfigureAll,
       { defer: true },
     ),
@@ -316,6 +320,11 @@ export async function saveDoc(path: string): Promise<boolean> {
   const tab = tabOf(path);
   if (!doc || !tab) return false;
   const isActive = activePath() === path && view;
+  if (isActive && settings["editor.formatOnSave"]) {
+    // Formatage borné à 2 s : un serveur lent ne bloque pas l'enregistrement.
+    const limit = new Promise<void>((resolve) => setTimeout(resolve, 2000));
+    for (const hook of editorHooks.beforeSave) await Promise.race([hook(path).catch(() => {}), limit]);
+  }
   let state = stateOf(path)!;
   const changes = saveEdits(state);
   if (changes.length) {

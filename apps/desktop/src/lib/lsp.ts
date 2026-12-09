@@ -482,21 +482,36 @@ export function goToDefinition(): boolean {
 
 export function formatDocument(): boolean {
   withView(async (view) => {
+    const problem = await formatView(view);
+    if (problem) setError(problem);
+  });
+  return true;
+}
+
+editorHooks.beforeSave.push(async (path) => {
+  let target: EditorView | null = null;
+  withView((v) => (target = v.state.facet(docPath) === path ? v : null));
+  if (target && specFor(path)) await formatView(target);
+});
+
+/** Formate le document de la vue ; renvoie un message si c'est impossible. */
+async function formatView(view: EditorView): Promise<string | null> {
+  {
     const ready = await readyClient(view);
-    if (!ready) return setError("Aucun serveur de langage pour ce fichier.");
-    if (!ready.client.capabilities.documentFormattingProvider) return setError(`${ready.client.spec.name} ne sait pas formater.`);
+    if (!ready) return "Aucun serveur de langage pour ce fichier.";
+    if (!ready.client.capabilities.documentFormattingProvider) return `${ready.client.spec.name} ne sait pas formater.`;
     const tabSize = view.state.facet(EditorState.tabSize);
     const edits: { range: Range; newText: string }[] | null = await ready.client
       .request("textDocument/formatting", { textDocument: { uri: ready.uri }, options: { tabSize, insertSpaces: true } })
       .catch((e) => (setError(String(e)), null));
-    if (!edits?.length) return;
+    if (!edits?.length) return null;
     const doc = view.state.doc;
     view.dispatch({
       changes: edits.map((e) => ({ from: toOffset(doc, e.range.start), to: toOffset(doc, e.range.end), insert: e.newText.replace(/\r\n?/g, "\n") })),
       userEvent: "format",
     });
-  });
-  return true;
+    return null;
+  }
 }
 
 // ── Modifications multi-fichiers (renommage, actions de code) ───────────────

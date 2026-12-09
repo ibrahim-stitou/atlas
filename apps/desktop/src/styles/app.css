@@ -12,6 +12,19 @@
   --font-code: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   color-scheme: dark;
 }
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --bg-alt: #f3f3f3;
+  --bg-hover: #e4e6eb;
+  --border: #d9dce1;
+  --fg: #3b3f46;
+  --fg-strong: #16181c;
+  --accent: #c15f3c;
+  --ok: #2e7d32;
+  --err: #c62828;
+  color-scheme: light;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }

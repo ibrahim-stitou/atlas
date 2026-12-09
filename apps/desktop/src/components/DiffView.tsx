@@ -1,7 +1,7 @@
 // Diff côte à côte : version HEAD (gauche) et fichier sur disque (droite), en lecture seule.
 import { MergeView } from "@codemirror/merge";
 import { EditorState, type Extension } from "@codemirror/state";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView, highlightActiveLine, lineNumbers } from "@codemirror/view";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { fs, git } from "../lib/ipc";
@@ -9,6 +9,7 @@ import { loadLanguage } from "../lib/languages";
 import { baseName } from "../lib/paths";
 import { settings } from "../lib/settings";
 import { normalizeEol } from "../lib/text";
+import { editorTheme } from "../lib/theme";
 import { openFile, setError } from "../lib/workspace";
 
 /** Fichier dont le diff est affiché, ou null. */
@@ -40,7 +41,8 @@ export function DiffView() {
         const ext: Extension[] = [
           lineNumbers(),
           highlightActiveLine(),
-          oneDark,
+          editorTheme(),
+          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
           EditorView.theme({ "&": { fontSize: `${settings["editor.fontSize"]}px` } }),

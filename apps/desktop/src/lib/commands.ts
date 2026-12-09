@@ -9,6 +9,7 @@ import { formatDocument, goToDefinition, renameSymbol, showCodeActions, showRefe
 import { promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
+import { isDark } from "./theme";
 import {
   claudeVisible,
   setClaudeVisible,
@@ -78,6 +79,21 @@ export const commands: Command[] = [
     keys: "Ctrl+,",
     matches: (e) => key(e, ","),
     run: () => void fs.settingsPath().then((p) => openFile(p), (e) => setError(String(e))),
+  },
+  {
+    id: "settings.theme",
+    title: "Préférences : basculer le thème clair / sombre",
+    run: () => void updateSetting("workbench.colorTheme", isDark() ? "light" : "dark"),
+  },
+  {
+    id: "settings.themeSystem",
+    title: "Préférences : thème du système",
+    run: () => void updateSetting("workbench.colorTheme", "system"),
+  },
+  {
+    id: "settings.formatOnSave",
+    title: "Préférences : activer/désactiver le formatage à l'enregistrement",
+    run: () => void updateSetting("editor.formatOnSave", !settings["editor.formatOnSave"]),
   },
   {
     id: "settings.autoSave",

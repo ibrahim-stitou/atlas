@@ -13,6 +13,8 @@ export interface Settings {
   "files.insertFinalNewline": boolean;
   "terminal.fontSize": number;
   "lsp.enabled": boolean;
+  "workbench.colorTheme": "dark" | "light" | "system";
+  "editor.formatOnSave": boolean;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
 }
@@ -35,6 +37,8 @@ export const DEFAULTS: Settings = {
   "files.insertFinalNewline": false,
   "terminal.fontSize": 13,
   "lsp.enabled": true,
+  "workbench.colorTheme": "dark",
+  "editor.formatOnSave": false,
   "lsp.servers": {},
 };
 
@@ -97,6 +101,7 @@ export function sanitize(raw: unknown): Settings {
   if (!["off", "afterDelay", "onFocusChange"].includes(out["files.autoSave"])) out["files.autoSave"] = "off";
   out["editor.fontSize"] = Math.min(Math.max(out["editor.fontSize"], 8), 40);
   out["terminal.fontSize"] = Math.min(Math.max(out["terminal.fontSize"], 8), 40);
+  if (!["dark", "light", "system"].includes(out["workbench.colorTheme"])) out["workbench.colorTheme"] = "dark";
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);
   out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
   return out;

@@ -140,6 +140,11 @@ const DEFAULT_SETTINGS: &str = r#"{
   "files.insertFinalNewline": false,
   "terminal.fontSize": 13,
 
+  // Thème : "dark", "light" ou "system".
+  "workbench.colorTheme": "dark",
+  // Formate le fichier à l'enregistrement via son serveur de langage.
+  "editor.formatOnSave": false,
+
   // Intelligence de code : serveurs de langage détectés dans le PATH.
   "lsp.enabled": true,
   // Serveurs supplémentaires ou remplaçant ceux du catalogue, par exemple :

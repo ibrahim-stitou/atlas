@@ -2,6 +2,7 @@ import { type Accessor, createEffect, createRoot, createSignal, For, on, onClean
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { term } from "../lib/ipc";
 import { settings } from "../lib/settings";
+import { isDark } from "../lib/theme";
 import { newTerminal, setTerminalVisible, terminalVisible } from "../lib/ui";
 import { setError, workspace } from "../lib/workspace";
 
@@ -61,15 +62,31 @@ function TerminalView(props: { session: Session; active: boolean }) {
         background: color("--bg", "#1e2127"),
         foreground: color("--fg", "#abb2bf"),
         cursor: color("--accent", "#d97757"),
-        selectionBackground: "#3e4451",
+        selectionBackground: color("--bg-hover", "#3e4451"),
       },
     });
     const fit = new FitAddon();
     xterm.loadAddon(fit);
     xterm.open(host);
     focus = () => xterm.focus();
-    // Taille de police suivie en direct depuis les paramètres.
+    // Taille de police et thème suivis en direct depuis les paramètres.
     const stopFont = createRoot((dispose) => {
+      createEffect(
+        on(
+          isDark,
+          () =>
+            // Après l'application de data-theme, pour relire les bonnes variables CSS.
+            queueMicrotask(() => {
+              xterm.options.theme = {
+                background: color("--bg", "#1e2127"),
+                foreground: color("--fg", "#abb2bf"),
+                cursor: color("--accent", "#d97757"),
+                selectionBackground: color("--bg-hover", "#3e4451"),
+              };
+            }),
+          { defer: true },
+        ),
+      );
       createEffect(
         on(
           () => settings["terminal.fontSize"],
