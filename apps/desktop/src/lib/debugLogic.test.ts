@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapterForType, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
+import { adapterFor, adapterForType, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
 import { parseJsonc } from "./taskLogic";
 
 describe("launch.json", () => {
@@ -16,6 +16,10 @@ describe("launch.json", () => {
     expect(parseLaunchJson(text, parseJsonc).map((c) => c.name)).toEqual(["A", "B"]);
     expect(parseLaunchJson("pas du json", parseJsonc)).toEqual([]);
     expect(parseLaunchJson(launchTemplate(), parseJsonc)).toHaveLength(3);
+    const php = parseLaunchJson(launchTemplate("php"), parseJsonc);
+    expect(php.map((c) => c.type)).toEqual(["php", "php", "php", "php"]);
+    expect(substituteVars(php[3], { workspaceFolder: "/srv/app" }).pathMappings).toEqual({ "/var/www/html": "/srv/app" });
+    expect(substituteVars(php[1], { workspaceFolder: "/srv/app", file: "/srv/app/a.php" }).env).toEqual({ XDEBUG_CONFIG: "client_port=${port}" });
   });
 
   it("remplace les variables", () => {
@@ -39,5 +43,13 @@ describe("launch.json", () => {
     expect(adapterForType("debugpy")?.type).toBe("python");
     expect(adapterForType("python")?.type).toBe("python");
     expect(adapterForType("node")).toBeUndefined();
+  });
+
+  it("trouve la version la plus récente d'une extension", () => {
+    const names = ["xdebug.php-debug-1.9.0", "xdebug.php-debug-1.40.2", "xdebug.php-debug-pack-2.0.0", "ms-python.python-2025.1.0"];
+    expect(latestExtension(names, "xdebug.php-debug")).toBe("xdebug.php-debug-1.40.2");
+    expect(latestExtension(names, "absente")).toBeUndefined();
+    expect(adapterForType("php")?.extension?.file).toBe("out/phpDebug.js");
+    expect(adapterFor("/srv/app/index.PHP")?.type).toBe("php");
   });
 });

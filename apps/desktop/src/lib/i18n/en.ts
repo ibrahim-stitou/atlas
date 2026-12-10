@@ -183,6 +183,9 @@ export const en: Record<string, string> = {
   "Retour à la ligne": "Word wrap",
   "Saut de ligne final": "Insert final newline",
   "Serveurs de langage": "Language servers",
+  "Adaptateur PHP (Xdebug)": "PHP adapter (Xdebug)",
+  "Chemin de out/phpDebug.js de l'extension PHP Debug. Vide : recherche dans les extensions de VS Code, Cursor et VSCodium.":
+    "Path to out/phpDebug.js from the PHP Debug extension. Empty: searched in VS Code, Cursor and VSCodium extensions.",
   "Serveurs supplémentaires": "Additional servers",
   "Shell par défaut": "Default shell",
   "Shell à lancer": "Shell to launch",

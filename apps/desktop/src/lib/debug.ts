@@ -8,8 +8,11 @@ import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
-import { adapterFor, adapterForType, connectTarget, dapError, TCP_BRIDGE, toggleLine } from "./debugLogic";
-import { showSidebar } from "./ui";
+import { type Adapter, adapterFor, adapterForType, connectTarget, dapError, latestExtension, TCP_BRIDGE, toggleLine } from "./debugLogic";
+import { setSettingsView, showSidebar } from "./ui";
+import { homeDir, join } from "@tauri-apps/api/path";
+import { fs } from "./ipc";
+import { settings } from "./settings";
 import { activePath, docPath, eachView, editorHooks, openFile, saveAll, setError, workspace } from "./workspace";
 
 export type DebugStatus = "inactive" | "starting" | "running" | "stopped";
@@ -187,6 +190,23 @@ export interface CustomLaunch {
   launch: (cwd: string) => Record<string, unknown>;
 }
 
+/** Script d'un adaptateur fourni par une extension : réglage, sinon extensions de VS Code, Cursor, VSCodium… */
+async function findExtensionScript(ext: NonNullable<Adapter["extension"]>): Promise<string | null> {
+  const configured = settings[ext.setting].trim();
+  if (configured) return invoke<string | null>("lsp_find", { names: [configured] });
+  const home = await homeDir();
+  for (const dir of [".vscode", ".cursor", ".vscode-oss", ".windsurf", ".vscode-insiders"]) {
+    const root = await join(home, dir, "extensions");
+    const names = await fs.listDir(root).then((es) => es.map((e) => e.name), () => [] as string[]);
+    const found = latestExtension(names, ext.id);
+    if (found) {
+      const script = await invoke<string | null>("lsp_find", { names: [await join(root, found, ...ext.file.split("/"))] });
+      if (script) return script;
+    }
+  }
+  return null;
+}
+
 /** Débogue le fichier actif, ou `custom` (configuration de launch.json, test…). */
 export async function startDebugging(custom?: CustomLaunch) {
   if (session) {
@@ -199,6 +219,12 @@ export async function startDebugging(custom?: CustomLaunch) {
   const adapter = custom?.type ? adapterForType(custom.type) : adapterFor(program);
   if (!adapter) return void notifyWarning("Pas de débogueur pour ce type de fichier (Python pour l'instant).");
   const command = await invoke<string | null>("lsp_find", { names: adapter.commands });
+  const script = adapter.extension ? await findExtensionScript(adapter.extension) : null;
+  if (adapter.extension && (!command || !script)) {
+    return void notifyError(!command ? "Node.js est introuvable dans le PATH : il exécute l'adaptateur PHP Debug." : adapter.install, [
+      { label: "Ouvrir les réglages", run: () => setSettingsView({ query: "Xdebug" }) },
+    ]);
+  }
   if (!command) {
     return void notifyError(`${adapter.commands[0]} est introuvable dans le PATH. Installation : ${adapter.install}`, [{ label: "Copier la commande", run: () => void navigator.clipboard.writeText(adapter.install) }]);
   }
@@ -211,7 +237,7 @@ export async function startDebugging(custom?: CustomLaunch) {
     const body = custom?.launch(root);
     // Attacher à `debugpy --listen` : le client DAP se connecte directement au port, via un pont.
     const target = custom?.request === "attach" && body ? connectTarget(body) : null;
-    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapter.args;
+    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : script ? [script, ...adapter.args] : adapter.args;
     const id = await invoke<number>("dap_start", { command, args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);

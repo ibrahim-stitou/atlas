@@ -178,6 +178,13 @@ export const SCHEMA: SettingSpec[] = [
   },
   { key: "terminal.cursorBlink", category: "terminal", label: "Curseur clignotant", description: "Fait clignoter le curseur du terminal.", control: bool },
   // Langages
+  {
+    key: "debug.php.adapterPath",
+    category: "languages",
+    label: "Adaptateur PHP (Xdebug)",
+    description: "Chemin de out/phpDebug.js de l'extension PHP Debug. Vide : recherche dans les extensions de VS Code, Cursor et VSCodium.",
+    control: { type: "string", placeholder: "…/xdebug.php-debug-1.40.2/out/phpDebug.js" },
+  },
   { key: "lsp.enabled", category: "languages", label: "Serveurs de langage", description: "Diagnostics, complétion, définitions et renommage via les serveurs détectés dans le PATH.", control: bool },
   { key: "editor.inlayHints", category: "languages", label: "Indications en ligne", description: "Types inférés et noms de paramètres affichés dans le code.", control: bool },
   { key: "editor.semanticHighlighting", category: "languages", label: "Coloration sémantique", description: "Couleurs fournies par le serveur (paramètres, méthodes, classes…), plus précises que la syntaxe seule.", control: bool },

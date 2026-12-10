@@ -45,6 +45,8 @@ export interface Settings {
   "terminal.cursorBlink": boolean;
   "terminal.defaultProfile": string;
   "lsp.enabled": boolean;
+  /** Chemin de phpDebug.js (extension PHP Debug) ; vide = recherche dans les extensions de VS Code. */
+  "debug.php.adapterPath": string;
   /** Identifiant d'un thème de themes.ts, ou "system". */
   /** Langue de l'interface (i18n.ts). */
   "workbench.language": "fr" | "en";
@@ -104,6 +106,7 @@ export const DEFAULTS: Settings = {
   "terminal.cursorBlink": true,
   "terminal.defaultProfile": "",
   "lsp.enabled": true,
+  "debug.php.adapterPath": "",
   "workbench.language": "fr",
   "workbench.colorTheme": "dark",
   "workbench.preferredDarkTheme": "dark",

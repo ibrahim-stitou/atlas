@@ -12,6 +12,8 @@ export interface Adapter {
   commands: string[];
   args: string[];
   install: string;
+  /** Script de l'adaptateur fourni par une extension VS Code (lancé avec `commands`). */
+  extension?: { id: string; file: string; setting: "debug.php.adapterPath" };
   /** Arguments de la requête `launch` pour exécuter `program`. */
   launch: (program: string, cwd: string) => Record<string, unknown>;
 }
@@ -32,7 +34,37 @@ export const ADAPTERS: Record<string, Adapter> = {
       justMyCode: true,
     }),
   },
+  php: {
+    type: "php",
+    commands: ["node"],
+    args: [],
+    install: "Installez l'extension « PHP Debug » (xdebug.php-debug) dans VS Code, ou indiquez le chemin de phpDebug.js dans le réglage « Adaptateur PHP (Xdebug) ». PHP doit charger Xdebug 3.",
+    extension: { id: "xdebug.php-debug", file: "out/phpDebug.js", setting: "debug.php.adapterPath" },
+    launch: (program, cwd) => ({
+      type: "php",
+      request: "launch",
+      name: "Lumen",
+      program,
+      cwd,
+      // port 0 : l'adaptateur choisit un port libre et remplace ${port} par celui-ci.
+      port: 0,
+      runtimeArgs: ["-dxdebug.mode=debug", "-dxdebug.start_with_request=yes"],
+      env: { XDEBUG_CONFIG: "client_port=${port}" },
+    }),
+  },
 };
+
+/** Dossier le plus récent d'une extension (`id-1.2.3`) parmi `names`. */
+export function latestExtension(names: readonly string[], id: string): string | undefined {
+  const version = (n: string) => n.slice(id.length + 1).split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  return names
+    .filter((n) => n.toLowerCase().startsWith(`${id}-`) && /^\d/.test(n.slice(id.length + 1)))
+    .sort((a, b) => {
+      const va = version(a), vb = version(b);
+      for (let i = 0; i < Math.max(va.length, vb.length); i++) if ((va[i] ?? 0) !== (vb[i] ?? 0)) return (vb[i] ?? 0) - (va[i] ?? 0);
+      return 0;
+    })[0];
+}
 
 /** Adaptateur pour un fichier, d'après son extension. */
 export function adapterFor(path: string): Adapter | undefined {
@@ -57,7 +89,7 @@ export interface LaunchConfig {
 }
 
 /** Types de launch.json reconnus, par adaptateur. */
-const TYPE_ALIASES: Record<string, string> = { python: "py", debugpy: "py" };
+const TYPE_ALIASES: Record<string, string> = { python: "py", debugpy: "py", php: "php" };
 
 export function adapterForType(type: string): Adapter | undefined {
   const ext = TYPE_ALIASES[type];
@@ -139,7 +171,8 @@ export function connectTarget(body: Record<string, unknown>): [string, number] |
 }
 
 /** launch.json proposé à la création, d'après le langage du fichier actif. */
-export function launchTemplate(): string {
+export function launchTemplate(language: "python" | "php" = "python"): string {
+  if (language === "php") return PHP_TEMPLATE;
   return `{
   // Configurations de débogage (format compatible VS Code). Variables : \${workspaceFolder}, \${file}, \${env:NOM}…
   "version": "0.2.0",
@@ -172,3 +205,55 @@ export function launchTemplate(): string {
 }
 `;
 }
+
+const PHP_TEMPLATE = `{
+  // Configurations de débogage PHP (Xdebug 3 + extension PHP Debug). Variables : \${workspaceFolder}, \${file}, \${env:NOM}…
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Attend les connexions de Xdebug : requêtes web, commandes artisan, tests…
+      // (xdebug.mode=debug et xdebug.start_with_request=yes, ou le cookie XDEBUG_SESSION).
+      "name": "PHP : écouter Xdebug (port 9003)",
+      "type": "php",
+      "request": "launch",
+      "port": 9003
+    },
+    {
+      "name": "PHP : fichier actif",
+      "type": "php",
+      "request": "launch",
+      "program": "\${file}",
+      "cwd": "\${fileDirname}",
+      "port": 0,
+      "runtimeArgs": ["-dxdebug.mode=debug", "-dxdebug.start_with_request=yes"],
+      "env": { "XDEBUG_CONFIG": "client_port=\${port}" }
+    },
+    {
+      // Serveur de développement Laravel (comme php artisan serve) sur http://127.0.0.1:8000.
+      "name": "Laravel : serveur de développement",
+      "type": "php",
+      "request": "launch",
+      "cwd": "\${workspaceFolder}",
+      "port": 9003,
+      "runtimeArgs": [
+        "-dxdebug.mode=debug",
+        "-dxdebug.start_with_request=yes",
+        "-S", "127.0.0.1:8000",
+        "-t", "public",
+        "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+      ],
+      "program": ""
+    },
+    {
+      // Laravel Sail ou Docker : Xdebug du conteneur se connecte à host.docker.internal:9003.
+      // Clé : chemin dans le conteneur ; valeur : chemin local.
+      "name": "Laravel (Docker / Sail) : écouter Xdebug",
+      "type": "php",
+      "request": "launch",
+      "port": 9003,
+      "hostname": "0.0.0.0",
+      "pathMappings": { "/var/www/html": "\${workspaceFolder}" }
+    }
+  ]
+}
+`;

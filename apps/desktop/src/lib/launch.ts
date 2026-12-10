@@ -65,7 +65,9 @@ export async function openLaunchJson() {
   }
   await fs.createDir(root, ".vscode").catch(() => {});
   const path = `${root}${s}.vscode${s}launch.json`;
-  await fs.writeFile(path, launchTemplate());
+  const names = await fs.listDir(root).then((es) => es.map((e) => e.name.toLowerCase()), () => [] as string[]);
+  const php = names.includes("composer.json") || names.includes("artisan") || /\.php$/i.test(activePath() ?? "");
+  await fs.writeFile(path, launchTemplate(php ? "php" : "python"));
   await loadLaunchConfigs();
   await openFile(path);
 }
