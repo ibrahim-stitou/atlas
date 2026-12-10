@@ -150,3 +150,31 @@ const DEFAULT_SETTINGS: &str = r#"{
   "lsp.servers": {}
 }
 "#;
+
+// ── Historique local ─────────────────────────────────────────────────────────
+
+fn history_dir() -> CmdResult<PathBuf> {
+    Ok(dirs::data_local_dir()
+        .ok_or("dossier de données introuvable")?
+        .join("Lumen")
+        .join("history"))
+}
+
+/// Copie le contenu enregistré dans l'historique local ; vrai si une version a été ajoutée.
+#[tauri::command]
+pub async fn history_save(path: PathBuf, text: String, max: usize) -> CmdResult<bool> {
+    blocking(move || {
+        lumen_core::history::save(&history_dir()?, &path, &text, max.min(500)).map_err(err)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn history_list(path: PathBuf) -> CmdResult<Vec<lumen_core::history::HistoryEntry>> {
+    blocking(move || lumen_core::history::list(&history_dir()?, &path).map_err(err)).await?
+}
+
+#[tauri::command]
+pub async fn history_read(path: PathBuf, id: String) -> CmdResult<String> {
+    blocking(move || lumen_core::history::read(&history_dir()?, &path, &id).map_err(err)).await?
+}

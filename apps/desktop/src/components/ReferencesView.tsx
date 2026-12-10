@@ -37,7 +37,7 @@ export function ReferencesView() {
 
   return (
     <div class="refs">
-      <Show when={references()} fallback={<p class="empty">Maj+F12 sur un symbole pour lister ses références.</p>}>
+      <Show when={references()} fallback={<p class="empty">Maj+Alt+F12 sur un symbole pour lister ses références.</p>}>
         {(r) => (
           <>
             <header class="refs-header">

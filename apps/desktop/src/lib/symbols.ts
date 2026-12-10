@@ -86,3 +86,64 @@ export function lensTargets(items: any[], max = 300): LensTarget[] {
   const seen = new Set<number>();
   return out.sort((a, b) => a.startLine - b.startLine).filter((t) => !seen.has(t.startLine) && seen.add(t.startLine));
 }
+
+/** Nœud de la vue Structure ; lignes depuis 1. */
+export interface OutlineNode {
+  name: string;
+  kind: string;
+  kindId: number;
+  detail: string;
+  line: number;
+  column: number;
+  endLine: number;
+  children: OutlineNode[];
+}
+
+/** Arbre de la vue Structure (DocumentSymbol imbriqués, ou SymbolInformation regroupés par conteneur). */
+export function outlineTree(items: any[]): OutlineNode[] {
+  if (!items.length) return [];
+  const node = (s: any, r: Range, sel: Range): OutlineNode => ({
+    name: s.name,
+    kind: SYMBOL_KINDS[s.kind] ?? "",
+    kindId: s.kind,
+    detail: s.detail ?? "",
+    line: sel.start.line + 1,
+    column: sel.start.character,
+    endLine: r.end.line + 1,
+    children: [],
+  });
+  const byLine = (a: OutlineNode, b: OutlineNode) => a.line - b.line || a.column - b.column;
+  if (!items[0].location) {
+    const walk = (level: any[]): OutlineNode[] =>
+      level
+        .filter((s) => s.range)
+        .map((s) => ({ ...node(s, s.range, s.selectionRange ?? s.range), children: walk(s.children ?? []) }))
+        .sort(byLine);
+    return walk(items);
+  }
+  // À plat : un symbole va dans le plus petit symbole qui le contient.
+  const flat = items
+    .filter((s) => s.location?.range)
+    .map((s) => ({ s, n: node(s, s.location.range, s.location.range), r: s.location.range as Range }))
+    .sort((a, b) => byLine(a.n, b.n));
+  const roots: OutlineNode[] = [];
+  const stack: { n: OutlineNode; r: Range }[] = [];
+  for (const { n, r } of flat) {
+    while (stack.length && !(contains(stack[stack.length - 1].r, r.start) && contains(stack[stack.length - 1].r, r.end))) stack.pop();
+    (stack.length ? stack[stack.length - 1].n.children : roots).push(n);
+    stack.push({ n, r });
+  }
+  return roots;
+}
+
+/** Chemin (indices) du nœud le plus précis qui contient la ligne `line`. */
+export function outlinePathAt(nodes: OutlineNode[], line: number): OutlineNode[] {
+  const out: OutlineNode[] = [];
+  let level = nodes;
+  for (;;) {
+    const n = level.find((x) => x.line <= line && line <= x.endLine);
+    if (!n) return out;
+    out.push(n);
+    level = n.children;
+  }
+}

@@ -168,10 +168,27 @@ export const docPath = Facet.define<string, string | null>({ combine: (values) =
 export const editorHooks = {
   extensions: [] as Extension[],
   closed: [] as ((path: string) => void)[],
-  saved: [] as ((path: string, text: string) => void)[],
+  /** Après l'écriture : nouveau texte, et texte enregistré juste avant. */
+  saved: [] as ((path: string, text: string, previous: string) => void)[],
   /** Avant l'enregistrement du document affiché (formatage…). */
   beforeSave: [] as ((path: string) => Promise<void>)[],
+  /** Juste avant un saut (changement de fichier, aller à la ligne) : position quittée. */
+  beforeJump: [] as ((from: { path: string; line: number; column: number }) => void)[],
 };
+
+/** Position du curseur de l'éditeur principal, ou null sans fichier ouvert. */
+export function currentLocation(): { path: string; line: number; column: number } | null {
+  const path = activePath();
+  if (!view || !path) return null;
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  return { path, line: line.number, column: head - line.from };
+}
+
+function noteJump() {
+  const from = currentLocation();
+  if (from) for (const hook of editorHooks.beforeJump) hook(from);
+}
 
 function extensions(path?: string, owner: () => string | null = activePath) {
   return [
@@ -295,8 +312,9 @@ function stateOf(path: string): EditorState | null {
 }
 
 /** Place le curseur sur `line` (à partir de 1), `column` (à partir de 0) et centre la vue. */
-export function goToLine(line: number, column = 0) {
+export function goToLine(line: number, column = 0, record = true) {
   if (!view || !activePath()) return;
+  if (record) noteJump();
   const doc = view.state.doc;
   const l = doc.line(Math.min(Math.max(1, line), doc.lines));
   const pos = Math.min(l.from + column, l.to);
@@ -317,6 +335,9 @@ export function eachView(fn: (v: EditorView) => void) {
 }
 
 export const isPrimaryView = (v: EditorView) => v === view;
+
+/** Éditeur principal, s'il montre un fichier. */
+export const primaryView = (): EditorView | null => (view && activePath() ? view : null);
 
 /** Texte courant d'un onglet ouvert. */
 export const docText = (path: string) => stateOf(path)?.doc.toString() ?? null;
@@ -429,13 +450,16 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
     setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
     applyLanguage(path);
   }
+  // Changement de fichier : le saut est déjà noté par activate, pas la position restaurée.
+  const switched = activePath() !== path;
   activate(path);
-  if (at) goToLine(at.line, at.column);
+  if (at) goToLine(at.line, at.column, !switched);
   persistSession();
 }
 
 export function activate(path: string) {
   if (activePath() === path) return;
+  noteJump();
   if (settings["files.autoSave"] === "onFocusChange") void saveAll();
   stashActive();
   const doc = docs.get(path);
@@ -557,7 +581,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   const current = state.doc;
   try {
     await fs.writeFile(path, current.sliceString(0, current.length, tab.eol));
-    for (const hook of editorHooks.saved) hook(path, current.toString());
+    for (const hook of editorHooks.saved) hook(path, current.toString(), doc.saved.toString());
     doc.saved = current;
     markDirty(path, !(stateOf(path)?.doc.eq(current) ?? true));
     if (settingsPath() && norm(path) === norm(settingsPath()!)) {

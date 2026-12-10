@@ -3,6 +3,7 @@ import { type JSX, Show } from "solid-js";
 import { commands } from "../lib/commands";
 import { debugStatus } from "../lib/debug";
 import { repo } from "../lib/git";
+import { hierarchy } from "../lib/hierarchy";
 import { references } from "../lib/lsp";
 import {
   claudeVisible,
@@ -12,7 +13,7 @@ import {
   sidebarVisible,
   toggleSidebarView,
 } from "../lib/ui";
-import { Bug, Files, GitBranch, ListTree, Search, Settings, Sparkles } from "./Icons";
+import { Bug, Files, GitBranch, ListTree, Search, Settings, Sparkles, TextSearch } from "./Icons";
 
 const ICON = { size: 22, "stroke-width": 1.5 };
 
@@ -58,8 +59,9 @@ export function ActivityBar() {
         icon={<Bug {...ICON} />}
         extraClass={{ debugging: debugStatus() !== "inactive" }}
       />
-      <Show when={references()}>
-        <Item view="refs" title="Références (Maj+F12)" icon={<ListTree {...ICON} />} />
+      <Item view="outline" title="Structure du fichier (Ctrl+Shift+U)" icon={<ListTree {...ICON} />} />
+      <Show when={references() || hierarchy()}>
+        <Item view="refs" title="Résultats : références et hiérarchies" icon={<TextSearch {...ICON} />} />
       </Show>
       <div class="activity-spacer" />
       <button

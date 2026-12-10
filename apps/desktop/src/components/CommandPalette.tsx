@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
-import { docSymbols } from "../lib/lsp";
+import { docSymbols, openWorkspaceSymbol, workspaceSymbols } from "../lib/lsp";
 import { commands } from "../lib/commands";
 import { rank, type FuzzyMatch } from "../lib/fuzzy";
 import type { FileItem } from "../lib/ipc";
@@ -43,6 +43,21 @@ export function CommandPalette() {
     () => files().catch((e) => (setError(String(e)), [] as FileItem[])),
   );
   let input!: HTMLInputElement;
+
+  // Symboles du projet (« # ») : demandés aux serveurs après une courte pause de frappe.
+  const [symbolQuery, setSymbolQuery] = createSignal<string | null>(null);
+  let symbolTimer = 0;
+  createEffect(
+    on(query, (q) => {
+      clearTimeout(symbolTimer);
+      if (pick() || !q.startsWith("#")) return setSymbolQuery(null);
+      symbolTimer = window.setTimeout(() => setSymbolQuery(q.slice(1).trim()), 150);
+    }),
+  );
+  const [projectSymbols] = createResource(
+    () => (symbolQuery() === null ? false : { q: symbolQuery()! }),
+    ({ q }) => (q ? workspaceSymbols(q) : Promise.resolve([])),
+  );
 
   createEffect(
     on(palette, (initial) => {
@@ -90,6 +105,20 @@ export function CommandPalette() {
         detail: `${item.detail}  :${item.line}`,
         match,
         run: () => goToLine(item.line, item.column),
+      }));
+    }
+    if (q.startsWith("#")) {
+      const name = q.slice(1).trim();
+      if (!name) return [{ label: "Tapez le nom d'un symbole du projet (classe, fonction…)", run: () => {} }];
+      const list = projectSymbols.latest;
+      if (list === null) return [{ label: "Aucun serveur de langage démarré : ouvrez d'abord un fichier du projet", run: () => {} }];
+      if (!list || (projectSymbols.loading && !list.length)) return [{ label: "Recherche des symboles…", run: () => {} }];
+      if (!list.length) return [{ label: `Aucun symbole « ${name} »`, run: () => {} }];
+      return rank(list, name, (s) => s.label, 100).map(({ item, match }) => ({
+        label: item.label,
+        detail: item.line ? `${item.detail}:${item.line}` : item.detail,
+        match,
+        run: () => void openWorkspaceSymbol(item),
       }));
     }
     if (q.startsWith(":")) {
@@ -166,7 +195,7 @@ export function CommandPalette() {
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={onKey}
-            placeholder={pick()?.placeholder ?? "Nom de fichier · > commande · : ligne"}
+            placeholder={pick()?.placeholder ?? "Nom de fichier · > commande · @ symbole du fichier · # symbole du projet · : ligne"}
             spellcheck={false}
           />
           <ul class="palette-list">

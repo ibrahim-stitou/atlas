@@ -16,6 +16,9 @@ import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
 import { InputBox } from "./components/InputBox";
 import { ReferencesView } from "./components/ReferencesView";
+import { HierarchyView } from "./components/HierarchyView";
+import { OutlineView } from "./components/OutlineView";
+import { hierarchy } from "./lib/hierarchy";
 import { DebugView } from "./components/DebugView";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
@@ -88,8 +91,13 @@ export function App() {
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "debug" }}>
             <DebugView />
           </div>
+          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "outline" }}>
+            <OutlineView />
+          </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
-            <ReferencesView />
+            <Show when={hierarchy()} fallback={<ReferencesView />}>
+              <HierarchyView />
+            </Show>
           </div>
           <Sash panel={SIDEBAR} edge="right" size={sidebarWidth} setSize={setSidebarWidth} />
       </nav>

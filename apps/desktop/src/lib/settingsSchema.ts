@@ -129,6 +129,20 @@ export const SCHEMA: SettingSpec[] = [
   },
   { key: "files.trimTrailingWhitespace", category: "files", label: "Supprimer les espaces de fin", description: "Retire les espaces en fin de ligne à l'enregistrement.", control: bool },
   { key: "files.insertFinalNewline", category: "files", label: "Saut de ligne final", description: "Termine le fichier par un saut de ligne à l'enregistrement.", control: bool },
+  {
+    key: "files.localHistory",
+    category: "files",
+    label: "Historique local",
+    description: "Garde une copie de chaque version enregistrée, indépendamment de Git (commande « Fichier : historique local »). Fichiers de 2 Mo au plus.",
+    control: bool,
+  },
+  {
+    key: "files.localHistoryMax",
+    category: "files",
+    label: "Versions gardées par fichier",
+    description: "Les plus anciennes sont supprimées au-delà.",
+    control: { type: "number", min: 1, max: 500 },
+  },
   // Terminal
   { key: "terminal.fontSize", category: "terminal", label: "Taille du texte", description: "Taille de la police du terminal.", control: { type: "number", min: 8, max: 32, unit: "px" } },
   {

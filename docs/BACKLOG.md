@@ -82,15 +82,15 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | S | Historique de navigation : retour et avance (Alt+← / Alt+→) |
-| P0 | M | Symbole dans tout le projet (Ctrl+T, `workspace/symbol`) |
-| P1 | S | Aller à la définition de type, à l'implémentation |
-| P1 | M | Aperçu de définition et de références dans une fenêtre intégrée à l'éditeur (peek) |
-| P1 | M | Vue Structure (outline) du fichier actif |
-| P1 | M | Hiérarchie d'appels et de types |
-| P1 | M | Refactorisations du serveur exposées : extraire une fonction ou une variable, organiser les imports |
-| P1 | M | Historique local des fichiers (versions enregistrées, restauration), en plus de Git |
-| P2 | S | Signets |
+| ✅ P0 | S | Historique de navigation : retour et avance (Alt+← / Alt+→) |
+| ✅ P0 | M | Symbole dans tout le projet (Ctrl+T, `workspace/symbol`) |
+| ✅ P1 | S | Aller à la définition de type, à l'implémentation |
+| ✅ P1 | M | Aperçu de définition et de références dans une fenêtre intégrée à l'éditeur (peek) |
+| ✅ P1 | M | Vue Structure (outline) du fichier actif |
+| ✅ P1 | M | Hiérarchie d'appels et de types |
+| ✅ P1 | M | Refactorisations du serveur exposées : extraire une fonction ou une variable, organiser les imports |
+| ✅ P1 | M | Historique local des fichiers (versions enregistrées, restauration), en plus de Git |
+| ✅ P2 | S | Signets |
 
 ## 5. Git
 

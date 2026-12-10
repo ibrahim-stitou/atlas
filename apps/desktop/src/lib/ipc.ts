@@ -86,6 +86,19 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+export interface HistoryEntry {
+  id: string;
+  time: number;
+  size: number;
+}
+
+/** Historique local des fichiers (copies faites à l'enregistrement). */
+export const localHistory = {
+  save: (path: string, text: string, max: number) => invoke<boolean>("history_save", { path, text, max }),
+  list: (path: string) => invoke<HistoryEntry[]>("history_list", { path }),
+  read: (path: string, id: string) => invoke<string>("history_read", { path, id }),
+};
+
 export const fs = {
   listDir: (path: string) => invoke<Entry[]>("list_dir", { path }),
   readFile: (path: string) => invoke<string>("read_file", { path }),

@@ -1,7 +1,7 @@
 // État de la mise en page : panneaux visibles, vue latérale, palette.
 import { createSignal } from "solid-js";
 
-export type SidebarView = "explorer" | "search" | "git" | "debug" | "refs";
+export type SidebarView = "explorer" | "search" | "git" | "debug" | "outline" | "refs";
 
 export const [sidebarView, setSidebarView] = createSignal<SidebarView>("explorer");
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);

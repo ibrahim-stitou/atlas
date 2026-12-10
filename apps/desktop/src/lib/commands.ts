@@ -20,7 +20,24 @@ import { extensionOf } from "./languages";
 import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
 import { openLintPanel } from "@codemirror/lint";
-import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
+import {
+  diagnostics,
+  formatDocument,
+  goToDefinition,
+  goToImplementation,
+  goToTypeDefinition,
+  organizeImports,
+  renameSymbol,
+  showCodeActions,
+  showRefactorings,
+  showReferences,
+  showSymbols,
+} from "./lsp";
+import { goBack, goForward } from "./navHistory";
+import { peekDefinition, peekReferences } from "./peek";
+import { showCallHierarchy, showTypeHierarchy } from "./hierarchy";
+import { showLocalHistory } from "./localHistory";
+import { clearBookmarks, listBookmarks, nextBookmarkJump, previousBookmarkJump, toggleBookmark } from "./bookmarks";
 import { openSnippets } from "./snippets";
 import "./pathCompletion";
 import "./codeLens";
@@ -103,6 +120,10 @@ export interface Command {
 const ctrl = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey;
 const key = (e: KeyboardEvent, k: string, shift = false) => ctrl(e) && e.shiftKey === shift && e.key.toLowerCase() === k;
 const fkey = (e: KeyboardEvent, k: string, shift = false) => e.key === k && e.shiftKey === shift && !e.ctrlKey && !e.altKey && !e.metaKey;
+/** Alt seul (sans Ctrl) + touche, Maj facultative. */
+const alt = (e: KeyboardEvent, code: string, shift = false) => e.altKey && !e.ctrlKey && !e.metaKey && e.shiftKey === shift && e.code === code;
+/** Ctrl+Alt + touche (code physique : Ctrl+Alt vaut AltGr sur les claviers européens). */
+const ctrlAlt = (e: KeyboardEvent, code: string, shift = false) => (e.ctrlKey || e.metaKey) && e.altKey && e.shiftKey === shift && e.code === code;
 
 /** Choix du thème dans la palette : chaque thème parcouru est appliqué à l'essai, Échap revient. */
 function pickColorTheme() {
@@ -238,7 +259,25 @@ export const commands: Command[] = [
     run: () => void updateSetting("editor.fontSize", DEFAULTS["editor.fontSize"]),
   },
   { id: "editor.definition", title: "Éditeur : aller à la définition", keys: "F12 / Ctrl+clic", run: goToDefinition },
-  { id: "editor.references", title: "Éditeur : rechercher toutes les références", keys: "Maj+F12", run: showReferences },
+  { id: "editor.typeDefinition", title: "Éditeur : aller à la définition de type", run: goToTypeDefinition },
+  { id: "editor.implementation", title: "Éditeur : aller à l'implémentation", keys: "Ctrl+F12", run: goToImplementation },
+  { id: "editor.peekDefinition", title: "Éditeur : aperçu de la définition", keys: "Alt+F12", run: peekDefinition },
+  { id: "editor.peekReferences", title: "Éditeur : aperçu des références", keys: "Maj+F12", run: peekReferences },
+  { id: "editor.references", title: "Éditeur : rechercher toutes les références (barre latérale)", keys: "Maj+Alt+F12", run: showReferences },
+  { id: "editor.callHierarchy", title: "Éditeur : hiérarchie d'appels", keys: "Maj+Alt+H", matches: (e) => alt(e, "KeyH", true), run: showCallHierarchy },
+  { id: "editor.typeHierarchy", title: "Éditeur : hiérarchie de types", run: showTypeHierarchy },
+  { id: "editor.refactor", title: "Éditeur : refactoriser (extraire une fonction, une variable…)", keys: "Ctrl+Maj+R", run: showRefactorings },
+  { id: "editor.organizeImports", title: "Éditeur : organiser les imports", keys: "Maj+Alt+O", run: organizeImports },
+  { id: "go.back", title: "Navigation : revenir", keys: "Alt+← / bouton Précédent de la souris", matches: (e) => alt(e, "ArrowLeft"), run: goBack },
+  { id: "go.forward", title: "Navigation : avancer", keys: "Alt+→", matches: (e) => alt(e, "ArrowRight"), run: goForward },
+  { id: "go.workspaceSymbol", title: "Navigation : aller au symbole dans le projet", keys: "Ctrl+T", matches: (e) => key(e, "t"), run: () => setPalette("#") },
+  { id: "bookmarks.toggle", title: "Signets : poser ou retirer", keys: "Ctrl+Alt+K", matches: (e) => ctrlAlt(e, "KeyK"), run: toggleBookmark },
+  { id: "bookmarks.next", title: "Signets : suivant", keys: "Ctrl+Alt+L", matches: (e) => ctrlAlt(e, "KeyL"), run: nextBookmarkJump },
+  { id: "bookmarks.previous", title: "Signets : précédent", keys: "Ctrl+Alt+J", matches: (e) => ctrlAlt(e, "KeyJ"), run: previousBookmarkJump },
+  { id: "bookmarks.list", title: "Signets : lister", run: () => void listBookmarks() },
+  { id: "bookmarks.clear", title: "Signets : tout effacer", run: clearBookmarks },
+  { id: "file.localHistory", title: "Fichier : historique local (versions enregistrées)", run: () => void showLocalHistory() },
+  { id: "view.outline", title: "Affichage : structure du fichier", keys: "Ctrl+Maj+U", matches: (e) => key(e, "u", true), run: () => showSidebar("outline") },
   { id: "editor.rename", title: "Éditeur : renommer le symbole", keys: "F2 (dans l'éditeur)", run: renameSymbol },
   { id: "editor.codeActions", title: "Éditeur : actions de code / correctifs rapides", keys: "Ctrl+.", run: showCodeActions },
   { id: "editor.symbols", title: "Éditeur : aller au symbole dans le fichier", keys: "Ctrl+Shift+O", matches: (e) => key(e, "o", true), run: showSymbols },

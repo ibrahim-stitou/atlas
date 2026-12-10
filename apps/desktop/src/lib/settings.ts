@@ -37,6 +37,8 @@ export interface Settings {
   "files.autoSaveDelay": number;
   "files.trimTrailingWhitespace": boolean;
   "files.insertFinalNewline": boolean;
+  "files.localHistory": boolean;
+  "files.localHistoryMax": number;
   "terminal.fontSize": number;
   "terminal.fontFamily": string;
   "terminal.cursorBlink": boolean;
@@ -90,6 +92,8 @@ export const DEFAULTS: Settings = {
   "files.autoSaveDelay": 1000,
   "files.trimTrailingWhitespace": false,
   "files.insertFinalNewline": false,
+  "files.localHistory": true,
+  "files.localHistoryMax": 50,
   "terminal.fontSize": 13,
   "terminal.fontFamily": "",
   "terminal.cursorBlink": true,
@@ -182,6 +186,7 @@ export function sanitize(raw: unknown): Settings {
   out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
   out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);
+  out["files.localHistoryMax"] = Math.min(Math.max(Math.round(out["files.localHistoryMax"]), 1), 500);
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);
   out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
   out["window.zoom"] = Math.min(Math.max(out["window.zoom"], ZOOM_STEPS[0]), ZOOM_STEPS[ZOOM_STEPS.length - 1]);

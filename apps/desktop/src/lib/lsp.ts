@@ -109,21 +109,21 @@ const specFor = (path: string) =>
 
 // ── Positions ───────────────────────────────────────────────────────────────
 
-interface Position {
+export interface Position {
   line: number;
   character: number;
 }
-interface Range {
+export interface Range {
   start: Position;
   end: Position;
 }
 
-const toPosition = (doc: Text, offset: number): Position => {
+export const toPosition = (doc: Text, offset: number): Position => {
   const line = doc.lineAt(offset);
   return { line: line.number - 1, character: offset - line.from };
 };
 
-const toOffset = (doc: Text, pos: Position) => {
+export const toOffset = (doc: Text, pos: Position) => {
   if (pos.line >= doc.lines) return doc.length;
   const line = doc.line(pos.line + 1);
   return Math.min(line.from + pos.character, line.to);
@@ -138,7 +138,7 @@ export const [lspStatus, setLspStatus] = createStore<Record<string, Status>>({})
 /** Dernière erreur de démarrage de chaque serveur. */
 const [lspErrors, setLspErrors] = createStore<Record<string, string>>({});
 
-class Client {
+export class Client {
   private nextId = 1;
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: unknown) => void }>();
   capabilities: any = {};
@@ -177,6 +177,10 @@ class Client {
           },
           hover: { contentFormat: ["markdown", "plaintext"] },
           definition: { linkSupport: true },
+          typeDefinition: { linkSupport: true },
+          implementation: { linkSupport: true },
+          callHierarchy: {},
+          typeHierarchy: {},
           formatting: {},
           publishDiagnostics: { relatedInformation: false },
           references: {},
@@ -203,7 +207,13 @@ class Client {
             isPreferredSupport: true,
           },
         },
-        workspace: { configuration: true, workspaceFolders: true, applyEdit: true, workspaceEdit: { documentChanges: true } },
+        workspace: {
+          configuration: true,
+          workspaceFolders: true,
+          applyEdit: true,
+          workspaceEdit: { documentChanges: true },
+          symbol: { resolveSupport: { properties: ["location.range"] } },
+        },
         window: { workDoneProgress: false },
       },
     });
@@ -283,6 +293,12 @@ void listen<number>("lsp://exit", (e) => {
   clients.delete(client.spec.name);
   setLspStatus(client.spec.name, "stopped");
 });
+
+/** Serveurs démarrés et prêts (recherche de symboles dans tout le projet). */
+export async function readyClients(): Promise<Client[]> {
+  const list = await Promise.all([...clients.values()]);
+  return list.filter((c): c is Client => !!c);
+}
 
 function clientFor(spec: ServerSpec): Promise<Client | null> {
   const root = workspace();
@@ -392,7 +408,7 @@ editorHooks.closed.push((path) => {
 });
 
 /** Client prêt pour le document de la vue, modifications envoyées. */
-async function readyClient(view: EditorView) {
+export async function readyClient(view: EditorView) {
   const path = view.state.facet(docPath);
   if (!path) return null;
   const client = await didOpen(path, view.state.doc.toString());
@@ -634,21 +650,64 @@ const hover = hoverTooltip(
 
 // ── Définition, formatage ───────────────────────────────────────────────────
 
-async function definitionAt(view: EditorView, pos: number) {
-  const ready = await readyClient(view);
-  if (!ready?.client.capabilities.definitionProvider) return;
-  const result = await ready.client
-    .request("textDocument/definition", { textDocument: { uri: ready.uri }, position: toPosition(view.state.doc, pos) })
-    .catch(() => null);
-  const first = Array.isArray(result) ? result[0] : result;
-  if (!first) return void notifyInfo("Aucune définition trouvée.");
-  const uri: string = first.targetUri ?? first.uri;
-  const range: Range = first.targetSelectionRange ?? first.range;
-  await openFile(fromUri(uri), { line: range.start.line + 1, column: range.start.character });
+export type JumpKind = "definition" | "typeDefinition" | "implementation";
+
+const JUMPS: Record<JumpKind, { capability: string; none: string; title: string }> = {
+  definition: { capability: "definitionProvider", none: "Aucune définition trouvée.", title: "Définitions" },
+  typeDefinition: { capability: "typeDefinitionProvider", none: "Aucune définition de type trouvée.", title: "Définition de type" },
+  implementation: { capability: "implementationProvider", none: "Aucune implémentation trouvée.", title: "Implémentations" },
+};
+
+/** Location ou LocationLink du serveur → position dans un fichier (lignes depuis 1). */
+export function toLocation(l: any): Location & { endLine: number; endColumn: number } {
+  const uri: string = l.targetUri ?? l.uri;
+  const range: Range = l.targetSelectionRange ?? l.range ?? l.targetRange;
+  return {
+    path: fromUri(uri),
+    line: range.start.line + 1,
+    column: range.start.character,
+    endLine: range.end.line + 1,
+    endColumn: range.end.character,
+  };
 }
 
+/** Emplacements renvoyés par le serveur pour un saut, ou null s'il ne sait pas faire. */
+export async function locationsAt(view: EditorView, pos: number, kind: JumpKind | "references"): Promise<ReturnType<typeof toLocation>[] | null> {
+  const ready = await readyClient(view);
+  const capability = kind === "references" ? "referencesProvider" : JUMPS[kind].capability;
+  if (!ready?.client.capabilities[capability]) return null;
+  const params: any = { textDocument: { uri: ready.uri }, position: toPosition(view.state.doc, pos) };
+  if (kind === "references") params.context = { includeDeclaration: true };
+  const result = await ready.client.request(`textDocument/${kind}`, params).catch(() => null);
+  const list: any[] = Array.isArray(result) ? result : result ? [result] : [];
+  return list.map(toLocation);
+}
+
+/** Plusieurs résultats : affichés dans l'aperçu intégré (fourni par peek.ts). */
+export const jumpHooks = { many: null as null | ((view: EditorView, pos: number, title: string, items: ReturnType<typeof toLocation>[]) => void) };
+
+async function jumpAt(view: EditorView, pos: number, kind: JumpKind) {
+  const items = await locationsAt(view, pos, kind);
+  if (items === null) return void notifyWarning("Le serveur de langage ne fournit pas cette information.");
+  if (!items.length) return void notifyInfo(JUMPS[kind].none);
+  if (items.length > 1 && jumpHooks.many) return jumpHooks.many(view, pos, JUMPS[kind].title, items);
+  await openFile(items[0].path, { line: items[0].line, column: items[0].column });
+}
+
+const definitionAt = (view: EditorView, pos: number) => jumpAt(view, pos, "definition");
+
 export function goToDefinition(): boolean {
-  withView((view) => void definitionAt(view, view.state.selection.main.head));
+  withView((view) => void jumpAt(view, view.state.selection.main.head, "definition"));
+  return true;
+}
+
+export function goToTypeDefinition(): boolean {
+  withView((view) => void jumpAt(view, view.state.selection.main.head, "typeDefinition"));
+  return true;
+}
+
+export function goToImplementation(): boolean {
+  withView((view) => void jumpAt(view, view.state.selection.main.head, "implementation"));
   return true;
 }
 
@@ -792,7 +851,8 @@ async function runCodeAction(client: Client, action: any) {
   if (resolved.command) await execCommand(client, resolved.command);
 }
 
-async function codeActionsAt(view: EditorView) {
+/** Familles d'actions : `refactor` (extraire, déplacer…) ou `source.organizeImports`. */
+async function codeActionsAt(view: EditorView, only?: string[]) {
   const ready = await readyClient(view);
   if (!ready?.client.capabilities.codeActionProvider) return setError("Le serveur de langage ne propose pas d'actions de code.");
   const { from, to, head } = view.state.selection.main;
@@ -806,16 +866,22 @@ async function codeActionsAt(view: EditorView) {
       .request("textDocument/codeAction", {
         textDocument: { uri: ready.uri },
         range: { start: toPosition(doc, from), end: toPosition(doc, to) },
-        context: { diagnostics: nearby, triggerKind: 1 },
+        context: { diagnostics: nearby, triggerKind: 1, ...(only ? { only } : {}) },
       })
       .catch(() => null)) ?? [];
-  if (!actions.length) return setError("Aucune action de code ici.");
-  actions.sort((a, b) => Number(!!b.isPreferred) - Number(!!a.isPreferred));
+  // Certains serveurs ignorent `only` : on filtre aussi de notre côté.
+  const wanted = only ? actions.filter((a) => typeof a.kind === "string" && only.some((k) => a.kind === k || a.kind.startsWith(`${k}.`))) : actions;
+  if (only?.includes("source.organizeImports")) {
+    if (!wanted.length) return void notifyInfo("Le serveur de langage ne sait pas organiser les imports de ce fichier.");
+    return void runCodeAction(ready.client, wanted[0]);
+  }
+  if (!wanted.length) return void notifyInfo(only ? "Aucune refactorisation possible ici. Sélectionnez le code à extraire." : "Aucune action de code ici.");
+  wanted.sort((a, b) => Number(!!b.isPreferred) - Number(!!a.isPreferred));
   const coords = view.coordsAtPos(head);
   const at = { clientX: coords?.left ?? 200, clientY: coords?.bottom ?? 200, preventDefault() {}, stopPropagation() {} } as MouseEvent;
   openMenu(
     at,
-    actions.slice(0, 40).map((a) => ({
+    wanted.slice(0, 40).map((a) => ({
       label: (a.isPreferred ? "★ " : "") + a.title,
       disabled: !!a.disabled,
       run: () => void runCodeAction(ready.client, a),
@@ -825,6 +891,17 @@ async function codeActionsAt(view: EditorView) {
 
 export function showCodeActions(): boolean {
   withView((view) => void codeActionsAt(view));
+  return true;
+}
+
+/** Refactorisations du serveur (extraire une fonction, une variable, une constante…). */
+export function showRefactorings(): boolean {
+  withView((view) => void codeActionsAt(view, ["refactor"]));
+  return true;
+}
+
+export function organizeImports(): boolean {
+  withView((view) => void codeActionsAt(view, ["source.organizeImports"]));
   return true;
 }
 
@@ -872,6 +949,57 @@ async function symbolsOf(view: EditorView) {
 export function showSymbols(): boolean {
   withView((view) => void symbolsOf(view));
   return true;
+}
+
+// ── Symboles du projet (Ctrl+T) ─────────────────────────────────────────────
+
+export interface WorkspaceSymbol {
+  label: string;
+  detail: string;
+  path: string;
+  /** Lignes depuis 1 ; null tant que le serveur n'a pas résolu la position. */
+  line: number | null;
+  column: number;
+  /** Pour `workspaceSymbol/resolve` quand la position manque. */
+  raw: any;
+  client: Client;
+}
+
+/** Symboles de tous les serveurs démarrés dont le nom correspond à `query`. */
+export async function workspaceSymbols(query: string): Promise<WorkspaceSymbol[] | null> {
+  const list = (await readyClients()).filter((c) => c.capabilities.workspaceSymbolProvider);
+  if (!list.length) return null;
+  const root = workspace();
+  const results = await Promise.all(
+    list.map(async (client) => {
+      const items: any[] = (await client.request("workspace/symbol", { query }).catch(() => null)) ?? [];
+      return items.map((s): WorkspaceSymbol => {
+        const path = fromUri(s.location.uri);
+        const range: Range | undefined = s.location.range;
+        return {
+          label: s.name,
+          detail: [SYMBOL_KINDS[s.kind] ?? "", s.containerName, relativeTo(root, path)].filter(Boolean).join(" · "),
+          path,
+          line: range ? range.start.line + 1 : null,
+          column: range ? range.start.character : 0,
+          raw: s,
+          client,
+        };
+      });
+    }),
+  );
+  return results.flat();
+}
+
+/** Ouvre un symbole du projet, en demandant sa position au serveur si besoin. */
+export async function openWorkspaceSymbol(s: WorkspaceSymbol) {
+  let { line, column } = s;
+  if (line === null && s.client.capabilities.workspaceSymbolProvider?.resolveProvider) {
+    const resolved = await s.client.request("workspaceSymbol/resolve", s.raw).catch(() => null);
+    const range: Range | undefined = resolved?.location?.range;
+    if (range) ({ line, column } = { line: range.start.line + 1, column: range.start.character });
+  }
+  await openFile(s.path, line === null ? undefined : { line, column });
 }
 
 // ── Fil d'Ariane ────────────────────────────────────────────────────────────
@@ -1210,9 +1338,12 @@ editorHooks.extensions.push(
   hover,
   keymap.of([
     { key: "F12", run: goToDefinition },
-    { key: "Shift-F12", run: showReferences },
+    { key: "Shift-Alt-F12", run: showReferences },
     { key: "F2", run: renameSymbol },
     { key: "Mod-.", run: showCodeActions },
+    { key: "Mod-F12", run: goToImplementation },
+    { key: "Shift-Alt-o", run: organizeImports },
+    { key: "Mod-Shift-r", run: showRefactorings },
     { key: "Shift-Alt-f", run: formatDocument },
     {
       key: "Escape",
