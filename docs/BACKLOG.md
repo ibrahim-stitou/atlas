@@ -22,6 +22,10 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 - **L — Débogage complet** : section 8.
 - **M — Distribution** : section 10.
 - Extensions et à distance : sections 9 et 11.
+- **N — Compte et consommation Claude** : sections 15 et 16, P0 puis P1.
+- **O — Interface, finitions** : section 13.
+- **P — Outils d'un IDE mature** : section 14.
+- **Q — Claude avancé** : section 17.
 
 ---
 
@@ -107,11 +111,11 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | M | Plusieurs terminaux en onglets, découpage, renommage |
-| P1 | S | Liens cliquables (`fichier:ligne` ouvre l'éditeur, URL), recherche dans le terminal |
-| P1 | M | Profils de shell (PowerShell, Git Bash, WSL, cmd) |
-| P1 | L | Tâches : scripts npm/composer/cargo/artisan détectés, `tasks.json`, erreurs remontées dans Problèmes |
-| P2 | M | Commandes `docker compose` (projets Laravel et Odoo en Docker) |
+| ✅ P0 | M | Plusieurs terminaux en onglets, découpage, renommage |
+| ✅ P1 | S | Liens cliquables (`fichier:ligne` ouvre l'éditeur, URL), recherche dans le terminal |
+| ✅ P1 | M | Profils de shell (PowerShell, Git Bash, WSL, cmd) |
+| ✅ P1 | L | Tâches : scripts npm/composer/cargo/artisan détectés, `tasks.json`, erreurs remontées dans Problèmes |
+| ✅ P2 | M | Commandes `docker compose` (projets Laravel et Odoo en Docker) |
 
 ## 7. Tests
 
@@ -170,3 +174,80 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P0 | M | Tests de bout en bout de l'interface : pilote CDP + Playwright (celui utilisé pour tester les lots D à F), lancés en CI |
 | P1 | S | Mesures de performance suivies : démarrage, RAM au repos, ouverture d'un gros projet |
 | P1 | S | Journal de diagnostic local (serveurs de langage, Claude, débogueur) consultable depuis l'interface |
+
+## 13. Interface (finitions)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Panneau du bas à onglets : Terminal, Problèmes, Sortie, Console de débogage, Ports ; Ctrl+J garde le dernier onglet ouvert |
+| P0 | M | Vue Problèmes dédiée : arbre par fichier, filtres (erreurs, avertissements, texte, fichier actif), source (serveur de langage ou tâche), « Corriger avec Claude » sur chaque ligne |
+| P1 | M | Grille d'éditeurs : plusieurs groupes avec leurs propres onglets, glisser un onglet sur un bord pour scinder, Ctrl+1/2/3 pour passer d'un groupe à l'autre |
+| P1 | M | Disposition libre : déplacer une vue (Plan, Git, Recherche…) entre la barre latérale, la barre secondaire et le panneau du bas ; réinitialiser la disposition |
+| P1 | S | Indicateur de progression global (indexation des serveurs de langage, tâches, Git distant) dans la barre d'état, avec le détail au survol |
+| P1 | S | Barre d'état personnalisable : masquer ou réordonner les éléments, chaque élément cliquable |
+| P1 | M | Paramètres par projet (`.lumen/settings.json`) au-dessus des paramètres utilisateur, avec un onglet « Projet » dans l'écran Paramètres |
+| P1 | S | Changer de projet vite (Ctrl+R) : projets récents avec branche Git, ouverture dans une nouvelle fenêtre au choix |
+| P1 | M | Import depuis VS Code et PhpStorm : thèmes de couleur, raccourcis (jeux de touches prêts à l'emploi), paramètres courants |
+| P1 | S | Aide intégrée : fiche des raccourcis (Ctrl+K Ctrl+S en lecture), visite guidée au premier lancement, notes de version après une mise à jour |
+| P2 | M | Plusieurs fenêtres : détacher un onglet ou le panneau Claude dans sa propre fenêtre |
+| P2 | S | Densité réglable (compacte, normale), hauteur de ligne et ligatures de l'éditeur |
+| P2 | S | Notifications : « Ne plus afficher », mode Ne pas déranger, regroupement des messages répétés |
+
+## 14. Outils d'un IDE mature
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | L | Client de base de données : connexions MySQL, PostgreSQL et SQLite (lues depuis `.env` Laravel ou `odoo.conf`), arbre des tables, éditeur SQL avec complétion, résultats en tableau modifiable |
+| P1 | M | Client HTTP : fichiers `.http` (requêtes, variables, environnements), réponse formatée à côté, historique |
+| P1 | M | Laravel : liste des routes (`route:list`), commandes artisan dans la palette, aller du nom de route ou de vue au fichier, support Blade |
+| P1 | M | Odoo : aller du XML au modèle Python et inversement, manifeste et dépendances des modules, mise à jour d'un module (`-u`) en une commande |
+| P1 | M | Visionneuses : images, SVG, PDF, CSV en tableau triable, JSON en arbre repliable |
+| P1 | S | Liste des TODO, FIXME et HACK du projet, cliquables |
+| P1 | M | Dépendances : paquets npm et composer obsolètes ou vulnérables (`outdated`, `audit`), mise à jour depuis la liste |
+| P1 | S | Correcteur orthographique des commentaires et des chaînes (français et anglais), dictionnaire du projet |
+| P2 | M | Aperçu web intégré : `localhost` du serveur de dev dans un onglet, rechargé à l'enregistrement |
+| P2 | M | Vue Ports : ports ouverts par les tâches et les conteneurs, ouverture dans le navigateur |
+| P2 | M | Éditeur de snippets utilisateur, par langage, avec aperçu |
+| P2 | L | Édition à plusieurs en direct (partage de session) |
+
+## 15. Claude : authentification
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | S | Détecter l'état de connexion de Claude Code au démarrage (non installé, non connecté, connecté) et afficher la méthode utilisée (`apiKeySource` du message d'initialisation) |
+| P0 | M | Écran de connexion dans le panneau Claude quand rien n'est configuré, avec le choix de la méthode et un bouton « Tester la connexion » |
+| P0 | M | Compte Claude (Pro, Max, Team, Enterprise) : connexion OAuth de Claude Code lancée depuis Lumen, navigateur ouvert, retour automatique une fois connecté |
+| P0 | M | Clé API de la Console Anthropic : saisie masquée, rangée dans le coffre du système (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service), jamais dans `settings.json` ni dans les journaux ; passée au processus Claude en variable d'environnement |
+| P1 | S | Jeton longue durée (`claude setup-token`) pour les machines sans navigateur |
+| P1 | M | Fournisseurs cloud : Amazon Bedrock, Google Vertex AI, Microsoft Foundry (région, projet, identifiants), avec les variables d'environnement de Claude Code |
+| P1 | S | Compte affiché dans le panneau et la barre d'état (méthode, organisation, abonnement) ; déconnexion et changement de compte |
+| P2 | M | Méthode de connexion par projet (ex. clé API d'un client pour un projet, abonnement personnel ailleurs) |
+
+## 16. Claude : consommation et session
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | S | Vérifier ce que Claude Code expose : `usage` et `modelUsage` du message `result`, événements de limite d'usage en stream-json, sortie de `/usage`, `/cost` et `/context`. Le reste de la section en dépend |
+| P0 | M | Tokens consommés par la session : entrée, sortie, cache lu et écrit, par modèle, et coût en dollars ; mis à jour à chaque tour |
+| P0 | M | Jauge de contexte : tokens utilisés sur la fenêtre du modèle (200 k ou 1 M), seuil de compaction automatique, alerte à 80 % |
+| P0 | M | Tokens restants : pour un abonnement, quota de la fenêtre de 5 h et de la semaine (pourcentage, heure de réinitialisation) ; pour une clé API, budget fixé par l'utilisateur moins la dépense suivie par Lumen |
+| P0 | S | Réinitialiser la session : arrêter le processus, vider le contexte et les autorisations accordées pour la session, repartir sur une nouvelle session ; confirmation si un tour est en cours |
+| P1 | M | Fiche « Session » : identifiant (copiable), modèle, mode d'autorisation, dossier, version de Claude Code, outils et serveurs MCP actifs, nombre de tours, durée totale et temps d'API, lien vers la transcription |
+| P1 | S | Compacter la conversation (`/compact`, consigne facultative) depuis le panneau et depuis la jauge de contexte |
+| P1 | S | Redémarrer Claude Code quand il ne répond plus, en reprenant la même session |
+| P1 | M | Historique de consommation local : par jour, par projet et par modèle, avec un graphique et un export CSV |
+| P1 | S | Alertes : quota presque atteint, budget dépassé, contexte presque plein ; seuils réglables |
+| P2 | M | Organisations : dépense réelle via l'Admin API Anthropic (clé d'administration à part) |
+
+## 17. Claude avancé
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | S | Sélecteur de modèle et d'effort de réflexion dans le panneau, pour la conversation en cours |
+| P1 | M | Retour en arrière (checkpoints) : revenir à un message précédent, avec ou sans annuler les modifications de fichiers faites depuis |
+| P1 | M | Plusieurs conversations ouvertes en onglets dans le panneau, chacune avec son processus |
+| P1 | S | Liste des tâches de Claude (TodoWrite) affichée et suivie pendant le tour |
+| P1 | M | Serveurs MCP : liste, ajout, activation par projet, état de connexion |
+| P1 | S | Commandes `/` et skills du projet proposés à la saisie dans le panneau |
+| P1 | S | Édition de `CLAUDE.md` et de la mémoire du projet depuis le panneau |
+| P2 | M | Sous-agents visibles : arbre des agents lancés, leur sortie repliable |
