@@ -25,6 +25,8 @@ interface ServerSpec {
   /** Extension de fichier → identifiant de langage LSP. */
   languages: Record<string, string>;
   install: string;
+  /** Options d'initialisation propres au serveur. */
+  initializationOptions?: (root: string) => Promise<unknown>;
 }
 
 const SERVERS: ServerSpec[] = [
@@ -34,6 +36,11 @@ const SERVERS: ServerSpec[] = [
     args: ["--stdio"],
     languages: { ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescriptreact", js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascriptreact" },
     install: "npm i -g typescript-language-server typescript",
+    // Sans TypeScript dans le projet, le serveur refuse de démarrer : on lui donne celui installé globalement.
+    initializationOptions: async (root) => {
+      const path = await invoke<string | null>("lsp_tsserver", { root });
+      return path ? { tsserver: { path } } : undefined;
+    },
   },
   { name: "rust-analyzer", commands: ["rust-analyzer"], args: [], languages: { rs: "rust" }, install: "rustup component add rust-analyzer" },
   { name: "Pyright", commands: ["pyright-langserver", "basedpyright-langserver"], args: ["--stdio"], languages: { py: "python", pyi: "python" }, install: "npm i -g pyright" },
@@ -90,10 +97,12 @@ const toOffset = (doc: Text, pos: Position) => {
 
 // ── Connexions ──────────────────────────────────────────────────────────────
 
-type Status = "starting" | "ready" | "missing" | "stopped";
+type Status = "starting" | "ready" | "missing" | "stopped" | "failed";
 
 /** État par serveur (nom), pour la barre d'état. */
 export const [lspStatus, setLspStatus] = createStore<Record<string, Status>>({});
+/** Dernière erreur de démarrage de chaque serveur. */
+const [lspErrors, setLspErrors] = createStore<Record<string, string>>({});
 
 class Client {
   private nextId = 1;
@@ -107,13 +116,15 @@ class Client {
     readonly spec: ServerSpec,
     root: string,
   ) {
-    this.ready = this.initialize(root);
+    this.ready = this.initialize(root, spec);
   }
 
-  private async initialize(root: string) {
+  private async initialize(root: string, spec: ServerSpec) {
+    const initializationOptions = await spec.initializationOptions?.(root).catch(() => undefined);
     const result = await this.request("initialize", {
       processId: null,
       clientInfo: { name: "Lumen" },
+      initializationOptions,
       rootUri: toUri(root),
       workspaceFolders: [{ uri: toUri(root), name: root.split(/[\\/]/).pop() }],
       capabilities: {
@@ -228,21 +239,31 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
   let client = clients.get(spec.name);
   if (!client) {
     setLspStatus(spec.name, "starting");
+    let started: Client | undefined;
     client = (async () => {
       const command = await invoke<string | null>("lsp_find", { names: spec.commands });
       if (!command) {
+        // Pas mis en cache : installé entre-temps, le serveur démarre à la prochaine ouverture.
+        clients.delete(spec.name);
         setLspStatus(spec.name, "missing");
         return null;
       }
       const id = await invoke<number>("lsp_start", { command, args: spec.args, root });
-      const c = new Client(id, spec, root);
+      const c = (started = new Client(id, spec, root));
       byId.set(id, c);
       await c.ready;
       setLspStatus(spec.name, "ready");
       return c;
     })().catch((e) => {
-      setLspStatus(spec.name, "stopped");
-      setError(`${spec.name} : ${e}`);
+      // Un serveur qui refuse initialize reste parfois en vie : on l'arrête, et on réessaiera plus tard.
+      if (started) {
+        byId.delete(started.id);
+        void invoke("lsp_stop", { id: started.id });
+      }
+      clients.delete(spec.name);
+      const message = e instanceof Error ? e.message : String(e);
+      setLspErrors(spec.name, message);
+      setLspStatus(spec.name, "failed");
       return null;
     });
     clients.set(spec.name, client);
@@ -255,6 +276,7 @@ function stopAll() {
   byId.clear();
   clients.clear();
   setLspStatus(reconcile({}));
+  setLspErrors(reconcile({}));
   setDiagnosticsStore(reconcile({}));
 }
 
@@ -807,7 +829,9 @@ async function requestSignature(view: EditorView, trigger: string) {
 /** Nom du serveur et état pour le fichier, ou null s'il n'y en a pas au catalogue. */
 export function serverInfo(path: string) {
   const spec = specFor(path);
-  return spec ? { name: spec.name, status: lspStatus[spec.name] as Status | undefined, install: spec.install } : null;
+  return spec
+    ? { name: spec.name, status: lspStatus[spec.name] as Status | undefined, install: spec.install, error: lspErrors[spec.name] }
+    : null;
 }
 
 // ── Extension CodeMirror ────────────────────────────────────────────────────

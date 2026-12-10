@@ -52,6 +52,7 @@ pub fn run() {
             git::git_branches,
             git::git_switch,
             lsp::lsp_find,
+            lsp::lsp_tsserver,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,

@@ -27,6 +27,12 @@ struct Message {
     message: String,
 }
 
+/// TypeScript global à utiliser quand le projet n'a pas le sien.
+#[tauri::command]
+pub fn lsp_tsserver(root: PathBuf) -> Option<String> {
+    lumen_lsp::global_tsserver(&root).map(|p| p.to_string_lossy().into_owned())
+}
+
 /// Chemin du premier exécutable trouvé dans le PATH parmi `names`.
 #[tauri::command]
 pub fn lsp_find(names: Vec<String>) -> Option<String> {

@@ -11,6 +11,8 @@ use std::sync::Mutex;
 pub struct Server {
     child: Child,
     stdin: Mutex<ChildStdin>,
+    /// Lancé via un script `.cmd`/`.bat` : tuer `cmd.exe` laisserait le vrai serveur orphelin.
+    batch: bool,
 }
 
 impl Server {
@@ -49,6 +51,7 @@ impl Server {
         Ok(Self {
             child,
             stdin: Mutex::new(stdin),
+            batch: is_batch(command),
         })
     }
 
@@ -60,6 +63,18 @@ impl Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
+        #[cfg(windows)]
+        if self.batch && matches!(self.child.try_wait(), Ok(None)) {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            // Arrête aussi les descendants (cmd.exe → node…).
+            let _ = Command::new("taskkill")
+                .args(["/PID", &self.child.id().to_string(), "/T", "/F"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -98,6 +113,40 @@ pub fn read_message(reader: &mut impl BufRead) -> io::Result<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&body).into_owned()))
 }
 
+fn is_batch(command: &Path) -> bool {
+    command
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
+}
+
+/// `tsserver.js` à donner à `typescript-language-server`, qui ne cherche TypeScript que dans le
+/// projet : `None` si le projet a le sien, sinon celui de l'installation globale (à côté de `tsc`).
+pub fn global_tsserver(root: &Path) -> Option<PathBuf> {
+    const LIB: [&str; 3] = ["typescript", "lib", "tsserver.js"];
+    let local: PathBuf = std::iter::once("node_modules").chain(LIB).collect();
+    if root.join(local).is_file() {
+        return None;
+    }
+    let tsc = which("tsc")?;
+    // Suit le lien symbolique de npm sous Unix ; sous Windows, `canonicalize` donnerait un chemin
+    // « \\?\ » que Node ne sait pas lancer.
+    #[cfg(unix)]
+    let tsc = std::fs::canonicalize(&tsc).unwrap_or(tsc);
+    // Windows (npm) : <prefix>/tsc.cmd et <prefix>/node_modules/typescript ;
+    // Unix : <prefix>/bin/tsc → <prefix>/lib/node_modules/typescript/bin/tsc.
+    tsc.ancestors().skip(1).take(4).find_map(|dir| {
+        [
+            dir.join("node_modules"),
+            dir.join("lib").join("node_modules"),
+            dir.to_path_buf(),
+        ]
+        .into_iter()
+        .map(|base| LIB.iter().fold(base, |p, s| p.join(s)))
+        .find(|p| p.is_file())
+    })
+}
+
 /// Cherche un exécutable dans le PATH (avec les extensions de PATHEXT sous Windows).
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
@@ -123,6 +172,23 @@ pub fn which(name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn local_typescript_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = dir.path().join("node_modules/typescript/lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(lib.join("tsserver.js"), "").unwrap();
+        assert_eq!(super::global_tsserver(dir.path()), None);
+    }
+
+    #[test]
+    fn batch_scripts() {
+        assert!(super::is_batch(std::path::Path::new("C:/npm/tsls.CMD")));
+        assert!(!super::is_batch(std::path::Path::new(
+            "/usr/bin/rust-analyzer"
+        )));
+    }
+
     use super::*;
     use std::io::Cursor;
 

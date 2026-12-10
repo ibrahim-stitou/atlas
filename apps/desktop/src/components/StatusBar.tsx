@@ -108,10 +108,13 @@ export function StatusBar() {
                     srv().status === "missing"
                       ? `Serveur de langage ${srv().name} introuvable dans le PATH.
 Installation : ${srv().install}`
-                      : `Serveur de langage ${srv().name} : ${srv().status === "ready" ? "actif" : srv().status === "stopped" ? "arrêté" : "démarrage…"}`
+                      : srv().status === "failed"
+                        ? `Le serveur de langage ${srv().name} n'a pas démarré :
+${srv().error}`
+                        : `Serveur de langage ${srv().name} : ${srv().status === "ready" ? "actif" : srv().status === "stopped" ? "arrêté" : "démarrage…"}`
                   }
                 >
-                  {srv().status === "ready" ? "✓" : srv().status === "missing" ? "✗" : "…"} {srv().name}
+                  {({ ready: "✓", missing: "✗", failed: "⚠", stopped: "○" } as Record<string, string>)[srv().status ?? ""] ?? "…"} {srv().name}
                 </span>
               )}
             </Show>

@@ -237,7 +237,7 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .cm-lsp-hover pre { margin: 4px 0; padding: 4px 6px; background: var(--bg); border-radius: 3px; white-space: pre-wrap; font-family: var(--font-code); }
 .lsp-status { font-size: 11px; }
 .lsp-status.missing { opacity: 0.6; }
-.lsp-status.stopped { color: #e4676b; }
+.lsp-status.stopped, .lsp-status.failed { color: #e4676b; }
 
 /* Saisie, références, signature */
 .input-box { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
