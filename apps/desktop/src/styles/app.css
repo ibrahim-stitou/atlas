@@ -439,3 +439,24 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .icon-sample-row.nested { padding-left: 14px; }
 .icon-theme-card .setting-description { font-size: 11px; padding: 0 2px; }
 .file-badge { display: inline-grid; place-items: center; min-width: 22px; height: 14px; padding: 0 3px; border-radius: 3px; flex: none; font: bold 8.5px/1 var(--font-ui); letter-spacing: 0.02em; text-transform: uppercase; color: var(--badge); background: color-mix(in srgb, var(--badge) 18%, transparent); }
+
+/* Claude dans l'éditeur : texte fantôme */
+.cm-ghost { color: var(--fg); opacity: 0.45; font-style: italic; white-space: pre; pointer-events: none; }
+.suggest-status { display: inline-flex; align-items: center; }
+.suggest-status.off { opacity: 0.4; }
+.suggest-status.loading svg { animation: suggest-pulse 0.9s ease-in-out infinite; color: var(--accent); }
+.suggest-status.error { color: var(--warn); }
+@keyframes suggest-pulse { 50% { opacity: 0.3; } }
+
+/* Claude dans l'éditeur : modification en ligne (Ctrl+K) */
+.cm-ai-pending { background: color-mix(in srgb, var(--accent) 14%, transparent); animation: ai-pending 1.2s ease-in-out infinite; }
+@keyframes ai-pending { 50% { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.cm-panels .cm-ai-panel { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-family: var(--font-ui, system-ui); font-size: 12px; background: var(--bg-alt); border-bottom: 1px solid var(--border); }
+.cm-ai-label { color: var(--fg-strong); font-weight: 600; }
+.cm-ai-instruction { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75; }
+.cm-ai-btn { padding: 2px 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer; font: inherit; }
+.cm-ai-btn:hover { background: var(--bg-hover); }
+.cm-ai-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cm-ai-chunk { margin: 2px 4px 2px 0; padding: 0 8px; border-radius: 3px; border: 1px solid var(--border); background: var(--bg-alt); color: var(--fg); cursor: pointer; font: 11px var(--font-ui, system-ui); }
+.cm-ai-chunk.accept { border-color: var(--ok); color: var(--ok); }
+.cm-ai-chunk.reject { border-color: var(--err); color: var(--err); }

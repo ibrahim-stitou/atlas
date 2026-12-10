@@ -23,6 +23,8 @@ import { openLintPanel } from "@codemirror/lint";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
 import { openSnippets } from "./snippets";
 import "./pathCompletion";
+import "./inlineSuggest";
+import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
@@ -294,6 +296,13 @@ export const commands: Command[] = [
     keys: "Ctrl+I",
     matches: (e) => key(e, "i"),
     run: askAboutSelection,
+  },
+  {
+    id: "claude.inlineEdit",
+    title: "Claude : modifier la sélection (diff dans l'éditeur)",
+    keys: "Ctrl+K",
+    matches: (e) => key(e, "k"),
+    run: () => withView((v) => void inlineEdit(v)),
   },
   { id: "claude.fixProblems", title: "Claude : corriger les problèmes du fichier", run: fixProblems },
   {

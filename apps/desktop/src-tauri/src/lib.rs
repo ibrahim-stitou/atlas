@@ -25,6 +25,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(claude::ClaudeState::default())
+        .manage(claude::AssistState::default())
         .manage(fs::WatchState::default())
         .manage(terminal::Terminals::default())
         .manage(lsp::LspServers::default())
@@ -73,6 +74,11 @@ pub fn run() {
             claude::claude_send,
             claude::claude_control,
             claude::claude_stop,
+            claude::assist_start,
+            claude::assist_send,
+            claude::assist_interrupt,
+            claude::assist_stop,
+            claude::assist_reset,
         ])
         .build(tauri::generate_context!())
         .expect("échec du démarrage de Lumen")
@@ -81,6 +87,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 app.state::<lsp::LspServers>().stop_all();
                 app.state::<dap::DapSessions>().stop_all();
+                app.state::<claude::AssistState>().stop_all();
             }
         });
 }

@@ -152,10 +152,31 @@ export const SCHEMA: SettingSpec[] = [
   },
   // Claude
   {
+    key: "editor.inlineSuggest",
+    category: "claude",
+    label: "Suggestions en ligne",
+    description: "Claude propose la suite du code en gris pendant la saisie : Tab accepte, Ctrl+→ accepte un mot, Échap refuse. Le code autour du curseur est envoyé via votre Claude Code.",
+    control: bool,
+  },
+  {
+    key: "editor.inlineSuggestDelay",
+    category: "claude",
+    label: "Délai des suggestions",
+    description: "Pause de frappe avant de demander une suggestion.",
+    control: { type: "number", min: 150, max: 3000, step: 50, unit: "ms" },
+  },
+  {
+    key: "claude.completionModel",
+    category: "claude",
+    label: "Modèle des suggestions",
+    description: "Modèle rapide de préférence (haiku). Vide : le modèle choisi dans Claude Code.",
+    control: { type: "string", placeholder: "haiku" },
+  },
+  {
     key: "claude.model",
     category: "claude",
     label: "Modèle",
-    description: "Alias (opus, sonnet, haiku) ou identifiant complet, passé à Claude Code. Vide : le modèle choisi dans Claude Code. S'applique à la prochaine conversation.",
+    description: "Alias (opus, sonnet, haiku) ou identifiant complet, pour le panneau et la modification en ligne (Ctrl+K). Vide : le modèle choisi dans Claude Code. S'applique à la prochaine conversation.",
     control: { type: "string", placeholder: "opus" },
   },
   {

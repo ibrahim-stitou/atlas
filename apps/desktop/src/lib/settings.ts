@@ -28,6 +28,10 @@ export interface Settings {
   "editor.inlayHints": boolean;
   /** Couleurs fournies par le serveur de langage (paramètres, méthodes, classes…). */
   "editor.semanticHighlighting": boolean;
+  /** Suggestions de Claude en texte fantôme pendant la saisie (Tab pour accepter). */
+  "editor.inlineSuggest": boolean;
+  /** Pause de frappe avant de demander une suggestion (ms). */
+  "editor.inlineSuggestDelay": number;
   "files.autoSave": "off" | "afterDelay" | "onFocusChange";
   "files.autoSaveDelay": number;
   "files.trimTrailingWhitespace": boolean;
@@ -47,6 +51,8 @@ export interface Settings {
   "claude.model": string;
   /** Mode d'autorisation proposé pour une nouvelle conversation. */
   "claude.permissionMode": PermissionModeSetting;
+  /** Modèle des suggestions en ligne : rapide de préférence. */
+  "claude.completionModel": string;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
 }
@@ -76,6 +82,8 @@ export const DEFAULTS: Settings = {
   "editor.formatOnSave": false,
   "editor.inlayHints": true,
   "editor.semanticHighlighting": true,
+  "editor.inlineSuggest": true,
+  "editor.inlineSuggestDelay": 500,
   "files.autoSave": "off",
   "files.autoSaveDelay": 1000,
   "files.trimTrailingWhitespace": false,
@@ -91,6 +99,7 @@ export const DEFAULTS: Settings = {
   "window.zoom": 1,
   "claude.model": "",
   "claude.permissionMode": "default",
+  "claude.completionModel": "haiku",
   "lsp.servers": {},
 };
 
@@ -164,8 +173,11 @@ export function sanitize(raw: unknown): Settings {
   if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"])) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
   if (!["default", "acceptEdits", "plan"].includes(out["claude.permissionMode"])) out["claude.permissionMode"] = "default";
   // Passé tel quel à --model : lettres, chiffres, points, tirets et crochets seulement.
-  out["claude.model"] = out["claude.model"].trim();
-  if (!/^[\w.[\]-]*$/.test(out["claude.model"])) out["claude.model"] = "";
+  for (const key of ["claude.model", "claude.completionModel"] as const) {
+    out[key] = out[key].trim();
+    if (!/^[\w.[\]-]*$/.test(out[key])) out[key] = DEFAULTS[key];
+  }
+  out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
   out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);

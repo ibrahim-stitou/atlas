@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
-use lumen_claude::{ClaudeEvent, ClaudeOptions, ClaudeProcess, SessionInfo};
+use lumen_claude::{AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, SessionInfo};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
@@ -56,6 +57,118 @@ pub async fn claude_control(
 #[tauri::command]
 pub async fn claude_stop(state: State<'_, ClaudeState>) -> CmdResult<()> {
     if let Some(process) = state.0.lock().await.take() {
+        process.stop().await;
+    }
+    Ok(())
+}
+
+// ── Processus d'assistance : complétion en ligne, Ctrl+K, textes courts ─────
+
+/// Processus d'assistance par canal (ex. « complete-3 », « edit-12 »), indépendants du panneau.
+#[derive(Default)]
+pub struct AssistState(Mutex<HashMap<String, ClaudeProcess>>);
+
+impl AssistState {
+    /// À la fermeture : arrêt sans attendre (les processus sont tués à leur libération).
+    pub fn stop_all(&self) {
+        if let Ok(mut map) = self.0.try_lock() {
+            map.clear();
+        }
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+struct AssistEvent {
+    channel: String,
+    event: ClaudeEvent,
+}
+
+fn valid_channel(channel: &str) -> CmdResult<()> {
+    let ok = !channel.is_empty()
+        && channel.len() <= 40
+        && channel
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if ok {
+        Ok(())
+    } else {
+        Err("canal invalide".into())
+    }
+}
+
+#[tauri::command]
+pub async fn assist_start(
+    app: AppHandle,
+    state: State<'_, AssistState>,
+    channel: String,
+    options: AssistOptions,
+) -> CmdResult<()> {
+    valid_channel(&channel)?;
+    let mut map = state.0.lock().await;
+    if let Some(previous) = map.remove(&channel) {
+        previous.stop().await;
+    }
+    let name = channel.clone();
+    let process = ClaudeProcess::spawn_assist(&options, move |event: ClaudeEvent| {
+        let _ = app.emit(
+            "assist://event",
+            AssistEvent {
+                channel: name.clone(),
+                event,
+            },
+        );
+    })
+    .map_err(err)?;
+    map.insert(channel, process);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn assist_send(
+    state: State<'_, AssistState>,
+    channel: String,
+    text: String,
+) -> CmdResult<()> {
+    let mut map = state.0.lock().await;
+    let process = map
+        .get_mut(&channel)
+        .ok_or("processus d'assistance arrêté")?;
+    process.send(&text).await.map_err(err)
+}
+
+/// Interruption de la réponse en cours (protocole de contrôle), le processus reste prêt.
+#[tauri::command]
+pub async fn assist_interrupt(
+    state: State<'_, AssistState>,
+    channel: String,
+    request_id: String,
+) -> CmdResult<()> {
+    let mut map = state.0.lock().await;
+    let Some(process) = map.get_mut(&channel) else {
+        return Ok(());
+    };
+    let message = serde_json::json!({
+        "type": "control_request",
+        "request_id": request_id,
+        "request": { "subtype": "interrupt" }
+    });
+    process.send_control(&message).await.map_err(err)
+}
+
+/// Arrête tous les processus d'assistance (interface rechargée : ses canaux sont perdus).
+#[tauri::command]
+pub async fn assist_reset(state: State<'_, AssistState>) -> CmdResult<()> {
+    let processes: Vec<_> = state.0.lock().await.drain().map(|(_, p)| p).collect();
+    for process in processes {
+        process.stop().await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn assist_stop(state: State<'_, AssistState>, channel: String) -> CmdResult<()> {
+    let process = state.0.lock().await.remove(&channel);
+    if let Some(process) = process {
         process.stop().await;
     }
     Ok(())

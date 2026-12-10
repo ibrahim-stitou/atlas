@@ -8,5 +8,7 @@
 pub mod process;
 pub mod sessions;
 
-pub use process::{ClaudeEvent, ClaudeOptions, ClaudeProcess, PermissionMode};
+pub use process::{
+    AssistKind, AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, PermissionMode,
+};
 pub use sessions::{SessionInfo, list_sessions, project_dir_name};

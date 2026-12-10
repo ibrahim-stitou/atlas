@@ -44,8 +44,8 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | L | **Suggestions IA en ligne (texte fantôme)** : la suite proposée par Claude s'affiche en gris pendant la saisie. Tab accepte, Ctrl+→ accepte un mot, Échap refuse. Délai de déclenchement, requête en cours annulée à la frappe suivante, contexte (fichier, imports, onglets ouverts). Choix d'architecture à faire d'abord : `claude -p` met plusieurs secondes à démarrer, il faut donc une session dédiée qui reste ouverte, avec un modèle rapide. Il faut mesurer la latence et le coût avant de le livrer |
-| P0 | L | **Modification en ligne (Ctrl+K)** : on sélectionne du code et on écrit une consigne. Claude réécrit, le diff s'affiche dans l'éditeur, on accepte ou refuse bloc par bloc |
+| ✅ P0 | L | **Suggestions IA en ligne (texte fantôme)** : la suite proposée par Claude s'affiche en gris pendant la saisie. Tab accepte, Ctrl+→ accepte un mot, Échap refuse. Délai réglable, requête en cours annulée à la frappe suivante, contexte (fichier, début du fichier, onglets ouverts). Processus Claude Code dédié (Haiku par défaut, sans outils ni réglages), préparé à l'ouverture d'un fichier et renouvelé toutes les 12 requêtes. Mesuré : environ 1 à 1,5 s par suggestion, environ 0,00002 $ chacune grâce au cache. Indicateur et interrupteur dans la barre d'état
+| ✅ P0 | L | **Modification en ligne (Ctrl+K)** : on sélectionne du code et on écrit une consigne. Claude réécrit les lignes concernées, le diff s'affiche dans l'éditeur, on accepte ou refuse bloc par bloc, ou tout d'un coup (Ctrl+Entrée, Échap). Le modèle est celui des paramètres Claude
 | P1 | M | Mentions dans le panneau : `@fichier`, `@sélection`, `@problèmes`, `@terminal` |
 | P1 | M | Blocs de code de la réponse avec boutons Copier, Insérer au curseur, Appliquer au fichier (en diff) |
 | P1 | M | Historique des conversations du projet : recherche, renommage, reprise |

@@ -130,6 +130,26 @@ export const term = {
     listen<{ id: number; code: number | null }>("term://exit", (e) => cb(e.payload)),
 };
 
+export type AssistKind = "complete" | "edit" | "write";
+
+export interface AssistOptions {
+  cwd: string;
+  kind: AssistKind;
+  model?: string;
+}
+
+/** Processus Claude Code d'assistance (complétion, Ctrl+K…), un par canal. */
+export const assist = {
+  start: (channel: string, options: AssistOptions) => invoke<void>("assist_start", { channel, options }),
+  send: (channel: string, text: string) => invoke<void>("assist_send", { channel, text }),
+  interrupt: (channel: string, requestId: string) => invoke<void>("assist_interrupt", { channel, requestId }),
+  stop: (channel: string) => invoke<void>("assist_stop", { channel }),
+  /** Arrête les processus laissés par un chargement précédent de l'interface. */
+  reset: () => invoke<void>("assist_reset"),
+  onEvent: (cb: (e: { channel: string; event: ClaudeEvent }) => void): Promise<UnlistenFn> =>
+    listen<{ channel: string; event: ClaudeEvent }>("assist://event", (e) => cb(e.payload)),
+};
+
 export const claude = {
   sessions: (workspace: string) => invoke<SessionInfo[]>("claude_sessions", { workspace }),
   start: (options: ClaudeOptions) => invoke<void>("claude_start", { options }),

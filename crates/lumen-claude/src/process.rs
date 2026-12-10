@@ -94,9 +94,26 @@ pub fn resolve_binary() -> Option<PathBuf> {
         &["claude"]
     };
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
+    let found = std::env::split_paths(&path)
         .flat_map(|dir| names.iter().map(move |n| dir.join(n)))
-        .find(|p| p.is_file())
+        .find(|p| p.is_file())?;
+    Some(native_behind_npm_shim(&found).unwrap_or(found))
+}
+
+/// `claude.cmd` d'une installation npm lance `node_modules/@anthropic-ai/claude-code/bin/claude.exe` :
+/// on lance ce dernier directement. Arrêter le processus arrête alors vraiment Claude Code
+/// (et pas seulement `cmd.exe`), et les arguments ne passent pas par l'invite de commandes.
+fn native_behind_npm_shim(shim: &Path) -> Option<PathBuf> {
+    if !shim
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd"))
+    {
+        return None;
+    }
+    let exe = shim
+        .parent()?
+        .join("node_modules/@anthropic-ai/claude-code/bin/claude.exe");
+    exe.is_file().then_some(exe)
 }
 
 fn is_valid_model(model: &str) -> bool {
@@ -149,6 +166,76 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
     Ok(args)
 }
 
+/// Tâche d'un processus d'assistance (hors conversation du panneau) : sans outils, sans
+/// réglages ni serveurs MCP de l'utilisateur, avec une consigne système dédiée. Démarre
+/// en ~0,5 s et répond en ~1 s avec un modèle rapide.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistKind {
+    /// Suite du code au curseur (texte fantôme).
+    Complete,
+    /// Réécriture d'une sélection selon une consigne (Ctrl+K).
+    Edit,
+    /// Texte court : message de commit, titre…
+    Write,
+}
+
+impl AssistKind {
+    /// Consigne système : une ligne, sans caractère spécial pour l'invite de commandes Windows.
+    fn system_prompt(self) -> &'static str {
+        match self {
+            Self::Complete => {
+                "You are a code completion engine inside an editor. Each message is an independent request: ignore previous messages. Reply with ONLY the exact text to insert at the <CURSOR> marker, continuing the code naturally (at most about 10 lines). Never repeat text that is already before or after the cursor. No explanation, no markdown fences. Inside a comment, continue the comment text. If nothing useful fits, reply with exactly <NONE> and nothing else."
+            }
+            Self::Edit => {
+                "You rewrite code inside an editor. Each message is an independent request: ignore previous messages. Apply the instruction to the code between <SELECTION> and </SELECTION> and reply with ONLY the full replacement for that selection, keeping its indentation style. No explanation, no markdown fences, no text outside the replacement."
+            }
+            Self::Write => {
+                "You write short texts for a developer inside an editor. Each message is an independent request: ignore previous messages. Reply with ONLY the requested text, no preamble, no markdown fences."
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistOptions {
+    pub cwd: PathBuf,
+    pub kind: AssistKind,
+    /// Modèle (alias ou identifiant) ; absent = celui de Claude Code.
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+pub fn build_assist_args(opts: &AssistOptions) -> Result<Vec<String>, ClaudeError> {
+    let mut args: Vec<String> = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+        "--no-session-persistence",
+        "--system-prompt",
+        opts.kind.system_prompt(),
+    ]
+    .map(String::from)
+    .to_vec();
+    if let Some(model) = opts.model.as_deref().filter(|m| !m.is_empty()) {
+        if !is_valid_model(model) {
+            return Err(ClaudeError::InvalidModel);
+        }
+        args.extend(["--model".into(), model.to_string()]);
+    }
+    Ok(args)
+}
+
 impl ClaudeProcess {
     /// Lance `claude` dans le workspace. Chaque sortie est transmise à `on_event`.
     /// Doit être appelé depuis un runtime tokio.
@@ -158,6 +245,15 @@ impl ClaudeProcess {
     ) -> Result<Self, ClaudeError> {
         let bin = resolve_binary().ok_or(ClaudeError::NotInstalled)?;
         Self::spawn_with(&bin, &build_args(opts)?, &opts.cwd, on_event)
+    }
+
+    /// Lance un processus d'assistance (complétion, réécriture, texte court).
+    pub fn spawn_assist(
+        opts: &AssistOptions,
+        on_event: impl Fn(ClaudeEvent) + Send + Sync + 'static,
+    ) -> Result<Self, ClaudeError> {
+        let bin = resolve_binary().ok_or(ClaudeError::NotInstalled)?;
+        Self::spawn_with(&bin, &build_assist_args(opts)?, &opts.cwd, on_event)
     }
 
     pub fn spawn_with(
@@ -301,6 +397,49 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn prefers_native_binary_behind_npm_shim() {
+        let dir = std::env::temp_dir().join(format!("lumen-shim-{}", std::process::id()));
+        let bin = dir.join("node_modules/@anthropic-ai/claude-code/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let shim = dir.join("claude.cmd");
+        std::fs::write(&shim, "@echo off").unwrap();
+        assert_eq!(native_behind_npm_shim(&shim), None);
+        std::fs::write(bin.join("claude.exe"), "").unwrap();
+        assert_eq!(native_behind_npm_shim(&shim), Some(bin.join("claude.exe")));
+        assert_eq!(native_behind_npm_shim(&dir.join("claude.exe")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn assist_runs_without_tools_settings_or_mcp() {
+        let opts = AssistOptions {
+            cwd: PathBuf::from("."),
+            kind: AssistKind::Complete,
+            model: Some("haiku".into()),
+        };
+        let args = build_assist_args(&opts).unwrap();
+        let after = |flag: &str| args[args.iter().position(|a| a == flag).unwrap() + 1].clone();
+        assert_eq!(after("--tools"), "");
+        assert_eq!(after("--setting-sources"), "");
+        assert_eq!(after("--model"), "haiku");
+        assert!(args.contains(&"--strict-mcp-config".to_string()));
+        assert!(args.contains(&"--no-session-persistence".to_string()));
+        for kind in [AssistKind::Complete, AssistKind::Edit, AssistKind::Write] {
+            let prompt = kind.system_prompt();
+            // Passée en argument via claude.cmd : une ligne, sans % ni guillemet.
+            assert!(!prompt.contains(['\n', '\r', '%', '"']), "{kind:?}");
+        }
+        let bad = AssistOptions {
+            model: Some("--dangerously-skip-permissions".into()),
+            ..opts
+        };
+        assert!(matches!(
+            build_assist_args(&bad),
+            Err(ClaudeError::InvalidModel)
+        ));
     }
 
     #[test]

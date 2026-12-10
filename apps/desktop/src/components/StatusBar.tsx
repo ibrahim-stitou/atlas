@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { toggleCenter, unread } from "../lib/notify";
 import { zoomReset } from "../lib/zoom";
-import { Bell } from "./Icons";
+import { Bell, Sparkles } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { problemCounts, serverInfo } from "../lib/lsp";
@@ -9,7 +9,8 @@ import { stats } from "../lib/claude";
 import { formatTokens } from "../lib/claudeLogic";
 import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
-import { settings } from "../lib/settings";
+import { settings, updateSetting } from "../lib/settings";
+import { suggestState } from "../lib/inlineSuggest";
 import { promptText, setClaudeVisible, setPalette, showSidebar } from "../lib/ui";
 import { activePath, cursor, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
@@ -136,6 +137,22 @@ ${srv().error}`
             RAM {mb(m().total)}
           </span>
         )}
+      </Show>
+      <Show when={activePath()}>
+        <button
+          class="status-item suggest-status"
+          classList={{ off: !settings["editor.inlineSuggest"], loading: suggestState() === "loading", error: suggestState() === "error" }}
+          title={
+            settings["editor.inlineSuggest"]
+              ? suggestState() === "error"
+                ? "Suggestions en ligne : erreur (voir les notifications). Cliquer pour désactiver"
+                : "Suggestions en ligne de Claude activées (Tab accepte). Cliquer pour désactiver"
+              : "Suggestions en ligne désactivées. Cliquer pour activer"
+          }
+          onClick={() => void updateSetting("editor.inlineSuggest", !settings["editor.inlineSuggest"])}
+        >
+          <Sparkles size={13} />
+        </button>
       </Show>
       <Show when={settings["window.zoom"] !== 1}>
         <button class="status-item" title="Zoom de l'interface : cliquer pour revenir à 100 % (Ctrl+0)" onClick={zoomReset}>
