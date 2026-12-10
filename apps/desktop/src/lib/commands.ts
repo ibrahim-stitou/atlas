@@ -62,6 +62,8 @@ import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
+import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
+import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import { isDark, setPreviewTheme } from "./theme";
 import { ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES } from "./themes";
@@ -69,7 +71,6 @@ import {
   claudeVisible,
   setClaudeVisible,
   openPick,
-  setNewTerminal,
   setPalette,
   setSettingsView,
   setSidebarVisible,
@@ -330,11 +331,52 @@ export const commands: Command[] = [
     title: "Terminal : nouveau terminal",
     keys: "Ctrl+Shift+`",
     matches: (e) => ctrl(e) && e.shiftKey && e.code === "Backquote",
-    run: () => {
-      setTerminalVisible(true);
-      setNewTerminal((n) => n + 1);
+    run: () => void openProfile(),
+  },
+  {
+    id: "terminal.split",
+    title: "Terminal : scinder",
+    keys: "Ctrl+Shift+5",
+    matches: (e) => ctrl(e) && e.shiftKey && e.code === "Digit5" && terminalVisible() && groups().length > 0,
+    run: () => void openProfile(undefined, true),
+  },
+  {
+    id: "terminal.profile",
+    title: "Terminal : nouveau terminal avec un shell…",
+    run: () =>
+      void loadProfiles().then((list) =>
+        openPick({
+          placeholder: "Shell à lancer",
+          items: list.map((p) => ({ id: p.id, label: p.name, detail: [p.program, ...p.args].join(" ") })),
+          onAccept: (id) => void openProfile(list.find((p) => p.id === id)),
+        }),
+      ),
+  },
+  {
+    id: "terminal.rename",
+    title: "Terminal : renommer",
+    run: async () => {
+      const g = currentGroup();
+      if (!g) return;
+      const name = await promptText("Nom du terminal", groupTitle(g));
+      if (name !== null) g.setName(name.trim() || null);
     },
   },
+  {
+    id: "terminal.find",
+    title: "Terminal : rechercher",
+    run: () => {
+      if (!groups().length) return;
+      setTerminalVisible(true);
+      setSearchOpen(true);
+    },
+  },
+  { id: "tasks.run", title: "Tâches : exécuter une tâche…", run: () => void pickTask() },
+  { id: "tasks.build", title: "Tâches : compiler", keys: "Ctrl+Shift+B", matches: (e) => key(e, "b", true), run: () => void pickTask("build") },
+  { id: "tasks.test", title: "Tâches : lancer les tests", run: () => void pickTask("test") },
+  { id: "tasks.rerun", title: "Tâches : relancer la dernière tâche", run: rerunTask },
+  { id: "docker.shell", title: "Docker : ouvrir un shell dans un service", run: () => void composeShell() },
+  { id: "problems.all", title: "Problèmes : tous les fichiers", run: showAllProblems },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
   { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(showGitDiff) },
   {

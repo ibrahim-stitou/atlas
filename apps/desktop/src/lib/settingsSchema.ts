@@ -161,6 +161,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Police à chasse fixe. Vide : Cascadia Code, JetBrains Mono ou Consolas.",
     control: { type: "string", placeholder: "Cascadia Code" },
   },
+  {
+    key: "terminal.defaultProfile",
+    category: "terminal",
+    label: "Shell par défaut",
+    description: "Identifiant du profil ouvert par « + » : pwsh, powershell, gitbash, wsl ou cmd (bash, zsh… hors Windows). Vide : le premier trouvé.",
+    control: { type: "string", placeholder: "pwsh" },
+  },
   { key: "terminal.cursorBlink", category: "terminal", label: "Curseur clignotant", description: "Fait clignoter le curseur du terminal.", control: bool },
   // Langages
   { key: "lsp.enabled", category: "languages", label: "Serveurs de langage", description: "Diagnostics, complétion, définitions et renommage via les serveurs détectés dans le PATH.", control: bool },

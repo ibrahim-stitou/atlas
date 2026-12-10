@@ -26,3 +26,9 @@ export function resolveRelative(from: string, rel: string): string {
   }
   return parts.join(from.includes("\\") ? "\\" : "/");
 }
+
+/** `p` tel quel s'il est absolu, sinon résolu depuis le dossier `dir`. */
+export function absoluteFrom(dir: string, p: string): string {
+  if (/^([A-Za-z]:)?[\\/]/.test(p)) return p;
+  return resolveRelative(`${dir}${dir.includes("\\") ? "\\" : "/"}_`, p);
+}

@@ -117,6 +117,8 @@ export const fs = {
   /** Vers la corbeille du système, jamais de suppression définitive. */
   trash: (path: string) => invoke<void>("trash_path", { path }),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  /** Navigateur par défaut ; http et https seulement. */
+  openExternal: (url: string) => invoke<void>("open_external", { url }),
   settingsPath: () => invoke<string>("settings_path"),
 };
 
@@ -132,8 +134,19 @@ export const system = {
   memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
 };
 
+export interface Shell {
+  program: string;
+  args: string[];
+}
+
+export interface ShellProfile extends Shell {
+  id: string;
+  name: string;
+}
+
 export const term = {
-  spawn: (cwd: string, cols: number, rows: number) => invoke<number>("term_spawn", { cwd, cols, rows }),
+  spawn: (cwd: string, cols: number, rows: number, shell?: Shell) => invoke<number>("term_spawn", { cwd, cols, rows, shell: shell ?? null }),
+  profiles: () => invoke<ShellProfile[]>("term_profiles"),
   write: (id: number, data: string) => invoke<void>("term_write", { id, data }),
   resize: (id: number, cols: number, rows: number) => invoke<void>("term_resize", { id, cols, rows }),
   kill: (id: number) => invoke<void>("term_kill", { id }),

@@ -3,6 +3,8 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 #[derive(Debug, thiserror::Error)]
@@ -19,24 +21,129 @@ pub struct Terminal {
     killer: Box<dyn ChildKiller + Send + Sync>,
 }
 
-/// Shell par défaut : PowerShell 7 puis Windows PowerShell sous Windows, `$SHELL` ailleurs.
-pub fn default_shell() -> PathBuf {
-    if cfg!(windows) {
-        find_in_path("pwsh.exe")
-            .or_else(|| find_in_path("powershell.exe"))
-            .unwrap_or_else(|| {
-                PathBuf::from(std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into()))
-            })
-    } else {
-        PathBuf::from(std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()))
+/// Programme lancé dans le terminal, avec ses arguments.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Shell {
+    pub program: PathBuf,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+/// Profil de shell proposé à l'utilisateur.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct Profile {
+    /// Identifiant stable, gardé dans les paramètres : pwsh, powershell, gitbash, wsl, cmd, bash…
+    pub id: String,
+    pub name: String,
+    #[serde(flatten)]
+    pub shell: Shell,
+}
+
+fn profile(id: &str, name: &str, program: PathBuf, args: &[&str]) -> Profile {
+    Profile {
+        id: id.into(),
+        name: name.into(),
+        shell: Shell {
+            program,
+            args: args.iter().map(|a| a.to_string()).collect(),
+        },
     }
 }
 
-fn find_in_path(name: &str) -> Option<PathBuf> {
+/// Shells installés, le premier étant celui par défaut.
+pub fn profiles() -> Vec<Profile> {
+    let mut out = Vec::new();
+    if cfg!(windows) {
+        let pwsh = find_program("pwsh").or_else(|| {
+            let p = PathBuf::from(r"C:\Program Files\PowerShell\7\pwsh.exe");
+            p.is_file().then_some(p)
+        });
+        if let Some(p) = pwsh {
+            out.push(profile("pwsh", "PowerShell 7", p, &["-NoLogo"]));
+        }
+        if let Some(p) = find_program("powershell") {
+            out.push(profile("powershell", "Windows PowerShell", p, &["-NoLogo"]));
+        }
+        if let Some(p) = git_bash() {
+            out.push(profile("gitbash", "Git Bash", p, &["--login", "-i"]));
+        }
+        if let Some(p) = find_program("wsl") {
+            out.push(profile("wsl", "WSL", p, &[]));
+        }
+        let cmd = std::env::var_os("COMSPEC")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "cmd.exe".into());
+        out.push(profile("cmd", "Invite de commandes", cmd, &[]));
+    } else {
+        if let Some(sh) = std::env::var_os("SHELL").map(PathBuf::from) {
+            let name = sh
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "shell".into());
+            out.push(profile(&name, &name, sh, &["-l"]));
+        }
+        for name in ["bash", "zsh", "fish", "sh"] {
+            if out.iter().any(|p| p.id == name) {
+                continue;
+            }
+            if let Some(p) = find_program(name) {
+                out.push(profile(name, name, p, &["-l"]));
+            }
+        }
+    }
+    out
+}
+
+/// bash.exe de Git for Windows, trouvé à côté de git.exe ou à l'emplacement habituel.
+fn git_bash() -> Option<PathBuf> {
+    let from_git = find_program("git").and_then(|git| {
+        // …\Git\cmd\git.exe ou …\Git\mingw64\bin\git.exe
+        git.ancestors()
+            .skip(1)
+            .take(3)
+            .map(|d| d.join("bin").join("bash.exe"))
+            .find(|p| p.is_file())
+    });
+    from_git.or_else(|| {
+        let p = PathBuf::from(r"C:\Program Files\Git\bin\bash.exe");
+        p.is_file().then_some(p)
+    })
+}
+
+/// Shell par défaut : le premier profil trouvé.
+pub fn default_shell() -> Shell {
+    profiles()
+        .into_iter()
+        .next()
+        .map(|p| p.shell)
+        .unwrap_or_else(|| Shell {
+            program: if cfg!(windows) { "cmd.exe" } else { "/bin/sh" }.into(),
+            args: Vec::new(),
+        })
+}
+
+/// Cherche un programme dans le PATH ; sous Windows, avec les extensions de PATHEXT.
+pub fn find_program(name: &str) -> Option<PathBuf> {
+    let candidate = Path::new(name);
+    if candidate.components().count() > 1 {
+        return candidate.is_file().then(|| candidate.to_path_buf());
+    }
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|d| d.join(name))
-        .find(|p| p.is_file())
+    let exts: Vec<String> = if cfg!(windows) && candidate.extension().is_none() {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(|e| e.to_ascii_lowercase())
+            .collect()
+    } else {
+        vec![String::new()]
+    };
+    std::env::split_paths(&path).find_map(|dir| {
+        exts.iter()
+            .map(|ext| dir.join(format!("{name}{ext}")))
+            .find(|p| p.is_file())
+    })
 }
 
 impl Terminal {
@@ -44,6 +151,7 @@ impl Terminal {
     /// `on_exit` est appelé une fois quand le shell se termine.
     pub fn spawn(
         cwd: &Path,
+        shell: Option<&Shell>,
         cols: u16,
         rows: u16,
         on_output: impl Fn(String) + Send + 'static,
@@ -58,14 +166,15 @@ impl Terminal {
             })
             .map_err(term_err)?;
 
-        let shell = default_shell();
-        let mut cmd = CommandBuilder::new(&shell);
-        if shell
-            .file_stem()
-            .is_some_and(|s| s == "pwsh" || s == "powershell")
-        {
-            cmd.arg("-NoLogo");
-        }
+        let shell = shell.cloned().unwrap_or_else(default_shell);
+        let program = find_program(&shell.program.to_string_lossy()).ok_or_else(|| {
+            TermError(format!(
+                "programme introuvable : {}",
+                shell.program.display()
+            ))
+        })?;
+        let mut cmd = CommandBuilder::new(&program);
+        cmd.args(&shell.args);
         cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
@@ -193,6 +302,16 @@ mod tests {
     }
 
     #[test]
+    fn finds_profiles_and_programs() {
+        let list = profiles();
+        assert!(!list.is_empty());
+        assert!(list.iter().all(|p| p.shell.program.is_file()));
+        let name = if cfg!(windows) { "cmd" } else { "sh" };
+        assert!(find_program(name).is_some());
+        assert!(find_program("lumen-programme-inexistant").is_none());
+    }
+
+    #[test]
     fn runs_a_shell_and_reads_output() {
         use std::time::{Duration, Instant};
 
@@ -200,6 +319,7 @@ mod tests {
         let dir = std::env::temp_dir();
         let mut term = Terminal::spawn(
             &dir,
+            None,
             80,
             24,
             move |s| {

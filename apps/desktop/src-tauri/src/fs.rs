@@ -178,3 +178,23 @@ pub async fn history_list(path: PathBuf) -> CmdResult<Vec<lumen_core::history::H
 pub async fn history_read(path: PathBuf, id: String) -> CmdResult<String> {
     blocking(move || lumen_core::history::read(&history_dir()?, &path, &id).map_err(err)).await?
 }
+
+/// Ouvre une adresse web dans le navigateur par défaut ; seuls http et https sont acceptés.
+#[tauri::command]
+pub fn open_external(url: String) -> CmdResult<()> {
+    use std::process::Command;
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("http://") || lower.starts_with("https://"))
+        || url.chars().any(|c| c.is_control() || c == '"')
+    {
+        return Err("adresse refusée : seuls les liens http et https s'ouvrent".into());
+    }
+    let child = if cfg!(windows) {
+        Command::new("explorer").arg(&url).spawn()
+    } else if cfg!(target_os = "macos") {
+        Command::new("open").arg(&url).spawn()
+    } else {
+        Command::new("xdg-open").arg(&url).spawn()
+    };
+    child.map(|_| ()).map_err(err)
+}

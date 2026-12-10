@@ -49,8 +49,6 @@ export const [settingsView, setSettingsView] = createSignal<{ query: string } | 
 /** Demande de focus sur le champ de recherche (incrémenté à chaque Ctrl+Shift+F). */
 export const [searchFocus, setSearchFocus] = createSignal(0);
 
-/** Demande d'ouverture d'un nouveau terminal (incrémenté). */
-export const [newTerminal, setNewTerminal] = createSignal(0);
 
 /** Clic dans la barre d'activité : la vue déjà affichée masque la barre latérale. */
 export function toggleSidebarView(view: SidebarView) {

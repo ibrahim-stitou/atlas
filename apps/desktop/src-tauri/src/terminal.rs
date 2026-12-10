@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lumen_term::Terminal;
+use lumen_term::{Profile, Shell, Terminal};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -32,6 +32,7 @@ pub fn term_spawn(
     app: AppHandle,
     terms: State<'_, Terminals>,
     cwd: PathBuf,
+    shell: Option<Shell>,
     cols: u16,
     rows: u16,
 ) -> CmdResult<u32> {
@@ -40,6 +41,7 @@ pub fn term_spawn(
     let exit_app = app.clone();
     let term = Terminal::spawn(
         &cwd,
+        shell.as_ref(),
         cols,
         rows,
         move |data| {
@@ -83,4 +85,9 @@ pub fn term_kill(terms: State<'_, Terminals>, id: u32) {
     // Le Drop de Terminal arrête le shell.
     let removed = terms.open.lock().unwrap().remove(&id);
     drop(removed);
+}
+
+#[tauri::command]
+pub fn term_profiles() -> Vec<Profile> {
+    lumen_term::profiles()
 }

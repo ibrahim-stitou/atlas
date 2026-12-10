@@ -2063,6 +2063,7 @@ name = "lumen-term"
 version = "0.1.0"
 dependencies = [
  "portable-pty",
+ "serde",
  "thiserror 2.0.21",
 ]
 

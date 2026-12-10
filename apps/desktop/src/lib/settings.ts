@@ -43,6 +43,7 @@ export interface Settings {
   "terminal.fontSize": number;
   "terminal.fontFamily": string;
   "terminal.cursorBlink": boolean;
+  "terminal.defaultProfile": string;
   "lsp.enabled": boolean;
   /** Identifiant d'un thème de themes.ts, ou "system". */
   "workbench.colorTheme": string;
@@ -99,6 +100,7 @@ export const DEFAULTS: Settings = {
   "terminal.fontSize": 13,
   "terminal.fontFamily": "",
   "terminal.cursorBlink": true,
+  "terminal.defaultProfile": "",
   "lsp.enabled": true,
   "workbench.colorTheme": "dark",
   "workbench.preferredDarkTheme": "dark",

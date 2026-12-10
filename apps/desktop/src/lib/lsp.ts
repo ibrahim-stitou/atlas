@@ -345,7 +345,9 @@ function stopAll() {
   clients.clear();
   setLspStatus(reconcile({}));
   setLspErrors(reconcile({}));
-  setDiagnosticsStore(reconcile({}));
+  for (const k of Object.keys(lspRaw)) delete lspRaw[k];
+  setDiagnosticsStore(reconcile({ ...taskRaw }));
+  recount();
 }
 
 createRoot(() => createEffect(on(workspace, stopAll, { defer: true })));
@@ -427,7 +429,7 @@ export async function documentSymbols(view: EditorView): Promise<any[] | null> {
 
 // ── Diagnostics ─────────────────────────────────────────────────────────────
 
-interface LspDiagnostic {
+export interface LspDiagnostic {
   range: Range;
   severity?: number;
   message: string;
@@ -440,9 +442,36 @@ export const [diagnostics, setDiagnosticsStore] = createStore<Record<string, Lsp
 
 export const [problemCounts, setProblemCounts] = createSignal({ errors: 0, warnings: 0 });
 
+// Diagnostics des serveurs de langage et des tâches, fusionnés par fichier dans `diagnostics`.
+const lspRaw: Record<string, LspDiagnostic[]> = {};
+let taskRaw: Record<string, LspDiagnostic[]> = {};
+
+function publish(key: string) {
+  setDiagnosticsStore(key, reconcile([...(lspRaw[key] ?? []), ...(taskRaw[key] ?? [])]));
+  eachView((v) => {
+    const path = v.state.facet(docPath);
+    if (path && norm(path) === key) applyDiagnostics(v);
+  });
+}
+
 function receiveDiagnostics(uri: string, list: LspDiagnostic[]) {
   const key = norm(fromUri(uri));
-  setDiagnosticsStore(key, reconcile(list));
+  lspRaw[key] = list;
+  publish(key);
+  recount();
+}
+
+/** Remplace les problèmes relevés dans la sortie des tâches (clés : chemins absolus). */
+export function setTaskDiagnostics(byPath: Record<string, LspDiagnostic[]>) {
+  const next: Record<string, LspDiagnostic[]> = {};
+  for (const [path, list] of Object.entries(byPath)) next[norm(path)] = list;
+  const keys = new Set([...Object.keys(taskRaw), ...Object.keys(next)]);
+  taskRaw = next;
+  for (const key of keys) publish(key);
+  recount();
+}
+
+function recount() {
   let errors = 0;
   let warnings = 0;
   for (const items of Object.values(diagnostics))
@@ -451,13 +480,16 @@ function receiveDiagnostics(uri: string, list: LspDiagnostic[]) {
       else if (d.severity === 2) warnings++;
     }
   setProblemCounts({ errors, warnings });
-  eachView((v) => {
-    const path = v.state.facet(docPath);
-    if (path && norm(path) === key) applyDiagnostics(v);
-  });
 }
 
 const SEVERITY = ["error", "error", "warning", "info", "hint"] as const;
+
+/** Un diagnostic sans largeur (tâches, certains serveurs) couvre le mot qui commence là, pour rester visible. */
+function widen(view: EditorView, from: number, to: number) {
+  if (to > from) return to;
+  const word = view.state.wordAt(from);
+  return word && word.from === from ? word.to : Math.min(view.state.doc.lineAt(from).to, from + 1);
+}
 
 function applyDiagnostics(view: EditorView) {
   const path = view.state.facet(docPath);
@@ -467,7 +499,7 @@ function applyDiagnostics(view: EditorView) {
     const from = toOffset(doc, d.range.start);
     return {
       from,
-      to: Math.max(from, toOffset(doc, d.range.end)),
+      to: widen(view, from, Math.max(from, toOffset(doc, d.range.end))),
       severity: SEVERITY[d.severity ?? 1] ?? "error",
       message: d.message,
       source: [d.source, d.code].filter((x) => x !== undefined && x !== "").join(" ") || undefined,

@@ -644,3 +644,18 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .pr-comment { border-left: 2px solid var(--border); padding: 2px 0 2px 8px; }
 .pr-error { white-space: pre-wrap; color: var(--warn); }
 .pr-draft { width: 100%; margin-top: 6px; }
+
+/* Terminaux : panneaux scindés, recherche */
+.terminal-body { padding: 0; }
+.terminal-group { height: 100%; }
+.terminal-pane { position: relative; flex: 1; min-width: 0; padding: 4px 0 0 8px; }
+.terminal-pane + .terminal-pane { border-left: 1px solid var(--border); }
+.terminal-pane.focused { box-shadow: inset 0 2px var(--accent); }
+.terminal-pane-close { position: absolute; top: 2px; right: 4px; z-index: 2; background: var(--bg-alt); border-color: transparent; padding: 0 6px; opacity: 0; }
+.terminal-pane:hover .terminal-pane-close { opacity: 0.8; }
+.terminal-count { font-size: 10px; padding: 0 5px; border-radius: 8px; background: var(--bg-hover); }
+.terminal-action:disabled { opacity: 0.35; }
+.terminal-search { display: flex; align-items: center; gap: 2px; }
+.terminal-search input { width: 180px; padding: 1px 6px; font-size: 12px; }
+.terminal-search input.not-found { outline: 1px solid var(--error, #e06c75); }
+.terminal-action { display: inline-flex; align-items: center; }
