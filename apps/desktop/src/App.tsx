@@ -11,6 +11,8 @@ import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
 import { InputBox } from "./components/InputBox";
 import { ReferencesView } from "./components/ReferencesView";
+import { DebugView } from "./components/DebugView";
+import { debugStatus } from "./lib/debug";
 import { references } from "./lib/lsp";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
@@ -56,6 +58,13 @@ export function App() {
                 <span class="badge">{repo()!.files.length}</span>
               </Show>
             </button>
+            <button
+              classList={{ on: sidebarView() === "debug", debugging: debugStatus() !== "inactive" }}
+              onClick={() => showSidebar("debug")}
+              title="Débogage (Ctrl+Shift+D)"
+            >
+              Débog.
+            </button>
             <Show when={references()}>
               <button classList={{ on: sidebarView() === "refs" }} onClick={() => showSidebar("refs")} title="Références (Maj+F12)">
                 Réf.
@@ -86,6 +95,9 @@ export function App() {
           </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "git" }}>
             <SourceControl />
+          </div>
+          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "debug" }}>
+            <DebugView />
           </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
             <ReferencesView />

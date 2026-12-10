@@ -3,6 +3,17 @@ import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget, showGitDiff } from "../components/DiffView";
 import { claudeChanges } from "./claude";
+import {
+  continueExecution,
+  debugStatus,
+  pauseExecution,
+  startDebugging,
+  stepInto,
+  stepOut,
+  stepOver,
+  stopDebugging,
+  toggleBreakpoint,
+} from "./debug";
 import { selectionPrompt } from "./claudeLogic";
 import { extensionOf } from "./languages";
 import { relativeTo } from "./paths";
@@ -83,6 +94,7 @@ export interface Command {
 
 const ctrl = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey;
 const key = (e: KeyboardEvent, k: string, shift = false) => ctrl(e) && e.shiftKey === shift && e.key.toLowerCase() === k;
+const fkey = (e: KeyboardEvent, k: string, shift = false) => e.key === k && e.shiftKey === shift && !e.ctrlKey && !e.altKey && !e.metaKey;
 
 export const commands: Command[] = [
   { id: "file.open", title: "Fichier : ouvrir un dossier…", keys: "Ctrl+O", matches: (e) => key(e, "o"), run: () => void pickFolder() },
@@ -243,6 +255,29 @@ export const commands: Command[] = [
     title: "Claude : revoir les modifications de Claude",
     run: () => (claudeChanges.length ? setDiffTarget({ kind: "claude", path: claudeChanges[0] }) : setError("Aucune modification de Claude à revoir.")),
   },
+  {
+    id: "debug.start",
+    title: "Débogage : démarrer / continuer",
+    keys: "F5",
+    matches: (e) => fkey(e, "F5"),
+    run: () => void (debugStatus() === "stopped" ? continueExecution() : startDebugging()),
+  },
+  { id: "debug.stop", title: "Débogage : arrêter", keys: "Maj+F5", matches: (e) => fkey(e, "F5", true), run: () => void stopDebugging() },
+  { id: "debug.pause", title: "Débogage : pause", keys: "F6", matches: (e) => fkey(e, "F6"), run: () => void pauseExecution() },
+  { id: "debug.stepOver", title: "Débogage : pas à pas principal", keys: "F10", matches: (e) => fkey(e, "F10"), run: () => void stepOver() },
+  { id: "debug.stepInto", title: "Débogage : pas à pas détaillé", keys: "F11", matches: (e) => fkey(e, "F11"), run: () => void stepInto() },
+  { id: "debug.stepOut", title: "Débogage : pas à pas sortant", keys: "Maj+F11", matches: (e) => fkey(e, "F11", true), run: () => void stepOut() },
+  {
+    id: "debug.toggleBreakpoint",
+    title: "Débogage : basculer le point d'arrêt",
+    keys: "F9",
+    matches: (e) => fkey(e, "F9"),
+    run: () => {
+      const snap = editorSnapshot();
+      if (snap) toggleBreakpoint(snap.path, snap.cursor.line);
+    },
+  },
+  { id: "view.debug", title: "Affichage : débogage", keys: "Ctrl+Shift+D", matches: (e) => key(e, "d", true), run: () => showSidebar("debug") },
   { id: "view.claude", title: "Affichage : afficher/masquer Claude", keys: "Ctrl+Shift+A", matches: (e) => key(e, "a", true), run: () => setClaudeVisible(!claudeVisible()) },
 ];
 

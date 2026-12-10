@@ -5,6 +5,7 @@ import { fuzzy, rank } from "./fuzzy";
 import { baseName, norm, parentOf, resolveRelative } from "./paths";
 import { chainAt } from "./symbols";
 import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
+import { adapterFor, dapError, toggleLine } from "./debugLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -191,5 +192,23 @@ describe("Claude", () => {
     const p = selectionPrompt("src/a.md", 3, 5, "md", "```js\nx\n```");
     expect(p.startsWith("Dans `src/a.md` (lignes 3-5) :\n````md\n")).toBe(true);
     expect(diagnosticPrompt("a.rs", 7, "type incompatible", "rustc")).toContain("ligne 7 (rustc)");
+  });
+});
+
+describe("Débogueur", () => {
+  it("bascule un point d'arrêt en gardant les lignes triées", () => {
+    expect(toggleLine([3, 10], 7)).toEqual([3, 7, 10]);
+    expect(toggleLine([3, 7, 10], 7)).toEqual([3, 10]);
+  });
+
+  it("choisit l'adaptateur d'après l'extension et prépare launch", () => {
+    expect(adapterFor("C:\p\main.PY")?.type).toBe("python");
+    expect(adapterFor("a.rs")).toBeUndefined();
+    expect(adapterFor("/p/main.py")!.launch("/p/main.py", "/p")).toMatchObject({ request: "launch", program: "/p/main.py", cwd: "/p" });
+  });
+
+  it("formate les erreurs DAP", () => {
+    expect(dapError({ body: { error: { format: "Fichier {f} introuvable", variables: { f: "a.py" } } } })).toBe("Fichier a.py introuvable");
+    expect(dapError({ message: "échec" })).toBe("échec");
   });
 });

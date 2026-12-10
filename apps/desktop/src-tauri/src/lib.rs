@@ -2,6 +2,7 @@ use tauri::Manager;
 mod claude;
 mod fs;
 mod git;
+mod dap;
 mod lsp;
 mod system;
 mod terminal;
@@ -27,6 +28,7 @@ pub fn run() {
         .manage(fs::WatchState::default())
         .manage(terminal::Terminals::default())
         .manage(lsp::LspServers::default())
+        .manage(dap::DapSessions::default())
         .manage(system::Probe::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
@@ -56,6 +58,9 @@ pub fn run() {
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
+            dap::dap_start,
+            dap::dap_send,
+            dap::dap_stop,
             terminal::term_spawn,
             terminal::term_write,
             terminal::term_resize,
@@ -73,6 +78,7 @@ pub fn run() {
             // Sous Windows, les processus enfants survivent au parent : on arrête les serveurs de langage.
             if let tauri::RunEvent::Exit = event {
                 app.state::<lsp::LspServers>().stop_all();
+                app.state::<dap::DapSessions>().stop_all();
             }
         });
 }

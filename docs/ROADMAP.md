@@ -86,6 +86,8 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Contexte (jetons) et coût de la session dans la barre d'état
 
 ## Lot F — Plateforme
-- [ ] Débogueur (Debug Adapter Protocol)
+- [x] Débogueur (Debug Adapter Protocol) : Python via debugpy — points d'arrêt dans la marge (F9),
+      F5 / F10 / F11 / Maj+F11 / Maj+F5, pile d'appels, variables dépliables, console d'évaluation
+- [ ] Autres adaptateurs : PHP (Xdebug), Node (js-debug), Rust (CodeLLDB) ; launch.json
 - [ ] Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM (wasmtime + WIT)
 - [ ] Installeurs signés et mise à jour automatique (tauri-plugin-updater)
