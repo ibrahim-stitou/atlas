@@ -2,16 +2,20 @@
 // - « head » : version HEAD (gauche) et fichier sur disque (droite), en lecture seule ;
 // - « proposed » : écriture que Claude demande l'autorisation de faire (disque ↔ proposition) ;
 // - « claude » : fichier d'avant Claude ↔ fichier actuel, chaque bloc pouvant être annulé ;
-// - « history » : version de l'historique local ↔ texte actuel (onglet ou disque), restaurable.
+// - « history » : version de l'historique local ↔ texte actuel (onglet ou disque), restaurable ;
+// - « revs » : deux révisions Git d'un fichier (commit, pull request) ;
+// - « stage » : index ↔ arbre de travail, chaque bloc pouvant être indexé seul ;
+// - « unstage » : HEAD ↔ index, chaque bloc pouvant être désindexé seul.
 import { MergeView } from "@codemirror/merge";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView, highlightActiveLine, lineNumbers } from "@codemirror/view";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { decide, keepChange, originalOf, permissions, proposal, revertChange } from "../lib/claude";
+import { refreshGit, repo } from "../lib/git";
 import { fs, git, localHistory } from "../lib/ipc";
 import { loadLanguage } from "../lib/languages";
-import { baseName, norm } from "../lib/paths";
+import { baseName, norm, relativeTo } from "../lib/paths";
 import { settings } from "../lib/settings";
 import { detectEol, normalizeEol } from "../lib/text";
 import { activeTheme, editorTheme } from "../lib/theme";
@@ -21,7 +25,10 @@ export type DiffSpec =
   | { kind: "head"; path: string }
   | { kind: "claude"; path: string }
   | { kind: "proposed"; path: string; request: string }
-  | { kind: "history"; path: string; id: string; label: string };
+  | { kind: "history"; path: string; id: string; label: string }
+  | { kind: "revs"; path: string; rel: string; oldRel?: string; a: string | null; b: string | null; label: string }
+  | { kind: "stage"; path: string }
+  | { kind: "unstage"; path: string };
 
 /** Diff affiché, ou null. */
 export const [diffTarget, setDiffTarget] = createSignal<DiffSpec | null>(null);
@@ -34,6 +41,9 @@ const LABELS = {
   proposed: "Modification proposée par Claude",
   claude: "Avant Claude ↔ maintenant",
   history: "Historique local",
+  revs: "",
+  stage: "Index ↔ arbre de travail",
+  unstage: "HEAD ↔ index",
 };
 
 /** Ouvre le fichier et remplace son contenu par `text`, en une modification annulable. */
@@ -72,6 +82,20 @@ export function DiffView() {
       const [old, current] = await Promise.all([localHistory.read(spec.path, spec.id), fileText(spec.path).catch(() => "")]);
       return { a: old, b: current };
     }
+    if (spec.kind === "revs") {
+      const root = repo()?.root ?? "";
+      const read = (rev: string | null, rel: string) => (rev === null ? Promise.resolve(null) : git.showText(root, rev, rel).catch(() => null));
+      const [a, b] = await Promise.all([read(spec.a, spec.oldRel ?? spec.rel), read(spec.b, spec.rel)]);
+      return { a, b: b ?? "" };
+    }
+    if (spec.kind === "stage" || spec.kind === "unstage") {
+      const root = repo()?.root ?? "";
+      const rel = relativeTo(root, spec.path);
+      const index = await git.showText(root, "", rel).catch(() => null);
+      if (spec.kind === "stage") return { a: index, b: await fs.readFile(spec.path).catch(() => ""), raw: index ?? "" };
+      const head = await git.showText(root, "HEAD", rel).catch(() => null);
+      return { a: head, b: index ?? "", raw: index ?? "" };
+    }
     if (spec.kind === "proposed") {
       const p = await proposal(spec.request);
       return p && { a: p.before, b: p.after };
@@ -96,6 +120,32 @@ export function DiffView() {
         setError(String(e));
       }
     }, 150);
+  }
+
+  /** Indexation partielle : le côté « index » modifié par un bloc est écrit dans l'index. */
+  function scheduleStage(path: string, side: "a" | "b", eol: string) {
+    clearTimeout(writeTimer);
+    writeTimer = window.setTimeout(async () => {
+      const r = repo();
+      if (!view || !r) return;
+      const text = view[side].state.doc.toString();
+      try {
+        await git.stageContent(r.root, relativeTo(r.root, path), eol === "\n" ? text : text.replace(/\n/g, eol));
+        refreshGit();
+        updateStats();
+      } catch (e) {
+        setError(String(e));
+      }
+    }, 150);
+  }
+
+  function updateStats() {
+    const spec = diffTarget();
+    if (!view || !spec) return;
+    const n = view.chunks.length;
+    const blocks = `${n} bloc${n > 1 ? "s" : ""} modifié${n > 1 ? "s" : ""}`;
+    if (spec.kind === "stage") return setStats(n ? `${blocks} non indexé${n > 1 ? "s" : ""} · « Indexer » sur un bloc` : "tout est indexé");
+    if (spec.kind === "unstage") return setStats(n ? `${blocks} indexé${n > 1 ? "s" : ""} · « Désindexer » sur un bloc` : "rien d'indexé");
   }
 
   // Thème changé (ou essayé) pendant que la comparaison est affichée.
@@ -135,19 +185,29 @@ export function DiffView() {
         const eol = detectEol(texts.raw ?? "");
         const b: Extension[] = reviewing
           ? [...base, EditorView.updateListener.of((u) => u.docChanged && scheduleWrite(spec.path, eol))]
-          : base;
+          : spec.kind === "unstage"
+            ? [...base, EditorView.updateListener.of((u) => u.docChanged && scheduleStage(spec.path, "b", eol))]
+            : base;
+        const a: Extension[] =
+          spec.kind === "stage" ? [...base, EditorView.updateListener.of((u) => u.docChanged && scheduleStage(spec.path, "a", eol))] : base;
+        const button = (label: string) => () =>
+          Object.assign(document.createElement("button"), { className: "cm-stage-chunk", textContent: label, title: label });
         view = new MergeView({
-          a: { doc: normalizeEol(texts.a ?? ""), extensions: base },
+          a: { doc: normalizeEol(texts.a ?? ""), extensions: a },
           b: { doc: normalizeEol(texts.b), extensions: b },
           parent: host,
           gutter: true,
           highlightChanges: true,
           collapseUnchanged: { margin: 3, minSize: 8 },
           ...(reviewing && !dirty ? { revertControls: "a-to-b" as const } : {}),
+          ...(spec.kind === "stage" ? { revertControls: "b-to-a" as const, renderRevertControl: button("Indexer") } : {}),
+          ...(spec.kind === "unstage" ? { revertControls: "a-to-b" as const, renderRevertControl: button("Désindexer") } : {}),
         });
+        if (spec.kind === "stage" || spec.kind === "unstage") return updateStats();
         const n = view.chunks.length;
         const blocks = `${n} bloc${n > 1 ? "s" : ""} modifié${n > 1 ? "s" : ""}`;
         if (spec.kind === "history") return setStats(`version ${spec.label} ↔ maintenant · ${n ? blocks : "identique"}`);
+        if (spec.kind === "revs") return setStats(`${spec.label} · ${texts.a === null ? "ajouté" : spec.b === null ? "supprimé" : blocks}`);
         setStats(texts.a === null ? "nouveau fichier" : dirty ? `${blocks} · enregistrez l'onglet pour annuler par bloc` : blocks);
       } catch (e) {
         setError(String(e));
@@ -163,7 +223,10 @@ export function DiffView() {
   });
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && diffTarget()) close();
+    if (e.key === "Escape" && diffTarget() && !e.defaultPrevented) {
+      e.preventDefault();
+      close();
+    }
   };
   window.addEventListener("keydown", onKey);
   onCleanup(() => window.removeEventListener("keydown", onKey));
@@ -179,7 +242,7 @@ export function DiffView() {
         {(spec) => (
           <header class="diff-header">
             <span class="diff-title" title={spec().path}>
-              {baseName(spec().path)} <span class="muted">{LABELS[spec().kind]} · {stats()}</span>
+              {baseName(spec().path)} <span class="muted">{[LABELS[spec().kind], stats()].filter(Boolean).join(" · ")}</span>
             </span>
             <span class="spacer" />
             <Show when={requestOf()}>

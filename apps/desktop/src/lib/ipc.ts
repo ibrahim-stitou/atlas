@@ -202,6 +202,58 @@ export interface RepoStatus {
   ahead: number;
   behind: number;
   files: GitFile[];
+  /** Opération interrompue par des conflits. */
+  operation: "merge" | "rebase" | "cherry-pick" | "revert" | null;
+}
+
+export interface GitCommit {
+  hash: string;
+  parents: string[];
+  author: string;
+  email: string;
+  /** Secondes depuis l'époque Unix. */
+  time: number;
+  refs: string[];
+  subject: string;
+}
+
+export interface ChangedFile {
+  status: string;
+  path: string;
+  from: string | null;
+}
+
+export interface CommitDetail {
+  message: string;
+  committer: string;
+  commitTime: number;
+  base: string | null;
+  files: ChangedFile[];
+}
+
+export interface BlameCommit {
+  hash: string;
+  author: string;
+  email: string;
+  time: number;
+  summary: string;
+}
+export interface Blame {
+  commits: BlameCommit[];
+  /** Indice dans `commits` de chaque ligne (à partir de 0). */
+  lines: number[];
+}
+
+export interface ConflictSides {
+  base: string | null;
+  ours: string | null;
+  theirs: string | null;
+}
+
+export interface Stash {
+  index: number;
+  message: string;
+  time: number;
 }
 
 export interface PendingChanges {
@@ -224,4 +276,38 @@ export const git = {
   sync: (root: string, action: "push" | "pull" | "fetch") => invoke<string>("git_sync", { root, action }),
   branches: (root: string) => invoke<string[]>("git_branches", { root }),
   switchBranch: (root: string, branch: string, create = false) => invoke<void>("git_switch", { root, branch, create }),
+  log: (root: string, query: { skip?: number; limit: number; path?: string | null; all?: boolean }) =>
+    invoke<GitCommit[]>("git_log", { root, query }),
+  commitDetail: (root: string, hash: string) => invoke<CommitDetail>("git_commit_detail", { root, hash }),
+  diffFiles: (root: string, from: string, to: string) => invoke<ChangedFile[]>("git_diff_files", { root, from, to }),
+  /** Fichier (relatif à la racine) à une révision ; "" : l'index ; ":2" / ":3" : côtés d'un conflit. */
+  showText: (root: string, rev: string, path: string) => invoke<string | null>("git_show_text", { root, rev, path }),
+  blame: (root: string, path: string, contents: string) => invoke<Blame>("git_blame", { root, path, contents }),
+  stageContent: (root: string, path: string, content: string) => invoke<void>("git_stage_content", { root, path, content }),
+  conflictSides: (root: string, path: string) => invoke<ConflictSides>("git_conflict_sides", { root, path }),
+  resolveSide: (root: string, path: string, side: "ours" | "theirs") => invoke<void>("git_resolve_side", { root, path, side }),
+  operation: (root: string, action: "continue" | "abort") => invoke<string>("git_operation", { root, action }),
+  stashes: (root: string) => invoke<Stash[]>("git_stashes", { root }),
+  stashPush: (root: string, message: string, untracked: boolean) => invoke<string>("git_stash_push", { root, message, untracked }),
+  stashAction: (root: string, action: "apply" | "pop" | "drop", index: number) => invoke<string>("git_stash_action", { root, action, index }),
+  tags: (root: string) => invoke<string[]>("git_tags", { root }),
+  tagCreate: (root: string, name: string, message = "", rev = "") => invoke<string>("git_tag_create", { root, name, message, rev }),
+  tagDelete: (root: string, name: string) => invoke<string>("git_tag_delete", { root, name }),
+  pushTags: (root: string) => invoke<string>("git_push_tags", { root }),
+  remoteBranches: (root: string) => invoke<string[]>("git_remote_branches", { root }),
+  branchDelete: (root: string, name: string, force = false) => invoke<string>("git_branch_delete", { root, name, force }),
+  branchAt: (root: string, name: string, rev: string) => invoke<string>("git_branch_at", { root, name, rev }),
+  integrate: (root: string, action: "merge" | "rebase" | "cherry-pick" | "revert", rev: string) =>
+    invoke<string>("git_integrate", { root, action, rev }),
+};
+
+/** Pull requests GitHub (outil `gh`) : réponses JSON brutes. */
+export const github = {
+  prList: (root: string, state = "open") => invoke<string>("gh_pr_list", { root, state }).then((j) => JSON.parse(j)),
+  prView: (root: string, number: number) => invoke<string>("gh_pr_view", { root, number }).then((j) => JSON.parse(j)),
+  prFetch: (root: string, number: number, base: string) => invoke<{ head: string; base: string }>("gh_pr_fetch", { root, number, base }),
+  prComment: (root: string, number: number, body: string) => invoke<string>("gh_pr_comment", { root, number, body }),
+  prReview: (root: string, number: number, event: "approve" | "request-changes" | "comment", body: string) =>
+    invoke<string>("gh_pr_review", { root, number, event, body }),
+  prCheckout: (root: string, number: number) => invoke<string>("gh_pr_checkout", { root, number }),
 };

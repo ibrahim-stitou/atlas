@@ -39,6 +39,7 @@ export interface Settings {
   "files.insertFinalNewline": boolean;
   "files.localHistory": boolean;
   "files.localHistoryMax": number;
+  "git.inlineBlame": boolean;
   "terminal.fontSize": number;
   "terminal.fontFamily": string;
   "terminal.cursorBlink": boolean;
@@ -94,6 +95,7 @@ export const DEFAULTS: Settings = {
   "files.insertFinalNewline": false,
   "files.localHistory": true,
   "files.localHistoryMax": 50,
+  "git.inlineBlame": true,
   "terminal.fontSize": 13,
   "terminal.fontFamily": "",
   "terminal.cursorBlink": true,

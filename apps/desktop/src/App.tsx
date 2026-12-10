@@ -9,6 +9,9 @@ import { ContextMenu } from "./components/ContextMenu";
 import { CommandPalette } from "./components/CommandPalette";
 import { Breadcrumbs } from "./components/Breadcrumbs";
 import { DiffView } from "./components/DiffView";
+import { MergeEditor } from "./components/MergeEditor";
+import { GitLogView } from "./components/GitLogView";
+import { PullRequestsView } from "./components/PullRequestsView";
 import { SecondaryPane } from "./components/SecondaryPane";
 import { SettingsView } from "./components/SettingsView";
 import { Explorer } from "./components/Explorer";
@@ -109,6 +112,9 @@ export function App() {
           <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
           <SecondaryPane />
           <DiffView />
+          <GitLogView />
+          <PullRequestsView />
+          <MergeEditor />
           <SettingsView />
           <Show when={tabs.length === 0}>
             <div class="welcome">

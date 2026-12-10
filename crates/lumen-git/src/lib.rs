@@ -7,6 +7,11 @@ use std::process::{Command, Stdio};
 
 use serde::Serialize;
 
+pub mod blame;
+pub mod github;
+pub mod log;
+pub mod ops;
+
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
     #[error("git est introuvable : installez Git et ajoutez-le au PATH")]
@@ -41,9 +46,11 @@ pub struct RepoStatus {
     pub ahead: u32,
     pub behind: u32,
     pub files: Vec<FileChange>,
+    /// Opération interrompue : `merge`, `rebase`, `cherry-pick` ou `revert`.
+    pub operation: Option<String>,
 }
 
-fn git(dir: &Path) -> Command {
+pub(crate) fn git(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -58,7 +65,7 @@ fn git(dir: &Path) -> Command {
     cmd
 }
 
-fn run(mut cmd: Command) -> Result<Vec<u8>> {
+pub(crate) fn run(mut cmd: Command) -> Result<Vec<u8>> {
     let out = cmd.output().map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => GitError::Missing,
         _ => GitError::Io(e),
@@ -76,7 +83,7 @@ fn run(mut cmd: Command) -> Result<Vec<u8>> {
     }
 }
 
-fn text(bytes: Vec<u8>) -> String {
+pub(crate) fn text(bytes: Vec<u8>) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
@@ -100,6 +107,7 @@ pub fn status(dir: &Path) -> Result<Option<RepoStatus>> {
     cmd.args(["status", "--porcelain=v2", "--branch", "-z"]);
     let mut status = parse_status(&text(run(cmd)?));
     status.root = root.to_string_lossy().into_owned();
+    status.operation = ops::operation(&root);
     Ok(Some(status))
 }
 
@@ -200,13 +208,8 @@ pub fn discard(root: &Path, paths: &[String]) -> Result<()> {
     with_paths(root, &["restore", "--worktree"], paths)
 }
 
-/// Commit avec le message lu sur l'entrée standard (multiligne, sans échappement).
-pub fn commit(root: &Path, message: &str, amend: bool) -> Result<String> {
-    let mut cmd = git(root);
-    cmd.args(["commit", "--file=-"]);
-    if amend {
-        cmd.arg("--amend");
-    }
+/// Exécute la commande avec `input` sur l'entrée standard.
+pub(crate) fn run_input(mut cmd: Command, input: &[u8]) -> Result<Vec<u8>> {
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -214,18 +217,16 @@ pub fn commit(root: &Path, message: &str, amend: bool) -> Result<String> {
         std::io::ErrorKind::NotFound => GitError::Missing,
         _ => GitError::Io(e),
     })?;
-    child
-        .stdin
-        .take()
-        .expect("stdin")
-        .write_all(message.as_bytes())?;
+    let mut stdin = child.stdin.take().expect("stdin");
+    // Écriture dans un fil à part : une grosse entrée ne bloque pas la lecture de la sortie.
+    let data = input.to_vec();
+    let writer = std::thread::spawn(move || {
+        let _ = stdin.write_all(&data);
+    });
     let out = child.wait_with_output()?;
+    let _ = writer.join();
     if out.status.success() {
-        Ok(text(out.stdout)
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .to_owned())
+        Ok(out.stdout)
     } else {
         let err = text(out.stderr);
         let msg = if err.trim().is_empty() {
@@ -235,6 +236,20 @@ pub fn commit(root: &Path, message: &str, amend: bool) -> Result<String> {
         };
         Err(GitError::Failed(msg.trim().to_owned()))
     }
+}
+
+/// Commit avec le message lu sur l'entrée standard (multiligne, sans échappement).
+pub fn commit(root: &Path, message: &str, amend: bool) -> Result<String> {
+    let mut cmd = git(root);
+    cmd.args(["commit", "--file=-"]);
+    if amend {
+        cmd.arg("--amend");
+    }
+    Ok(text(run_input(cmd, message.as_bytes())?)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned())
 }
 
 /// `push`, `pull` ou `fetch` ; publie la branche si elle n'a pas encore d'amont.
@@ -296,7 +311,7 @@ pub struct PendingChanges {
     pub recent: Vec<String>,
 }
 
-fn output(root: &Path, args: &[&str]) -> String {
+pub(crate) fn output(root: &Path, args: &[&str]) -> String {
     let mut cmd = git(root);
     cmd.args(args);
     run(cmd).map(text).unwrap_or_default()

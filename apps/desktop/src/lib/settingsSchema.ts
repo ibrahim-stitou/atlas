@@ -25,6 +25,7 @@ export const CATEGORIES = [
   { id: "editor", label: "Éditeur" },
   { id: "files", label: "Fichiers" },
   { id: "terminal", label: "Terminal" },
+  { id: "git", label: "Git" },
   { id: "languages", label: "Langages" },
   { id: "claude", label: "Claude" },
   { id: "window", label: "Fenêtre" },
@@ -142,6 +143,14 @@ export const SCHEMA: SettingSpec[] = [
     label: "Versions gardées par fichier",
     description: "Les plus anciennes sont supprimées au-delà.",
     control: { type: "number", min: 1, max: 500 },
+  },
+  // Git
+  {
+    key: "git.inlineBlame",
+    category: "git",
+    label: "Blame en ligne",
+    description: "Affiche en fin de ligne courante l'auteur, la date et le message du dernier commit qui l'a modifiée.",
+    control: bool,
   },
   // Terminal
   { key: "terminal.fontSize", category: "terminal", label: "Taille du texte", description: "Taille de la police du terminal.", control: { type: "number", min: 8, max: 32, unit: "px" } },

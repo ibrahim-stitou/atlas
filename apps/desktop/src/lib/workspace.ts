@@ -434,8 +434,16 @@ export async function openSettingsFile() {
   }
 }
 
+/** Chemin de l'onglet déjà ouvert sur ce fichier (séparateurs ou casse différents), sinon `path`. */
+export function tabPathOf(path: string): string {
+  if (docs.has(path)) return path;
+  const key = norm(path).toLowerCase();
+  return tabs.find((t) => norm(t.path).toLowerCase() === key)?.path ?? path;
+}
+
 export async function openFile(path: string, at?: { line: number; column?: number }) {
   setError(null);
+  path = tabPathOf(path);
   if (!docs.has(path)) {
     let text: string;
     try {

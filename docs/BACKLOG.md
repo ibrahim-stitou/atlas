@@ -96,12 +96,12 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | M | Conflits de fusion : vue à 3 panneaux, accepter le nôtre, le leur ou les deux |
-| P1 | M | Blame en ligne sur la ligne courante, blame du fichier |
-| P1 | L | Historique et graphe des commits ; diff d'un commit |
-| P1 | M | Indexation partielle bloc par bloc depuis le diff |
-| P1 | S | Stash, tags, création et suppression de branches, rebase simple |
-| P2 | L | Pull requests GitHub : liste, revue, commentaires |
+| ✅ P0 | M | Conflits de fusion : vue à 3 panneaux, accepter le nôtre, le leur ou les deux |
+| ✅ P1 | M | Blame en ligne sur la ligne courante, blame du fichier |
+| ✅ P1 | L | Historique et graphe des commits ; diff d'un commit |
+| ✅ P1 | M | Indexation partielle bloc par bloc depuis le diff |
+| ✅ P1 | S | Stash, tags, création et suppression de branches, rebase simple |
+| ✅ P2 | L | Pull requests GitHub : liste, revue, commentaires |
 
 ## 6. Terminal et tâches
 

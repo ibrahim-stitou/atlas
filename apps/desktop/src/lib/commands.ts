@@ -19,6 +19,22 @@ import { selectionPrompt } from "./claudeLogic";
 import { extensionOf } from "./languages";
 import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
+import { openFileHistory, openGitLog } from "./gitLog";
+import { toggleFileBlame } from "./blame";
+import { resolveAt, setMergeTarget } from "./conflicts";
+import {
+  abortOperation,
+  continueOperation,
+  createTag,
+  deleteBranch,
+  deleteTag,
+  mergeBranch,
+  pickStash,
+  pushTags,
+  rebaseBranch,
+  stashPush,
+} from "./gitOps";
+import { openPullRequests } from "./pullRequests";
 import { openLintPanel } from "@codemirror/lint";
 import {
   diagnostics,
@@ -330,6 +346,34 @@ export const commands: Command[] = [
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },
   { id: "git.fetch", title: "Git : fetch", run: () => void sync("fetch") },
+  { id: "git.log", title: "Git : historique des commits (graphe)", keys: "Maj+Alt+G", matches: (e) => alt(e, "KeyG", true), run: () => openGitLog() },
+  { id: "git.fileHistory", title: "Git : historique du fichier actif", run: openFileHistory },
+  { id: "git.blameFile", title: "Git : blame du fichier (annotation en marge)", run: toggleFileBlame },
+  {
+    id: "git.inlineBlame",
+    title: "Git : afficher ou masquer le blame en ligne",
+    run: () => void updateSetting("git.inlineBlame", !settings["git.inlineBlame"]),
+  },
+  { id: "git.stageDiff", title: "Git : indexer par blocs (fichier actif)", run: () => withActive((path) => setDiffTarget({ kind: "stage", path })) },
+  { id: "git.unstageDiff", title: "Git : désindexer par blocs (fichier actif)", run: () => withActive((path) => setDiffTarget({ kind: "unstage", path })) },
+  { id: "git.acceptOurs", title: "Git : conflit au curseur, garder le nôtre", run: () => withView((v) => void resolveAt(v, v.state.selection.main.head, "ours")) },
+  { id: "git.acceptTheirs", title: "Git : conflit au curseur, garder le leur", run: () => withView((v) => void resolveAt(v, v.state.selection.main.head, "theirs")) },
+  { id: "git.acceptBoth", title: "Git : conflit au curseur, garder les deux", run: () => withView((v) => void resolveAt(v, v.state.selection.main.head, "both")) },
+  { id: "git.mergeEditor", title: "Git : vue de fusion à trois panneaux (fichier actif)", run: () => withActive((path) => setMergeTarget(path)) },
+  { id: "git.continue", title: "Git : continuer la fusion, le rebase ou le cherry-pick", run: () => void continueOperation() },
+  { id: "git.abort", title: "Git : abandonner la fusion, le rebase ou le cherry-pick", run: () => void abortOperation() },
+  { id: "git.stash", title: "Git : remiser les modifications", run: () => void stashPush(false) },
+  { id: "git.stashUntracked", title: "Git : remiser, fichiers non suivis compris", run: () => void stashPush(true) },
+  { id: "git.stashApply", title: "Git : appliquer une remise…", run: () => pickStash("apply") },
+  { id: "git.stashPop", title: "Git : appliquer et supprimer une remise…", run: () => pickStash("pop") },
+  { id: "git.stashDrop", title: "Git : supprimer une remise…", run: () => pickStash("drop") },
+  { id: "git.deleteBranch", title: "Git : supprimer une branche…", run: () => void deleteBranch() },
+  { id: "git.merge", title: "Git : fusionner une branche dans la branche actuelle…", run: () => void mergeBranch() },
+  { id: "git.rebase", title: "Git : rebaser la branche actuelle sur…", run: () => void rebaseBranch() },
+  { id: "git.tag", title: "Git : créer une étiquette…", run: () => void createTag() },
+  { id: "git.deleteTag", title: "Git : supprimer une étiquette…", run: () => void deleteTag() },
+  { id: "git.pushTags", title: "Git : publier les étiquettes", run: () => void pushTags() },
+  { id: "git.pullRequests", title: "GitHub : pull requests", run: openPullRequests },
   {
     id: "claude.ask",
     title: "Claude : demander à propos de la sélection",
