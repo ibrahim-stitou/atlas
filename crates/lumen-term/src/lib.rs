@@ -343,8 +343,10 @@ mod tests {
                     term.write("\x1b[1;1R").unwrap();
                 }
                 seen.push_str(&s);
-                // La commande est renvoyée en écho : on attend aussi sa sortie.
-                if seen.matches("lumen-ok").count() >= 2 {
+                // La commande est renvoyée en écho : on attend aussi sa sortie. Avec une longue
+                // invite (runners macOS), l'écho est coupé par le retour à la ligne
+                // (« echo lum\ren-ok ») : la sortie seule, en début de ligne, suffit alors.
+                if seen.matches("lumen-ok").count() >= 2 || seen.contains("\nlumen-ok") {
                     return;
                 }
             }
