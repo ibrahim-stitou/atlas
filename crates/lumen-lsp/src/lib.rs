@@ -12,6 +12,7 @@ pub struct Server {
     child: Child,
     stdin: Mutex<ChildStdin>,
     /// Lancé via un script `.cmd`/`.bat` : tuer `cmd.exe` laisserait le vrai serveur orphelin.
+    #[cfg_attr(not(windows), allow(dead_code))]
     batch: bool,
 }
 

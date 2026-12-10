@@ -1,36 +1,106 @@
+<div align="center">
+
+<img src="docs/assets/logo.png" alt="Logo Lumen" width="112" />
+
 # Lumen
 
-> Un IDE léger, pensé pour les développeurs qui travaillent avec Claude. — *Powered by Claude*
+**L'IDE léger et natif, pensé pour coder avec Claude.**
 
-Lumen est un éditeur de code de bureau construit sur **Tauri 2 (Rust)** et **SolidJS + CodeMirror 6**.
-Objectif : toutes les fonctions qu'on attend d'un IDE, une empreinte mémoire minimale,
-et une intégration profonde avec **Claude Code** (sessions, diffs, contexte de l'éditeur).
+Tout ce qu'on attend d'un IDE (LSP, terminal, Git, tests, débogage),
+dans une application native rapide, avec Claude intégré au cœur de l'éditeur.
+
+[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/lumen/releases/latest)
+[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/lumen/releases/latest)
+
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-natif-CE422B?logo=rust&logoColor=white)
+![SolidJS](https://img.shields.io/badge/SolidJS-CodeMirror%206-2C4F7C?logo=solid&logoColor=white)
+![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
+
+<img src="docs/assets/screenshot-debug.png" alt="Lumen pendant une session de débogage" width="900" />
+
+</div>
+
+---
 
 ## Pourquoi Lumen
 
-| | VS Code (Electron) | Lumen (Tauri) |
+Les IDE modernes embarquent un navigateur complet et un moteur Node.js. Lumen fait le choix inverse :
+un cœur **Rust**, la **WebView du système** et une interface **SolidJS** sans DOM virtuel.
+Résultat : une application qui démarre vite, consomme peu, et laisse la place à ce qui compte, votre code et Claude.
+
+| | IDE Electron classique | **Lumen** |
 |---|---|---|
-| RAM au repos | ~400–800 Mo | objectif **< 120 Mo** |
-| Moteur de rendu | Chromium embarqué | WebView système (WebView2 / WebKit) |
-| Cœur | Node.js | Rust natif |
-| Claude | extension | intégré : sessions, diffs, contexte |
+| Moteur de rendu | Chromium embarqué | WebView du système (WebView2 / WebKit) |
+| Cœur | Node.js | **Rust natif** |
+| Taille de l'installeur | ~100 Mo et plus | **~3 Mo** |
+| Claude | une extension parmi d'autres | **intégré** : sessions, diffs, contexte de l'éditeur |
 
-## Fonctionnalités (cible)
+## Fonctionnalités
 
-- Explorateur de fichiers, onglets, édition multi-curseurs, recherche/remplacement (ripgrep)
-- Coloration, repli, autocomplétion, diagnostics via **LSP**
-- Formatage à la sauvegarde (prettier, rustfmt, ruff, php-cs-fixer…)
-- Terminal intégré (ConPTY / PTY)
-- Git : statut, diff, commit, branches
-- **Extensions** : déclaratives (thèmes, grammaires, snippets, LSP) et **WASM isolées**
-- **Claude** : panneau de conversation, reprise des sessions Claude Code existantes,
-  revue des modifications en diff (accepter / refuser), contexte de l'éditeur (fichier, sélection, diagnostics)
+### ✨ Claude au cœur de l'éditeur
+- **Suggestions en ligne** (texte fantôme) et **modification en ligne** avec `Ctrl+K`
+- Panneau de conversation avec mentions `@fichier`, `@sélection`, `@problèmes`, `@terminal`, `@changements`
+- **Revue des modifications en diff** : accepter ou refuser chaque changement proposé
+- Reprise de vos sessions Claude Code, historique des conversations du projet
+- Message de commit généré, revue des changements avant commit, « Expliquer » et « Écrire les tests » au-dessus des fonctions
 
-## Authentification Claude
+### 🧠 Intelligence du code (LSP)
+- Complétion pendant la saisie, snippets, imports automatiques, aide aux paramètres
+- Indications en ligne (types, noms de paramètres), coloration sémantique
+- Aller à la définition, références, aperçu intégré, symbole dans le projet (`Ctrl+T`)
+- Refactorisations, hiérarchie d'appels et de types, vue Structure
+- Emmet, fermeture automatique des balises, formatage à la sauvegarde
 
-Lumen **ne manipule jamais vos identifiants Claude**. Il pilote le CLI `claude` installé
-et connecté par vous (`claude` puis `/login`), ou utilise une clé API de la Console
-(`ANTHROPIC_API_KEY`). Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
+### 🐞 Débogage
+- Python (debugpy), PHP (Xdebug, y compris Laravel en Docker), Node.js / TypeScript et Rust
+- `launch.json` compatible VS Code, points d'arrêt conditionnels, logpoints, arrêt sur exception
+- Expressions surveillées, valeur au survol, modification des variables
+- Barre de débogage flottante
+
+### 🌿 Git et GitHub
+- Statut, diff, indexation bloc par bloc, commit, branches, stash, tags, rebase
+- Résolution des conflits en vue à trois panneaux, blame en ligne, graphe des commits
+- Pull requests GitHub : liste, revue, commentaires
+
+### 🖥️ Terminal, tâches et tests
+- Terminaux en onglets et découpés, profils PowerShell, Git Bash, WSL, cmd
+- Tâches npm, composer, cargo, artisan et `docker compose` détectées automatiquement
+- Explorateur de tests (pytest, PHPUnit/Pest, vitest/jest, cargo test), couverture dans la marge
+
+### 🎨 Une interface soignée
+- Thèmes (sombre, clair, contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized) et thèmes d'icônes
+- Palette de commandes, panneaux redimensionnables, zoom, notifications
+- Interface en **français** ou en **anglais**, changement sans redémarrage
+
+<div align="center">
+<img src="docs/assets/screenshot-editor.png" alt="L'éditeur Lumen : actions Claude au-dessus des fonctions, blame en ligne, panneau Claude" width="900" />
+</div>
+
+## Installation
+
+Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/lumen/releases/latest)**.
+
+| Système | Fichier | Configuration requise |
+|---|---|---|
+| **Windows** | `Lumen_x.y.z_x64-setup.exe` (recommandé) ou `.msi` | Windows 10 ou 11, 64 bits |
+| **macOS** | `Lumen_x.y.z_universal.dmg` | macOS 11 Big Sur ou plus récent, Apple Silicon ou Intel |
+
+> [!NOTE]
+> Les installeurs ne sont pas encore signés. Au premier lancement :
+> - **Windows** : si SmartScreen s'affiche, cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
+> - **macOS** : ouvrez *Réglages système → Confidentialité et sécurité* et cliquez sur *Ouvrir quand même*.
+
+### Premiers pas
+1. Installez et connectez [Claude Code](https://code.claude.com) (`claude`, puis `/login`).
+2. Lancez Lumen et ouvrez un dossier.
+3. Installez les serveurs de langage dont vous avez besoin (pyright, intelephense, typescript-language-server, rust-analyzer…) : Lumen les trouve dans votre `PATH`.
+
+## Vos identifiants restent chez vous
+
+Lumen **ne manipule jamais vos identifiants Claude**. Il pilote le CLI `claude` que vous avez installé
+et connecté vous-même, ou utilise une clé API de la Console (`ANTHROPIC_API_KEY`).
+Rien n'est stocké par Lumen. Détails dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
 
 ## Développement
 
@@ -38,19 +108,40 @@ Prérequis : Node ≥ 20, pnpm, Rust stable (MSVC sous Windows), [Claude Code](h
 
 ```bash
 pnpm install
-pnpm dev        # lance l'app Tauri en mode développement
-pnpm build      # construit l'installeur
+pnpm dev        # lance l'application en mode développement
+pnpm build      # construit les installeurs de votre système
 cargo test      # tests du cœur Rust
+pnpm test       # tests de l'interface
 ```
 
-## Structure
+### Publier une version
+
+Les installeurs Windows et macOS sont construits par GitHub Actions ([release.yml](.github/workflows/release.yml)).
+Mettez à jour la version dans `apps/desktop/src-tauri/tauri.conf.json`, puis :
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Une release en brouillon est créée avec les installeurs. Relisez-la, puis publiez-la.
+
+### Structure
 
 ```
-apps/desktop/          application Tauri (UI SolidJS + src-tauri)
+apps/desktop/          application Tauri (interface SolidJS + src-tauri)
 crates/lumen-core/     système de fichiers, recherche (ripgrep), surveillance du disque
 crates/lumen-claude/   pilotage du CLI Claude Code, lecture des sessions
 crates/lumen-term/     terminal intégré (pseudo-terminal natif)
-docs/                  architecture, feuille de route
+crates/lumen-lsp/      transport des serveurs de langage
+crates/lumen-git/      Git et GitHub
+docs/                  architecture, feuille de route, backlog
 ```
 
-Lumen est un projet indépendant, non affilié à Anthropic. « Claude » est une marque d'Anthropic.
+Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md) · Backlog détaillé : [docs/BACKLOG.md](docs/BACKLOG.md)
+
+---
+
+<div align="center">
+<sub>Lumen est un projet indépendant, non affilié à Anthropic. « Claude » est une marque d'Anthropic.</sub>
+</div>

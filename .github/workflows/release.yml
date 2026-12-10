@@ -1,0 +1,59 @@
+name: Release
+
+# Construit les installeurs Windows et macOS et les joint à une release GitHub en brouillon.
+# Déclenchement : pousser un tag `v*` (ex. `git tag v0.1.0 && git push origin v0.1.0`)
+# ou lancer le workflow à la main depuis l'onglet Actions.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          # Binaire universel : Mac Apple Silicon (M1…M4) et Mac Intel.
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signature macOS : quand un compte Apple Developer sera disponible, ajouter ici
+          # APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+          # APPLE_ID, APPLE_PASSWORD et APPLE_TEAM_ID depuis les secrets du dépôt.
+          # (Ne pas les déclarer vides : le bundler tenterait d'importer un certificat vide.)
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: "Lumen v__VERSION__"
+          releaseBody: |
+            Téléchargez l'installeur de votre système ci-dessous.
+
+            - **Windows** : `Lumen_x.y.z_x64-setup.exe` (recommandé) ou `.msi`
+            - **macOS** (Apple Silicon et Intel) : `Lumen_x.y.z_universal.dmg`
+
+            Voir le [README](https://github.com/ibrahim-stitou/lumen#installation) pour les premiers pas.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

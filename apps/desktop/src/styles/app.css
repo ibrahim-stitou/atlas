@@ -594,7 +594,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 
 /* Git : blame */
 .cm-inline-blame { margin-left: 3em; opacity: 0.45; font-style: italic; font-family: var(--font-ui); font-size: 0.9em; white-space: pre; pointer-events: none; }
-.cm-editor:not(.cm-blame-on) .cm-blame-gutter { display: none; }
+.cm-editor:not(.cm-blame-on) .cm-blame-gutter { display: none !important; }
 .cm-blame-gutter { font-family: var(--font-ui); font-size: 11px; background: var(--bg-alt); border-right: 1px solid var(--border); }
 .cm-blame-gutter .cm-gutterElement { padding: 0 8px; cursor: pointer; }
 .cm-blame-entry { opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
