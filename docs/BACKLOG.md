@@ -38,7 +38,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P1 | S | Fermeture automatique des balises HTML/Blade/JSX, renommage lié de la balise fermante |
 | ✅ P1 | M | Indications en ligne (inlay hints) : types inférés, noms de paramètres |
 | P1 | M | Coloration sémantique (semantic tokens) |
-| P2 | S | Complétion des chemins de fichiers dans les chaînes |
+| ✅ P2 | S | Complétion des chemins de fichiers dans les chaînes |
 
 ## 2. Claude dans l'éditeur
 

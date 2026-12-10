@@ -124,3 +124,14 @@ export function parseSnippets(raw: unknown): UserSnippet[] {
   }
   return out;
 }
+
+// ── Chemins de fichiers dans les chaînes ────────────────────────────────────
+
+/**
+ * Chemin relatif en cours de saisie dans une chaîne (`"./src/co`) : dossier tapé (`./src/`)
+ * et début du nom (`co`). Seuls les chemins commençant par `./` ou `../` sont complétés.
+ */
+export function pathQuery(before: string): { dir: string; partial: string } | null {
+  const m = /["'`]((?:\.\.?\/)+(?:[^"'`\s/]+\/)*)([^"'`\s/]*)$/.exec(before);
+  return m ? { dir: m[1], partial: m[2] } : null;
+}

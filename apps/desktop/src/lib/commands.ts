@@ -22,6 +22,7 @@ import { openLintPanel } from "@codemirror/lint";
 import { fs } from "./ipc";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
 import { openSnippets } from "./snippets";
+import "./pathCompletion";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";

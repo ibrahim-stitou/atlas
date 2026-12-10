@@ -6,7 +6,7 @@ import { baseName, norm, parentOf, resolveRelative } from "./paths";
 import { chainAt } from "./symbols";
 import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
 import { adapterFor, dapError, toggleLine } from "./debugLogic";
-import { lspSnippetToCodeMirror, parseSnippets } from "./completionLogic";
+import { lspSnippetToCodeMirror, parseSnippets, pathQuery } from "./completionLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -275,5 +275,19 @@ describe("Snippets utilisateur", () => {
     ]);
     expect(parseSnippets([1])).toEqual([]);
     expect(parseSnippets(null)).toEqual([]);
+  });
+});
+
+describe("Complétion des chemins", () => {
+  it("repère le dossier et le début du nom dans une chaîne", () => {
+    expect(pathQuery('src="./')).toEqual({ dir: "./", partial: "" });
+    expect(pathQuery("open('../docs/gu")).toEqual({ dir: "../docs/", partial: "gu" });
+    expect(pathQuery("x = `../../a/b/c")).toEqual({ dir: "../../a/b/", partial: "c" });
+  });
+
+  it("ignore le reste", () => {
+    expect(pathQuery('"src/app')).toBeNull();
+    expect(pathQuery("./src")).toBeNull();
+    expect(pathQuery('"./a b')).toBeNull();
   });
 });
