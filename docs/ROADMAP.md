@@ -91,3 +91,6 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [ ] Autres adaptateurs : PHP (Xdebug), Node (js-debug), Rust (CodeLLDB) ; launch.json
 - [ ] Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM (wasmtime + WIT)
 - [ ] Installeurs signés et mise à jour automatique (tauri-plugin-updater)
+      — releases publiées dans le dépôt public `ibrahim-stitou/lumen-releases`
+
+La suite (UX, suggestions de code, Claude en ligne, parité avec les grands IDE) : [BACKLOG](BACKLOG.md).

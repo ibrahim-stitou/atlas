@@ -1,0 +1,170 @@
+# Backlog Lumen
+
+Ce qui manque pour qu'un développeur puisse passer à Lumen depuis VS Code, PhpStorm ou Cursor.
+Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
+
+**Priorité**
+- **P0** : bloquant au quotidien.
+- **P1** : attendu d'un grand IDE.
+- **P2** : confort ou cas particulier.
+
+**Taille**
+- **S** : moins d'une journée.
+- **M** : quelques jours.
+- **L** : une semaine ou plus.
+
+**Lots proposés, dans l'ordre**
+- **G — Écrire du code** : section 1, P0.
+- **H — Fondations UX** : section 3, P0.
+- **I — Claude dans l'éditeur** : section 2.
+- **J — Navigation et refactorisation** : section 4.
+- **K — Git, terminal, tâches, tests** : sections 5 à 7.
+- **L — Débogage complet** : section 8.
+- **M — Distribution** : section 10.
+- Extensions et à distance : sections 9 et 11.
+
+---
+
+## 1. Suggestions de code pendant la saisie
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Complétion qui s'ouvre en tapant, sans raccourci : déclencheurs du serveur (`.`, `->`, `::`), tri par pertinence, documentation à côté de la liste |
+| P0 | M | Snippets LSP (`snippetSupport`) : champs à remplir avec Tab, choix multiples |
+| P0 | S | Aide aux paramètres (signature help) affichée pendant la saisie des arguments, paramètre actif mis en évidence |
+| P0 | M | Imports automatiques : appliquer les `additionalTextEdits` d'une complétion (`use` PHP, `import` TS/Python) |
+| P1 | M | Snippets utilisateur par langage (format JSON compatible VS Code) |
+| P1 | M | Emmet en HTML, Blade, JSX et CSS |
+| P1 | S | Fermeture automatique des balises HTML/Blade/JSX, renommage lié de la balise fermante |
+| P1 | M | Indications en ligne (inlay hints) : types inférés, noms de paramètres |
+| P1 | M | Coloration sémantique (semantic tokens) |
+| P2 | S | Complétion des chemins de fichiers dans les chaînes |
+
+## 2. Claude dans l'éditeur
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | L | **Suggestions IA en ligne (texte fantôme)** : la suite proposée par Claude s'affiche en gris pendant la saisie. Tab accepte, Ctrl+→ accepte un mot, Échap refuse. Délai de déclenchement, requête en cours annulée à la frappe suivante, contexte (fichier, imports, onglets ouverts). Choix d'architecture à faire d'abord : `claude -p` met plusieurs secondes à démarrer, il faut donc une session dédiée qui reste ouverte, avec un modèle rapide. Il faut mesurer la latence et le coût avant de le livrer |
+| P0 | L | **Modification en ligne (Ctrl+K)** : on sélectionne du code et on écrit une consigne. Claude réécrit, le diff s'affiche dans l'éditeur, on accepte ou refuse bloc par bloc |
+| P1 | M | Mentions dans le panneau : `@fichier`, `@sélection`, `@problèmes`, `@terminal` |
+| P1 | M | Blocs de code de la réponse avec boutons Copier, Insérer au curseur, Appliquer au fichier (en diff) |
+| P1 | M | Historique des conversations du projet : recherche, renommage, reprise |
+| P1 | S | Images dans le panneau (coller une capture d'écran) |
+| P1 | S | Message de commit généré par Claude dans la vue Git |
+| P2 | M | « Expliquer ce code » et « Écrire les tests » au survol des symboles (code lens) |
+| P2 | M | Revue par Claude des changements non commités, avant le commit |
+
+## 3. UX et UI
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Barre d'activité verticale avec icônes (Fichiers, Recherche, Git, Débogage…) au lieu des onglets texte, qui débordent déjà |
+| P0 | M | Panneaux redimensionnables à la souris (barre latérale, Claude, terminal), tailles mémorisées |
+| P0 | M | Jeu d'icônes cohérent (Lucide ou Codicons, licence à vérifier), icônes de fichiers par type et par dossier |
+| P0 | S | Notifications (toasts) avec actions, à la place de la bande d'erreur ; historique des notifications |
+| P0 | S | Zoom de l'interface et taille de police de l'éditeur (Ctrl+= / Ctrl+-) |
+| P1 | M | Écran d'accueil : projets récents, ouvrir, cloner, raccourcis utiles |
+| P1 | L | Paramètres dans une interface (recherche, catégories), pas seulement en JSON ; éditeur de raccourcis |
+| P1 | M | Onglets : glisser-déposer, épingler, aperçu au simple clic (italique), défilement, fermer à droite |
+| P1 | M | Explorateur : glisser-déposer, multi-sélection, dossiers compacts, révéler le fichier actif, filtre, décorations Git et problèmes |
+| P1 | M | Palette : commandes récentes en tête, catégories ; Ctrl+P avec aperçu du fichier ; `:ligne`, `@symbole`, `#symbole du projet` |
+| P1 | S | Éditeur : minimap, défilement collant (sticky scroll), guides d'indentation, couleurs des paires de parenthèses, espaces visibles |
+| P1 | M | Thèmes supplémentaires (contraste élevé, quelques thèmes populaires), sélecteur avec aperçu |
+| P1 | M | Accessibilité : tout au clavier, focus visible, rôles ARIA, lecteur d'écran |
+| P1 | S | Barre de titre personnalisée avec menus (Fichier, Édition, Affichage…) |
+| P2 | S | Mode zen et plein écran |
+| P2 | M | Interface en anglais (i18n FR/EN) |
+| P2 | M | Listes virtualisées (recherche, problèmes, références) pour les gros projets |
+
+## 4. Navigation et refactorisation
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | S | Historique de navigation : retour et avance (Alt+← / Alt+→) |
+| P0 | M | Symbole dans tout le projet (Ctrl+T, `workspace/symbol`) |
+| P1 | S | Aller à la définition de type, à l'implémentation |
+| P1 | M | Aperçu de définition et de références dans une fenêtre intégrée à l'éditeur (peek) |
+| P1 | M | Vue Structure (outline) du fichier actif |
+| P1 | M | Hiérarchie d'appels et de types |
+| P1 | M | Refactorisations du serveur exposées : extraire une fonction ou une variable, organiser les imports |
+| P1 | M | Historique local des fichiers (versions enregistrées, restauration), en plus de Git |
+| P2 | S | Signets |
+
+## 5. Git
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Conflits de fusion : vue à 3 panneaux, accepter le nôtre, le leur ou les deux |
+| P1 | M | Blame en ligne sur la ligne courante, blame du fichier |
+| P1 | L | Historique et graphe des commits ; diff d'un commit |
+| P1 | M | Indexation partielle bloc par bloc depuis le diff |
+| P1 | S | Stash, tags, création et suppression de branches, rebase simple |
+| P2 | L | Pull requests GitHub : liste, revue, commentaires |
+
+## 6. Terminal et tâches
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Plusieurs terminaux en onglets, découpage, renommage |
+| P1 | S | Liens cliquables (`fichier:ligne` ouvre l'éditeur, URL), recherche dans le terminal |
+| P1 | M | Profils de shell (PowerShell, Git Bash, WSL, cmd) |
+| P1 | L | Tâches : scripts npm/composer/cargo/artisan détectés, `tasks.json`, erreurs remontées dans Problèmes |
+| P2 | M | Commandes `docker compose` (projets Laravel et Odoo en Docker) |
+
+## 7. Tests
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | L | Explorateur de tests : pytest, PHPUnit/Pest, vitest/jest, cargo test |
+| P1 | M | Lancer ou déboguer un test depuis la marge, résultats dans l'éditeur |
+| P2 | M | Couverture de code affichée dans la marge |
+
+## 8. Débogage (suite)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Configurations de lancement (`launch.json`) : arguments, variables d'environnement, module, attacher |
+| P0 | M | PHP via Xdebug (Laravel, y compris en Docker avec correspondance des chemins) |
+| P1 | M | Node/TypeScript (js-debug) et Rust (CodeLLDB) |
+| P1 | M | Points d'arrêt conditionnels, logpoints, arrêt sur exception |
+| P1 | M | Expressions surveillées (watch), valeur au survol, modification d'une variable |
+| P1 | S | Barre de débogage flottante au-dessus de l'éditeur, barre d'état colorée pendant le débogage |
+| P2 | M | Odoo : configuration prête à l'emploi (`odoo-bin` avec debugpy) |
+
+## 9. Langages et formatage
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | S | Installation guidée des serveurs de langage manquants (bouton dans la barre d'état) |
+| P1 | M | Formateurs externes : Prettier, php-cs-fixer/Pint, Black/Ruff, rustfmt |
+| P1 | S | `.editorconfig` |
+| P1 | M | Encodages (UTF-16, Latin-1) : détection, réouverture et enregistrement dans un autre encodage |
+| P1 | M | Gros fichiers (plus de 10 Mo) : ouverture dégradée, sans coloration |
+| P2 | S | Comparer deux fichiers quelconques, ou avec le presse-papiers |
+
+## 10. Plateforme et distribution
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | CI GitHub Actions : build Windows, macOS et Linux, publication dans `ibrahim-stitou/lumen-releases` |
+| P0 | M | Mises à jour automatiques (tauri-plugin-updater) : clé de signature, `latest.json`, invite « redémarrer pour mettre à jour » |
+| P1 | M | Signature de code Windows et macOS (certificats à acheter) |
+| P1 | M | Restauration après plantage, fichiers non enregistrés conservés (hot exit) |
+| P1 | L | Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM |
+| P2 | M | Plusieurs dossiers dans un même espace de travail (multi-root) ; confiance de l'espace de travail |
+
+## 11. À distance
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | L | Développement dans un conteneur Docker (fichiers, terminal, LSP et Claude dans le conteneur) |
+| P1 | L | WSL |
+| P2 | L | SSH |
+
+## 12. Qualité
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P0 | M | Tests de bout en bout de l'interface : pilote CDP + Playwright (celui utilisé pour tester les lots D à F), lancés en CI |
+| P1 | S | Mesures de performance suivies : démarrage, RAM au repos, ouverture d'un gros projet |
+| P1 | S | Journal de diagnostic local (serveurs de langage, Claude, débogueur) consultable depuis l'interface |
