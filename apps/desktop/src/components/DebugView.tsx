@@ -12,7 +12,6 @@ import {
   removeAllBreakpoints,
   scopes,
   selectFrame,
-  startDebugging,
   stepInto,
   stepOut,
   stepOver,
@@ -23,6 +22,7 @@ import {
   type Variable,
 } from "../lib/debug";
 import { adapterFor } from "../lib/debugLogic";
+import { launchConfigs, loadLaunchConfigs, openLaunchJson, selectedConfig, setSelectedConfig, startSelected } from "../lib/launch";
 import { baseName, relativeTo } from "../lib/paths";
 import { activePath, openFile, workspace } from "../lib/workspace";
 
@@ -76,7 +76,9 @@ export function DebugView() {
   let consoleEl!: HTMLDivElement;
   const rel = (p: string) => relativeTo(workspace(), p);
   const status = debugStatus;
-  const canStart = () => status() === "inactive" && !!adapterFor(activePath() ?? "");
+  const config = () => launchConfigs().find((c) => c.name === selectedConfig());
+  const canStart = () => status() === "inactive" && (!!config() || !!adapterFor(activePath() ?? ""));
+  createEffect(on(workspace, () => void loadLaunchConfigs()));
 
   createEffect(
     on(
@@ -91,9 +93,26 @@ export function DebugView() {
         <Show
           when={status() !== "inactive"}
           fallback={
-            <button class="primary" disabled={!canStart()} title="Déboguer le fichier actif (F5)" onClick={() => void startDebugging()}>
-              ▶ Déboguer {activePath() ? baseName(activePath()!) : ""}
-            </button>
+            <div class="debug-launch">
+              <button class="primary" disabled={!canStart()} title="Lancer la configuration choisie (F5)" onClick={() => void startSelected()}>
+                ▶ Déboguer
+              </button>
+              <select
+                title="Configuration de lancement"
+                value={selectedConfig() ?? ""}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  if (v === "__lumen_edit__") {
+                    e.currentTarget.value = selectedConfig() ?? "";
+                    void openLaunchJson();
+                  } else setSelectedConfig(v || null);
+                }}
+              >
+                <option value="">Fichier actif{activePath() ? ` (${baseName(activePath()!)})` : ""}</option>
+                <For each={launchConfigs()}>{(c) => <option value={c.name}>{c.name}</option>}</For>
+                <option value={"__lumen_edit__"}>{launchConfigs().length ? "Modifier launch.json…" : "Ajouter une configuration…"}</option>
+              </select>
+            </div>
           }
         >
           <Show

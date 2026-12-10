@@ -8,7 +8,7 @@ import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
-import { adapterFor, dapError, toggleLine } from "./debugLogic";
+import { adapterFor, adapterForType, connectTarget, dapError, TCP_BRIDGE, toggleLine } from "./debugLogic";
 import { showSidebar } from "./ui";
 import { activePath, docPath, eachView, editorHooks, openFile, saveAll, setError, workspace } from "./workspace";
 
@@ -178,9 +178,17 @@ function ended() {
   setDebugStatus("inactive");
 }
 
-/** Lance le fichier actif sous le débogueur, ou reprend l'exécution s'il est en pause. */
-/** Débogue le fichier actif, ou `custom` (fichier qui choisit l'adaptateur et arguments de `launch`). */
-export async function startDebugging(custom?: { program: string; launch: (cwd: string) => Record<string, unknown> }) {
+export interface CustomLaunch {
+  /** Fichier qui choisit l'adaptateur (sans `type`), et affiché dans les messages. */
+  program: string;
+  /** Type de launch.json (debugpy, python…), prioritaire sur l'extension de `program`. */
+  type?: string;
+  request?: "launch" | "attach";
+  launch: (cwd: string) => Record<string, unknown>;
+}
+
+/** Débogue le fichier actif, ou `custom` (configuration de launch.json, test…). */
+export async function startDebugging(custom?: CustomLaunch) {
   if (session) {
     if (debugStatus() === "stopped") await continueExecution();
     return;
@@ -188,7 +196,7 @@ export async function startDebugging(custom?: { program: string; launch: (cwd: s
   const program = custom?.program ?? activePath();
   const root = workspace();
   if (!program || !root) return void notifyInfo("Ouvrez le fichier à déboguer.");
-  const adapter = adapterFor(program);
+  const adapter = custom?.type ? adapterForType(custom.type) : adapterFor(program);
   if (!adapter) return void notifyWarning("Pas de débogueur pour ce type de fichier (Python pour l'instant).");
   const command = await invoke<string | null>("lsp_find", { names: adapter.commands });
   if (!command) {
@@ -200,7 +208,11 @@ export async function startDebugging(custom?: { program: string; launch: (cwd: s
   showSidebar("debug");
   try {
     await previousAdaptersStopped;
-    const id = await invoke<number>("dap_start", { command, args: adapter.args, cwd: root });
+    const body = custom?.launch(root);
+    // Attacher à `debugpy --listen` : le client DAP se connecte directement au port, via un pont.
+    const target = custom?.request === "attach" && body ? connectTarget(body) : null;
+    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapter.args;
+    const id = await invoke<number>("dap_start", { command, args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);
     const initialized = new Promise<void>((resolve) => (s.onInitialized = resolve));
@@ -214,7 +226,8 @@ export async function startDebugging(custom?: { program: string; launch: (cwd: s
       pathFormat: "path",
       supportsVariableType: true,
     });
-    const launched = s.request("launch", custom ? { ...adapter.launch(program, root), program: undefined, ...custom.launch(root) } : adapter.launch(program, root));
+    const base = custom?.request === "attach" ? { type: adapter.type, request: "attach" } : { ...adapter.launch(program, root), program: undefined };
+    const launched = s.request(custom?.request ?? "launch", body ? { ...base, ...body } : adapter.launch(program, root));
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
     await s.request("configurationDone");

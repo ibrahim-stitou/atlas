@@ -129,7 +129,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | M | Configurations de lancement (`launch.json`) : arguments, variables d'environnement, module, attacher |
+| ✅ P0 | M | Configurations de lancement (`launch.json`) : arguments, variables d'environnement, module, attacher (Python ; les autres langages suivront leurs adaptateurs) |
 | P0 | M | PHP via Xdebug (Laravel, y compris en Docker avec correspondance des chemins) |
 | P1 | M | Node/TypeScript (js-debug) et Rust (CodeLLDB) |
 | P1 | M | Points d'arrêt conditionnels, logpoints, arrêt sur exception |

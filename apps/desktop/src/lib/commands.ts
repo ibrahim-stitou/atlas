@@ -8,7 +8,6 @@ import {
   continueExecution,
   debugStatus,
   pauseExecution,
-  startDebugging,
   stepInto,
   stepOut,
   stepOver,
@@ -21,6 +20,7 @@ import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
 import { openFileHistory, openGitLog } from "./gitLog";
 import { toggleFileBlame } from "./blame";
+import { launchConfigs, loadLaunchConfigs, openLaunchJson, setSelectedConfig, startSelected } from "./launch";
 import { clearCoverage, debugTest, fileOf, runTests, testAt, toggleCoverage } from "./tests";
 import { resolveAt, setMergeTarget } from "./conflicts";
 import {
@@ -378,6 +378,23 @@ export const commands: Command[] = [
   { id: "tasks.test", title: "Tâches : lancer les tests", run: () => void pickTask("test") },
   { id: "tasks.rerun", title: "Tâches : relancer la dernière tâche", run: rerunTask },
   { id: "view.tests", title: "Affichage : tests", run: () => showSidebar("tests") },
+  { id: "debug.openLaunch", title: "Débogage : ouvrir ou créer launch.json", run: () => void openLaunchJson() },
+  {
+    id: "debug.selectConfig",
+    title: "Débogage : choisir et lancer une configuration…",
+    run: async () => {
+      await loadLaunchConfigs();
+      const items = [{ id: "", label: "Fichier actif", detail: "" }, ...launchConfigs().map((c) => ({ id: c.name, label: c.name, detail: `${c.type} · ${c.request} · ${c.source}` }))];
+      openPick({
+        placeholder: "Configuration de débogage",
+        items,
+        onAccept: (id) => {
+          setSelectedConfig(id || null);
+          void startSelected();
+        },
+      });
+    },
+  },
   { id: "tests.runAll", title: "Tests : lancer tous les tests", run: () => void runTests() },
   {
     id: "tests.runFile",
@@ -472,7 +489,7 @@ export const commands: Command[] = [
     title: "Débogage : démarrer / continuer",
     keys: "F5",
     matches: (e) => fkey(e, "F5"),
-    run: () => void (debugStatus() === "stopped" ? continueExecution() : startDebugging()),
+    run: () => void (debugStatus() === "stopped" ? continueExecution() : startSelected()),
   },
   { id: "debug.stop", title: "Débogage : arrêter", keys: "Maj+F5", matches: (e) => fkey(e, "F5", true), run: () => void stopDebugging() },
   { id: "debug.pause", title: "Débogage : pause", keys: "F6", matches: (e) => fkey(e, "F6"), run: () => void pauseExecution() },

@@ -688,3 +688,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 @keyframes test-pulse { 50% { opacity: .3; } }
 .cm-line.cm-cov-hit { box-shadow: inset 3px 0 0 rgba(63, 185, 80, .7); }
 .cm-line.cm-cov-miss { box-shadow: inset 3px 0 0 rgba(248, 81, 73, .7); background: rgba(248, 81, 73, .06); }
+
+/* Débogage : choix de la configuration */
+.debug-launch { display: flex; gap: 4px; min-width: 0; flex: 1; }
+.debug-launch select { flex: 1; min-width: 0; }
