@@ -3,7 +3,6 @@ import { createEffect, createResource, createSignal, For, on, Show } from "solid
 import {
   breakpoints,
   continueExecution,
-  currentFrame,
   debugStatus,
   evaluate,
   frames,
@@ -18,6 +17,14 @@ import {
   stopDebugging,
   stopReason,
   toggleBreakpoint,
+  addWatch,
+  currentFrame,
+  editWatch,
+  evaluateQuiet,
+  removeWatch,
+  setVariableValue,
+  variablesVersion,
+  watches,
   breakpointMenu,
   breakpointOptions,
   enabledFilters,
@@ -27,16 +34,23 @@ import {
   type Variable,
 } from "../lib/debug";
 import { adapterFor } from "../lib/debugLogic";
+import { notifyError } from "../lib/notify";
 import { launchConfigs, loadLaunchConfigs, openLaunchJson, selectedConfig, setSelectedConfig, startSelected } from "../lib/launch";
 import { baseName, relativeTo } from "../lib/paths";
 import { activePath, openFile, workspace } from "../lib/workspace";
 
-function VariableNode(props: { v: Variable; depth: number }) {
+function VariableNode(props: { v: Variable & { evaluateName?: string }; depth: number; parent?: number }) {
   const [open, setOpen] = createSignal(false);
+  const [editing, setEditing] = createSignal(false);
   const [children] = createResource(
-    () => open() && props.v.variablesReference,
-    (ref) => variables(ref),
+    () => open() && ([props.v.variablesReference, variablesVersion()] as const),
+    ([ref]) => variables(ref),
   );
+  const commit = async (value: string) => {
+    setEditing(false);
+    if (props.parent == null || value === props.v.value) return;
+    await setVariableValue(props.parent, props.v.name, value, props.v.evaluateName).catch((e) => notifyError(`Modification impossible : ${e instanceof Error ? e.message : e}`));
+  };
   const expandable = () => props.v.variablesReference > 0;
   return (
     <>
@@ -48,10 +62,29 @@ function VariableNode(props: { v: Variable; depth: number }) {
       >
         <span class="debug-twisty">{expandable() ? (open() ? "▾" : "▸") : ""}</span>
         <span class="debug-var-name">{props.v.name}</span>
-        <span class="debug-var-value">{props.v.value}</span>
+        <Show
+          when={editing()}
+          fallback={
+            <span class="debug-var-value" title={props.parent != null ? "Double-clic pour modifier" : undefined} onDblClick={(e) => (e.stopPropagation(), props.parent != null && setEditing(true))}>
+              {props.v.value}
+            </span>
+          }
+        >
+          <input
+            class="debug-var-edit"
+            value={props.v.value}
+            ref={(el) => queueMicrotask(() => (el.focus(), el.select()))}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void commit(e.currentTarget.value);
+              else if (e.key === "Escape") setEditing(false);
+            }}
+            onBlur={() => setEditing(false)}
+          />
+        </Show>
       </div>
       <Show when={open()}>
-        <For each={children() ?? []}>{(c) => <VariableNode v={c} depth={props.depth + 1} />}</For>
+        <For each={children() ?? []}>{(c) => <VariableNode v={c} depth={props.depth + 1} parent={props.v.variablesReference} />}</For>
       </Show>
     </>
   );
@@ -60,8 +93,8 @@ function VariableNode(props: { v: Variable; depth: number }) {
 function ScopeNode(props: { name: string; reference: number; expensive?: boolean }) {
   const [open, setOpen] = createSignal(!props.expensive && props.name !== "Globals");
   const [children] = createResource(
-    () => open() && props.reference,
-    (ref) => variables(ref),
+    () => open() && ([props.reference, variablesVersion()] as const),
+    ([ref]) => variables(ref),
   );
   return (
     <>
@@ -70,7 +103,7 @@ function ScopeNode(props: { name: string; reference: number; expensive?: boolean
         {props.name}
       </div>
       <Show when={open()}>
-        <For each={children() ?? []}>{(v) => <VariableNode v={v} depth={1} />}</For>
+        <For each={children() ?? []}>{(v) => <VariableNode v={v} depth={1} parent={props.reference} />}</For>
       </Show>
     </>
   );
@@ -82,6 +115,10 @@ export function DebugView() {
   const rel = (p: string) => relativeTo(workspace(), p);
   const status = debugStatus;
   const config = () => launchConfigs().find((c) => c.name === selectedConfig());
+  const [watchValues] = createResource(
+    () => status() === "stopped" && ([watches(), currentFrame()?.id, variablesVersion()] as const),
+    ([list]) => Promise.all(list.map((w) => evaluateQuiet(w))),
+  );
   const canStart = () => status() === "inactive" && (!!config() || !!adapterFor(activePath() ?? ""));
   createEffect(on(workspace, () => void loadLaunchConfigs()));
 
@@ -171,6 +208,39 @@ export function DebugView() {
           )}
         </For>
       </Show>
+
+      <div class="debug-section">
+        Expressions surveillées
+        <span class="spacer" />
+        <button class="icon" title="Ajouter une expression" onClick={() => void addWatch()}>
+          +
+        </button>
+      </div>
+      <For each={watches()}>
+        {(expr, i) => (
+          <div class="debug-watch" title="Double-clic pour modifier" onDblClick={() => void editWatch(i())}>
+            <Show
+              when={watchValues()?.[i()]}
+              fallback={
+                <div class="debug-var" style={{ "padding-left": "8px" }}>
+                  <span class="debug-twisty" />
+                  <span class="debug-var-name">{expr}</span>
+                  <span class="debug-var-value muted">{status() === "stopped" ? "…" : "non disponible"}</span>
+                </div>
+              }
+            >
+              {(v) => (
+                <div class={v().error ? "debug-watch-error" : undefined}>
+                  <VariableNode v={{ name: expr, value: v().result, type: v().type, variablesReference: v().variablesReference }} depth={0} />
+                </div>
+              )}
+            </Show>
+            <button class="icon debug-watch-remove" title="Retirer" onClick={(e) => (e.stopPropagation(), removeWatch(i()))}>
+              ✕
+            </button>
+          </div>
+        )}
+      </For>
 
       <Show when={scopes().length}>
         <div class="debug-section">Variables</div>

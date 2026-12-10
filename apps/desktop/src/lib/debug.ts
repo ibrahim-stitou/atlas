@@ -5,7 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { listen } from "@tauri-apps/api/event";
 import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, hoverTooltip, ViewPlugin } from "@codemirror/view";
+import { hoverExpression } from "./debugLogic";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import { type Adapter, adapterFor, adapterForType, cargoBinary, connectTarget, dapError, latestExtension, NODE_BRIDGE, TCP_BRIDGE, toggleLine } from "./debugLogic";
@@ -85,7 +86,11 @@ export function toggleExceptionFilter(filter: string) {
   if (session) void sendExceptionFilters(session).catch(() => {});
 }
 
-function noteCapabilities(caps: { exceptionBreakpointFilters?: ExceptionFilter[] }) {
+/** Capacités annoncées par l'adaptateur de la session en cours. */
+let capabilities: { supportsSetVariable?: boolean; supportsSetExpression?: boolean; supportsEvaluateForHovers?: boolean } = {};
+
+function noteCapabilities(caps: typeof capabilities & { exceptionBreakpointFilters?: ExceptionFilter[] }) {
+  capabilities = caps;
   const filters = (caps.exceptionBreakpointFilters ?? []).map(({ filter, label, default: d }) => ({ filter, label, default: d }));
   setExceptionFilters(filters);
   localStorage.setItem("lumen.exceptionFilters", JSON.stringify(filters));
@@ -462,11 +467,66 @@ export async function selectFrame(frame: Frame | null) {
   setScopes(body.scopes ?? []);
 }
 
-export async function variables(reference: number): Promise<Variable[]> {
+export async function variables(reference: number): Promise<(Variable & { evaluateName?: string })[]> {
   if (!session) return [];
   const body = await session.request("variables", { variablesReference: reference });
   return body.variables ?? [];
 }
+
+export interface Evaluated {
+  result: string;
+  type?: string;
+  variablesReference: number;
+  error?: boolean;
+}
+
+/** Évalue sans écrire dans la console (expressions surveillées, survol). */
+export async function evaluateQuiet(expression: string, context: "watch" | "hover" = "watch"): Promise<Evaluated | null> {
+  if (!session || debugStatus() !== "stopped") return null;
+  try {
+    const body = await session.request("evaluate", { expression, frameId: currentFrame()?.id, context });
+    return { result: body.result ?? "", type: body.type, variablesReference: body.variablesReference ?? 0 };
+  } catch (e) {
+    return { result: e instanceof Error ? e.message : String(e), variablesReference: 0, error: true };
+  }
+}
+
+/** Change la valeur d'une variable ; renvoie la nouvelle valeur affichée. */
+export async function setVariableValue(parent: number, name: string, value: string, evaluateName?: string): Promise<string> {
+  if (!session) throw new Error("Aucune session de débogage.");
+  if (capabilities.supportsSetVariable) {
+    const body = await session.request("setVariable", { variablesReference: parent, name, value });
+    bumpVariables();
+    return body.value ?? value;
+  }
+  if (capabilities.supportsSetExpression && evaluateName) {
+    const body = await session.request("setExpression", { expression: evaluateName, value, frameId: currentFrame()?.id });
+    bumpVariables();
+    return body.value ?? value;
+  }
+  throw new Error("Cet adaptateur ne permet pas de modifier les variables.");
+}
+
+/** Incrémenté quand des valeurs changent sans nouvel arrêt (variable modifiée) : vues à rafraîchir. */
+export const [variablesVersion, setVariablesVersion] = createSignal(0);
+const bumpVariables = () => setVariablesVersion((n) => n + 1);
+
+// Expressions surveillées, gardées d'une session à l'autre.
+export const [watches, setWatches] = createSignal<string[]>(readJson("lumen.watches", []));
+function saveWatches(list: string[]) {
+  setWatches(list);
+  localStorage.setItem("lumen.watches", JSON.stringify(list));
+}
+export async function addWatch(initial = "") {
+  const expr = (await promptText("Expression à surveiller", initial))?.trim();
+  if (expr) saveWatches([...watches().filter((w) => w !== expr), expr]);
+}
+export async function editWatch(index: number) {
+  const expr = (await promptText("Modifier l'expression surveillée", watches()[index]))?.trim();
+  if (expr === undefined) return;
+  saveWatches(expr ? watches().map((w, i) => (i === index ? expr : w)) : watches().filter((_, i) => i !== index));
+}
+export const removeWatch = (index: number) => saveWatches(watches().filter((_, i) => i !== index));
 
 /** Évalue une expression dans le cadre sélectionné (console de débogage). */
 export async function evaluate(expression: string) {
@@ -653,7 +713,38 @@ function showExecLine() {
   eachView((v) => v.dispatch({ effects: setExecLine.of(execLineFor(v)) }));
 }
 
+/** Valeur de l'expression survolée pendant une pause. */
+const debugHover = hoverTooltip(async (view, pos) => {
+  if (debugStatus() !== "stopped") return null;
+  const line = view.state.doc.lineAt(pos);
+  const found = hoverExpression(line.text, pos - line.from);
+  if (!found) return null;
+  const value = await evaluateQuiet(found.expression, capabilities.supportsEvaluateForHovers === false ? "watch" : "hover");
+  if (!value || value.error) return null;
+  const children = value.variablesReference ? (await variables(value.variablesReference).catch(() => [])).slice(0, 25) : [];
+  return {
+    pos: line.from + found.from,
+    end: line.from + found.to,
+    above: true,
+    create() {
+      const dom = document.createElement("div");
+      dom.className = "cm-debug-hover";
+      const head = dom.appendChild(document.createElement("div"));
+      head.className = "cm-debug-hover-head";
+      head.textContent = `${found.expression} = ${value.result}`;
+      if (value.type) head.title = value.type;
+      for (const c of children) {
+        const row = dom.appendChild(document.createElement("div"));
+        row.className = "cm-debug-hover-row";
+        row.append(Object.assign(document.createElement("span"), { className: "debug-var-name", textContent: c.name }), ` ${c.value}`);
+      }
+      return { dom };
+    },
+  };
+});
+
 editorHooks.extensions.push(
+  debugHover,
   breakpointField,
   execLineField,
   gutter({

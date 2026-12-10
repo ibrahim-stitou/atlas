@@ -133,7 +133,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | M | PHP via Xdebug (Laravel, y compris en Docker avec correspondance des chemins) |
 | P1 | M | Node/TypeScript (js-debug) et Rust (CodeLLDB) |
 | ✅ P1 | M | Points d'arrêt conditionnels, logpoints, arrêt sur exception |
-| P1 | M | Expressions surveillées (watch), valeur au survol, modification d'une variable |
+| ✅ P1 | M | Expressions surveillées (watch), valeur au survol, modification d'une variable |
 | P1 | S | Barre de débogage flottante au-dessus de l'éditeur, barre d'état colorée pendant le débogage |
 | P2 | M | Odoo : configuration prête à l'emploi (`odoo-bin` avec debugpy) |
 

@@ -413,3 +413,20 @@ const RUST_TEMPLATE = `{
   ]
 }
 `;
+
+/** Expression sous le curseur pour le survol : nom pointé (a.b.c), $var en PHP, this/self compris. */
+export function hoverExpression(line: string, at: number): { expression: string; from: number; to: number } | null {
+  const word = /[\w$]/;
+  if (!word.test(line[at] ?? "")) return null;
+  let to = at;
+  while (to < line.length && word.test(line[to])) to++;
+  let from = at;
+  while (from > 0 && (word.test(line[from - 1]) || line[from - 1] === "." || (line[from - 1] === ">" && line[from - 2] === "-"))) {
+    from -= line[from - 1] === ">" ? 2 : 1;
+  }
+  while (line[from] === "." || line[from] === "-") from++;
+  const expression = line.slice(from, to);
+  if (!expression || /^\d/.test(expression)) return null;
+  const KEYWORDS = new Set(["if", "else", "for", "while", "return", "def", "class", "function", "const", "let", "var", "import", "from", "in", "not", "and", "or", "fn", "pub", "use", "mut", "true", "false", "None", "null", "True", "False"]);
+  return KEYWORDS.has(expression) ? null : { expression, from, to };
+}

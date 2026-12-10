@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapterFor, adapterForType, cargoBinary, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
+import { adapterFor, adapterForType, cargoBinary, hoverExpression, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
 import { parseJsonc } from "./taskLogic";
 
 describe("launch.json", () => {
@@ -61,5 +61,14 @@ describe("launch.json", () => {
     expect(adapterFor("/p/index.ts")?.type).toBe("pwa-node");
     expect(adapterForType("node")?.extension?.bridge).toBe("jsdebug");
     for (const lang of ["node", "rust"] as const) expect(parseLaunchJson(launchTemplate(lang), parseJsonc).length).toBeGreaterThan(0);
+  });
+
+  it("trouve l'expression survolée", () => {
+    expect(hoverExpression("    total += v", 6)?.expression).toBe("total");
+    expect(hoverExpression("print(self.config.name)", 18)).toEqual({ expression: "self.config.name", from: 6, to: 22 });
+    expect(hoverExpression("echo $user->name;", 13)?.expression).toBe("$user->name");
+    expect(hoverExpression("    return total", 6)).toBeNull();
+    expect(hoverExpression("x = 42", 5)).toBeNull();
+    expect(hoverExpression("a + b", 2)).toBeNull();
   });
 });
