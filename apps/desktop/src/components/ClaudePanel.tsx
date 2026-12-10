@@ -32,6 +32,7 @@ import { filterCommands, mentionQuery, mentionText, slashQuery, splitCodeBlocks,
 import { applySnippet } from "../lib/inlineEdit";
 import {
   claude,
+  fs,
   type ClaudeEvent,
   type ImageAttachment,
   type PermissionMode,
@@ -43,10 +44,12 @@ import { type MentionOption, mentionOptions, resolveMentions } from "../lib/ment
 import { notifyInfo, notifyWarning } from "../lib/notify";
 import { baseName, relativeTo } from "../lib/paths";
 import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
-import { insertAtCursor, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
+import { insertAtCursor, openFile, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
 import { setDiffTarget } from "./DiffView";
 import { History, Pencil } from "./Icons";
 import { doneCount } from "../lib/claudeTodos";
+import { memoryFiles } from "../lib/claudeMemory";
+import { homeDir } from "@tauri-apps/api/path";
 import { t } from "../lib/i18n";
 
 /** Image collée, en attente d'envoi. */
@@ -433,6 +436,47 @@ export function ClaudePanel() {
     if (status() === "idle") await restart();
   };
 
+  /** Mémoire de Claude : CLAUDE.md du projet, consignes personnelles, mémoire automatique. */
+  const openMemory = async () => {
+    const dir = workspace();
+    if (!dir) return;
+    const files = memoryFiles(dir, await homeDir());
+    const exists = await Promise.all(files.map((f) => fs.readFile(f.path).then(() => true, () => false)));
+    const items: { id: string; label: string; detail: string }[] = files
+      .filter((f, i) => exists[i] || !f.onlyIfExists)
+      .map((f) => ({
+        id: f.id,
+        label: t(f.label),
+        detail: exists[files.indexOf(f)] ? t(f.detail) : `${t(f.detail)} · ${t("à créer")}`,
+      }));
+    if (!exists[0]) items.push({ id: "init", label: t("Générer CLAUDE.md avec Claude (/init)"), detail: t("Claude analyse le projet et rédige les consignes") });
+    openPick({
+      placeholder: t("Mémoire de Claude, lue au démarrage de chaque session"),
+      items,
+      onAccept: async (id) => {
+        if (id === "init") {
+          setInput("/init");
+          queueMicrotask(() => textarea.focus());
+          return;
+        }
+        const file = files.find((f) => f.id === id)!;
+        try {
+          if (!exists[files.indexOf(file)]) {
+            for (const d of file.dirs) {
+              const cut = Math.max(d.lastIndexOf("\\"), d.lastIndexOf("/"));
+              await fs.listDir(d).catch(() => fs.createDir(d.slice(0, cut), d.slice(cut + 1)));
+            }
+            await fs.writeFile(file.path, file.template);
+          }
+          await openFile(file.path);
+          if (status() !== "stopped") notifyInfo(t("Claude Code relit sa mémoire au démarrage : redémarrez la session (fiche Session) pour appliquer vos changements."));
+        } catch (e) {
+          notifyWarning(String(e));
+        }
+      },
+    });
+  };
+
   const reset = async () => {
     if (status() === "busy") {
       const ok = await ask(t("Une réponse est en cours. L'arrêter et repartir d'une nouvelle session ?"), {
@@ -639,6 +683,9 @@ export function ClaudePanel() {
         <Show when={status() !== "stopped"}>
           <button onClick={stop}>Arrêter</button>
         </Show>
+        <button title={t("Mémoire de Claude : CLAUDE.md du projet, consignes personnelles, mémoire automatique")} onClick={() => void openMemory()}>
+          {t("Mémoire")}
+        </button>
         <button title={t("Fiche Session : contexte, consommation, quota (compacter, redémarrer)")} onClick={() => setSessionSheetOpen(true)}>
           {t("Session")}
         </button>
