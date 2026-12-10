@@ -7,6 +7,7 @@ import { baseName, norm } from "../lib/paths";
 import { files } from "../lib/project";
 import { palette, pick, setPalette, setPick } from "../lib/ui";
 import { activePath, goToLine, openFile, setError, tabs, workspace } from "../lib/workspace";
+import { tTitle } from "../lib/i18n";
 
 interface Row {
   /** Identifiant d'un élément de liste de choix. */
@@ -90,8 +91,8 @@ export function CommandPalette() {
       }));
     }
     if (q.startsWith(">")) {
-      return rank(commands, q.slice(1), (c) => c.title).map(({ item, match }) => ({
-        label: item.title,
+      return rank(commands, q.slice(1), (c) => tTitle(c.title)).map(({ item, match }) => ({
+        label: tTitle(item.title),
         detail: item.keys,
         match,
         run: item.run,

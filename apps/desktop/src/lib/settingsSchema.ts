@@ -1,6 +1,7 @@
 // Description de chaque réglage pour l'écran Paramètres : catégorie, libellé, aide, contrôle.
 import { DEFAULTS, type Settings } from "./settings";
 import { ICON_THEMES, THEMES } from "./themes";
+import { t } from "./i18n";
 
 export type SettingKey = keyof Settings;
 
@@ -39,6 +40,13 @@ const lightThemes = THEMES.filter((t) => !t.dark).map((t) => ({ value: t.id, lab
 
 export const SCHEMA: SettingSpec[] = [
   // Apparence
+  {
+    key: "workbench.language",
+    category: "appearance",
+    label: "Langue de l'interface",
+    description: "Langue des menus, des réglages et des messages. Les textes pas encore traduits restent en français.",
+    control: { type: "enum", options: [{ value: "fr", label: "Français" }, { value: "en", label: "English" }] },
+  },
   {
     key: "workbench.colorTheme",
     category: "appearance",
@@ -248,7 +256,8 @@ export function searchSettings(query: string, specs: SettingSpec[] = SCHEMA): Se
   if (!words.length) return specs;
   return specs.filter((spec) => {
     const category = CATEGORIES.find((c) => c.id === spec.category)?.label ?? "";
-    const hay = normalize(`${spec.label} ${spec.description} ${spec.key} ${category}`);
+    // Texte français et traduit : la recherche marche dans les deux langues.
+    const hay = normalize(`${spec.label} ${spec.description} ${spec.key} ${category} ${t(spec.label)} ${t(spec.description)} ${t(category)}`);
     return words.every((w) => hay.includes(w));
   });
 }

@@ -14,6 +14,7 @@ import {
   toggleSidebarView,
 } from "../lib/ui";
 import { Bug, Files, FlaskConical, GitBranch, ListTree, Search, Settings, Sparkles, TextSearch } from "./Icons";
+import { t } from "../lib/i18n";
 
 const ICON = { size: 22, "stroke-width": 1.5 };
 
@@ -28,8 +29,8 @@ function Item(props: {
     <button
       class="activity-item"
       classList={{ on: sidebarVisible() && sidebarView() === props.view, ...props.extraClass }}
-      title={props.title}
-      aria-label={props.title}
+      title={t(props.title)}
+      aria-label={t(props.title)}
       aria-pressed={sidebarVisible() && sidebarView() === props.view}
       onClick={() => toggleSidebarView(props.view)}
     >
@@ -75,7 +76,7 @@ export function ActivityBar() {
       >
         <Sparkles {...ICON} />
       </button>
-      <button class="activity-item" title="Paramètres (Ctrl+,)" aria-label="Paramètres" onClick={openSettings}>
+      <button class="activity-item" title={t("Paramètres (Ctrl+,)")} aria-label={t("Paramètres")} onClick={openSettings}>
         <Settings {...ICON} />
       </button>
     </nav>

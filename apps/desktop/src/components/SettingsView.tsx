@@ -8,6 +8,7 @@ import { ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES, type ColorTheme } 
 import { setSettingsView, settingsView } from "../lib/ui";
 import { activePath, openSettingsFile, setError } from "../lib/workspace";
 import { FileIcon, FolderIcon, RotateCcw, Search, X } from "./Icons";
+import { t as tr } from "../lib/i18n";
 
 const save = <K extends keyof Settings>(key: K, value: Settings[K]) =>
   updateSetting(key, value).catch((e) => setError(`Paramètre non enregistré : ${e}`));
@@ -54,21 +55,21 @@ export function SettingsView() {
     <Show when={settingsView()}>
       <div class="settings-view">
         <header class="settings-header">
-          <h2>Paramètres</h2>
+          <h2>{tr("Paramètres")}</h2>
           <label class="settings-search">
             <Search size={14} />
             <input
               ref={input}
               value={query()}
               onInput={(e) => setQuery(e.currentTarget.value)}
-              placeholder="Rechercher un paramètre"
+              placeholder={tr("Rechercher un paramètre")}
               spellcheck={false}
             />
           </label>
           <button class="link-button" onClick={() => void openSettingsFile()} title="Ouvrir le fichier des paramètres">
-            Ouvrir settings.json
+            {tr("Ouvrir settings.json")}
           </button>
-          <button class="icon-button" onClick={close} title="Fermer (Échap)">
+          <button class="icon-button" onClick={close} title={tr("Fermer (Échap)")}>
             <X size={16} />
           </button>
         </header>
@@ -80,7 +81,7 @@ export function SettingsView() {
                   classList={{ active: !query().trim() && category() === c.id, empty: !!query().trim() && countIn(c.id) === 0 }}
                   onClick={() => showCategory(c.id)}
                 >
-                  <span>{c.label}</span>
+                  <span>{tr(c.label)}</span>
                   <Show when={query().trim() && countIn(c.id)}>
                     <span class="count">{countIn(c.id)}</span>
                   </Show>
@@ -114,14 +115,14 @@ function SettingRow(props: { spec: SettingSpec }) {
     <div class="setting" classList={{ modified: modified() }} data-key={key()}>
       <div class="setting-text">
         <div class="setting-label">
-          {props.spec.label}
+          {tr(props.spec.label)}
           <Show when={modified()}>
-            <button class="setting-reset" title="Rétablir la valeur par défaut" onClick={reset}>
+            <button class="setting-reset" title={tr("Rétablir la valeur par défaut")} onClick={reset}>
               <RotateCcw size={12} />
             </button>
           </Show>
         </div>
-        <div class="setting-description">{props.spec.description}</div>
+        <div class="setting-description">{tr(props.spec.description)}</div>
         <div class="setting-key">{key()}</div>
       </div>
       <div class="setting-control">
@@ -158,7 +159,7 @@ function Control(props: { spec: SettingSpec }) {
               if (option) void save(key(), option.value as never);
             }}
           >
-            <For each={c().options}>{(o) => <option value={String(o.value)}>{o.label}</option>}</For>
+            <For each={c().options}>{(o) => <option value={String(o.value)}>{tr(o.label)}</option>}</For>
           </select>
         )}
       </Match>
@@ -200,7 +201,7 @@ function Control(props: { spec: SettingSpec }) {
         )}
       </Match>
       <Match when={control.type === "json"}>
-        <button onClick={() => void openSettingsFile()}>Modifier dans settings.json</button>
+        <button onClick={() => void openSettingsFile()}>{tr("Modifier dans settings.json")}</button>
       </Match>
     </Switch>
   );
@@ -235,8 +236,8 @@ function ThemeGallery() {
   };
   return (
     <section class="gallery">
-      <h3>Thème de couleur</h3>
-      <p class="setting-description">Survolez un thème pour l'essayer sur toute l'interface, cliquez pour le garder.</p>
+      <h3>{tr("Thème de couleur")}</h3>
+      <p class="setting-description">{tr("Survolez un thème pour l'essayer sur toute l'interface, cliquez pour le garder.")}</p>
       <div class="theme-grid" onMouseLeave={() => setPreviewTheme(null)}>
         <button
           class="theme-card"
@@ -250,7 +251,7 @@ function ThemeGallery() {
             <ThemeSwatch theme={THEMES.find((t) => t.id === settings["workbench.preferredLightTheme"]) ?? THEMES[1]} />
             <ThemeSwatch theme={THEMES.find((t) => t.id === settings["workbench.preferredDarkTheme"]) ?? THEMES[0]} />
           </div>
-          <span class="theme-name">Système</span>
+          <span class="theme-name">{tr("Système")}</span>
         </button>
         <For each={THEMES}>
           {(theme) => (
@@ -264,8 +265,8 @@ function ThemeGallery() {
             >
               <ThemeSwatch theme={theme} />
               <span class="theme-name">
-                {theme.name}
-                <span class="theme-kind">{theme.dark ? "sombre" : "clair"}</span>
+                {tr(theme.name)}
+                <span class="theme-kind">{tr(theme.dark ? "sombre" : "clair")}</span>
               </span>
             </button>
           )}
@@ -280,7 +281,7 @@ const SAMPLE_FILES = ["main.ts", "styles.css", "package.json", "README.md", "ser
 function IconThemeGallery() {
   return (
     <section class="gallery">
-      <h3>Thème d'icônes</h3>
+      <h3>{tr("Thème d'icônes")}</h3>
       <div class="icon-theme-grid">
         <For each={ICON_THEMES}>
           {(theme) => (
@@ -303,8 +304,8 @@ function IconThemeGallery() {
                   )}
                 </For>
               </div>
-              <span class="theme-name">{theme.name}</span>
-              <span class="setting-description">{theme.description}</span>
+              <span class="theme-name">{tr(theme.name)}</span>
+              <span class="setting-description">{tr(theme.description)}</span>
             </button>
           )}
         </For>

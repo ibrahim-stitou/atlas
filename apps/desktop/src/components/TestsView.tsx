@@ -17,6 +17,7 @@ import {
 import type { TestCase } from "../lib/testLogic";
 import { sidebarView, sidebarVisible } from "../lib/ui";
 import { workspace } from "../lib/workspace";
+import { t as tx } from "../lib/i18n";
 import { Bug, ChevronDown, ChevronRight, Play, RefreshCw } from "./Icons";
 
 const ICON = { size: 14, "stroke-width": 1.75 };
@@ -62,27 +63,27 @@ export function TestsView() {
   return (
     <div class="tests-view">
       <div class="sidebar-header">
-        <span>Tests</span>
+        <span>{tx("Tests")}</span>
         <div class="sidebar-actions">
-          <button title="Lancer tous les tests" onClick={() => void runTests()}>
+          <button title={tx("Lancer tous les tests")} onClick={() => void runTests()}>
             <Play {...ICON} />
           </button>
-          <button classList={{ active: coverageShown() }} title="Couverture de code (lance les tests avec couverture la première fois)" onClick={toggleCoverage}>
+          <button classList={{ active: coverageShown() }} title={tx("Couverture de code (lance les tests avec couverture la première fois)")} onClick={toggleCoverage}>
             %
           </button>
-          <button title="Relire les tests" onClick={() => void discoverTests()}>
+          <button title={tx("Relire les tests")} onClick={() => void discoverTests()}>
             <RefreshCw {...ICON} />
           </button>
         </div>
       </div>
-      <Show when={workspace()} fallback={<p class="empty">Ouvrez un dossier.</p>}>
-        <Show when={frameworks().length} fallback={<p class="empty">{discovering() ? "Recherche des tests…" : "Aucun framework de test détecté (vitest, jest, pytest, PHPUnit, Pest, cargo)."}</p>}>
+      <Show when={workspace()} fallback={<p class="empty">{tx("Ouvrez un dossier.")}</p>}>
+        <Show when={frameworks().length} fallback={<p class="empty">{discovering() ? tx("Recherche des tests…") : tx("Aucun framework de test détecté (vitest, jest, pytest, PHPUnit, Pest, cargo).")}</p>}>
           <p class="tests-summary">
-            {frameworks().join(", ")} · {counts().total} test{counts().total > 1 ? "s" : ""}
+            {frameworks().join(", ")} · {tx(counts().total > 1 ? "{n} tests" : "{n} test", { n: counts().total })}
             <Show when={counts().passed + counts().failed}>
-              {" "}· <span class="passed">{counts().passed} réussi{counts().passed > 1 ? "s" : ""}</span>
+              {" "}· <span class="passed">{tx(counts().passed > 1 ? "{n} réussis" : "{n} réussi", { n: counts().passed })}</span>
               <Show when={counts().failed}>
-                {" "}· <span class="failed">{counts().failed} en échec</span>
+                {" "}· <span class="failed">{tx("{n} en échec", { n: counts().failed })}</span>
               </Show>
             </Show>
           </p>
@@ -94,7 +95,7 @@ export function TestsView() {
                     {collapsed().has(f.path) ? <ChevronRight {...ICON} /> : <ChevronDown {...ICON} />}
                     <span class={`test-status ${fileStatus(f)}`} />
                     <span class="tests-name">{f.rel}</span>
-                    <button class="tests-action" title="Lancer les tests du fichier" onClick={(e) => (e.stopPropagation(), void runTests({ file: f }))}>
+                    <button class="tests-action" title={tx("Lancer les tests du fichier")} onClick={(e) => (e.stopPropagation(), void runTests({ file: f }))}>
                       <Play {...ICON} />
                     </button>
                   </div>
@@ -117,10 +118,10 @@ export function TestsView() {
                                 <Show when={o()?.duration !== undefined}>
                                   <span class="tests-duration">{o()!.duration} ms</span>
                                 </Show>
-                                <button class="tests-action" title="Déboguer le test" onClick={(e) => (e.stopPropagation(), debugTest(f, t))}>
+                                <button class="tests-action" title={tx("Déboguer le test")} onClick={(e) => (e.stopPropagation(), debugTest(f, t))}>
                                   <Bug {...ICON} />
                                 </button>
-                                <button class="tests-action" title="Lancer le test" onClick={(e) => (e.stopPropagation(), void runTests({ file: f, test: t }))}>
+                                <button class="tests-action" title={tx("Lancer le test")} onClick={(e) => (e.stopPropagation(), void runTests({ file: f, test: t }))}>
                                   <Play {...ICON} />
                                 </button>
                               </div>

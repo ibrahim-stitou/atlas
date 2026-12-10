@@ -46,6 +46,8 @@ export interface Settings {
   "terminal.defaultProfile": string;
   "lsp.enabled": boolean;
   /** Identifiant d'un thème de themes.ts, ou "system". */
+  /** Langue de l'interface (i18n.ts). */
+  "workbench.language": "fr" | "en";
   "workbench.colorTheme": string;
   "workbench.preferredDarkTheme": string;
   "workbench.preferredLightTheme": string;
@@ -102,6 +104,7 @@ export const DEFAULTS: Settings = {
   "terminal.cursorBlink": true,
   "terminal.defaultProfile": "",
   "lsp.enabled": true,
+  "workbench.language": "fr",
   "workbench.colorTheme": "dark",
   "workbench.preferredDarkTheme": "dark",
   "workbench.preferredLightTheme": "light",
@@ -180,6 +183,7 @@ export function sanitize(raw: unknown): Settings {
   };
   preferred("workbench.preferredDarkTheme", true);
   preferred("workbench.preferredLightTheme", false);
+  if (out["workbench.language"] !== "fr" && out["workbench.language"] !== "en") out["workbench.language"] = DEFAULTS["workbench.language"];
   if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"])) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
   if (!["default", "acceptEdits", "plan"].includes(out["claude.permissionMode"])) out["claude.permissionMode"] = "default";
   // Passé tel quel à --model : lettres, chiffres, points, tirets et crochets seulement.
