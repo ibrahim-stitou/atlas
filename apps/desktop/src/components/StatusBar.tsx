@@ -1,6 +1,9 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { toggleCenter, unread } from "../lib/notify";
 import { zoomReset } from "../lib/zoom";
+import { debugStatus, debugTarget } from "../lib/debug";
+
+const DEBUG_LABELS: Record<string, string> = { starting: "démarrage", running: "en cours", stopped: "en pause", inactive: "" };
 import { Bell, Sparkles } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
@@ -57,7 +60,12 @@ export function StatusBar() {
   const activeTab = () => tabs.find((t) => t.path === activePath());
 
   return (
-    <footer class="statusbar">
+    <footer class="statusbar" classList={{ debugging: debugStatus() !== "inactive" }}>
+      <Show when={debugStatus() !== "inactive"}>
+        <button class="status-item debug-target" title="Afficher la vue Débogage" onClick={() => showSidebar("debug")}>
+          ⬢ {debugTarget()} · {DEBUG_LABELS[debugStatus()]}
+        </button>
+      </Show>
       <Show when={repo()}>
         {(r) => (
           <>

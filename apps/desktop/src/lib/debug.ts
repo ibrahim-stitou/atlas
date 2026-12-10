@@ -248,6 +248,8 @@ function ended() {
 }
 
 export interface CustomLaunch {
+  /** Nom affiché (configuration de launch.json). */
+  name?: string;
   /** Fichier qui choisit l'adaptateur (sans `type`), et affiché dans les messages. */
   program: string;
   /** Type de launch.json (debugpy, python…), prioritaire sur l'extension de `program`. */
@@ -310,12 +312,16 @@ async function buildRust(file: string, root: string): Promise<string | null> {
 }
 
 /** Débogue le fichier actif, ou `custom` (configuration de launch.json, test…). */
-export async function startDebugging(custom?: CustomLaunch) {
+let lastStart: { custom?: CustomLaunch; file?: string } | null = null;
+/** Nom de ce qui est débogué (barre d'état). */
+export const [debugTarget, setDebugTarget] = createSignal("");
+
+export async function startDebugging(custom?: CustomLaunch, file?: string) {
   if (session) {
     if (debugStatus() === "stopped") await continueExecution();
     return;
   }
-  const program = custom?.program ?? activePath();
+  const program = custom?.program ?? file ?? activePath();
   const root = workspace();
   if (!program || !root) return void notifyInfo("Ouvrez le fichier à déboguer.");
   const adapter = custom?.type ? adapterForType(custom.type) : adapterFor(program);
@@ -330,6 +336,8 @@ export async function startDebugging(custom?: CustomLaunch) {
   if (!command) {
     return void notifyError(`${adapter.commands[0]} est introuvable dans le PATH. Installation : ${adapter.install}`, [{ label: "Copier la commande", run: () => void navigator.clipboard.writeText(adapter.install) }]);
   }
+  lastStart = { custom, file: program };
+  setDebugTarget(custom?.name ?? program.split(/[\\/]/).pop() ?? "");
   await saveAll();
   setOutput(reconcile([]));
   setDebugStatus("starting");
@@ -409,6 +417,14 @@ async function startChild(parent: Session, req: { configuration?: Record<string,
   } catch (e) {
     pushOutput("stderr", `${e instanceof Error ? e.message : e}\n`);
   }
+}
+
+/** Relance la dernière session (même configuration ou même fichier). */
+export async function restartDebugging() {
+  const last = lastStart;
+  if (!last) return;
+  await stopDebugging();
+  await startDebugging(last.custom, last.file);
 }
 
 /** Arrête le programme débogué et l'adaptateur (et les sessions parentes). */

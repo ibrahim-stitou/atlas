@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { createEffect, For } from "solid-js";
 import { copyPath, reveal } from "../lib/explorer";
 import { activate, activePath, closeAll, closeOthers, closeTab, closeToRight, tabs } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
@@ -6,7 +6,23 @@ import { FileIcon } from "./Icons";
 
 export function Tabs() {
   return (
-    <div class="tabs">
+    <div
+      class="tabs"
+      ref={(el) =>
+        // L'onglet actif reste visible quand la barre défile.
+        createEffect(() => {
+          activePath();
+          queueMicrotask(() => el.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        })
+      }
+      onWheel={(e) => {
+        // Molette verticale : défilement horizontal des onglets.
+        if (e.deltaY && !e.deltaX) {
+          e.currentTarget.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }}
+    >
       <For each={tabs}>
         {(tab) => (
           <div

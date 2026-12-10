@@ -46,6 +46,7 @@ export function startConfig(config: LaunchConfig) {
   if (!root) return notifyInfo("Ouvrez un dossier avant de déboguer.");
   const { name: _name, source: _source, ...body } = config as NamedConfig;
   const custom: CustomLaunch = {
+    name: config.name,
     program: activePath() ?? root,
     type: config.type,
     request: config.request,
