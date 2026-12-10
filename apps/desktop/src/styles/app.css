@@ -659,3 +659,32 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .terminal-search input { width: 180px; padding: 1px 6px; font-size: 12px; }
 .terminal-search input.not-found { outline: 1px solid var(--error, #e06c75); }
 .terminal-action { display: inline-flex; align-items: center; }
+
+/* Tests */
+.tests-view { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.tests-summary { margin: 0 8px 6px; font-size: 11px; color: var(--muted); }
+.tests-summary .passed { color: var(--success, #3fb950); }
+.tests-summary .failed { color: var(--error, #f85149); }
+.tests-tree, .tests-tree ul { list-style: none; margin: 0; padding: 0; }
+.tests-tree ul .tests-row { padding-left: 28px; }
+.tests-row { display: flex; align-items: center; gap: 4px; padding: 2px 6px; cursor: pointer; white-space: nowrap; }
+.tests-row:hover { background: var(--hover); }
+.tests-name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.tests-suites, .tests-duration { color: var(--muted); font-size: 11px; }
+.tests-action { display: none; align-items: center; padding: 1px; background: none; border: 0; color: inherit; cursor: pointer; }
+.tests-row:hover .tests-action { display: inline-flex; }
+.tests-message { margin: 2px 8px 6px 28px; padding: 6px; font-size: 11px; white-space: pre-wrap; background: var(--panel, rgba(127,127,127,.1)); border-left: 2px solid var(--error, #f85149); max-height: 220px; overflow: auto; }
+.test-status { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); }
+.test-status.passed { background: var(--success, #3fb950); border-color: transparent; }
+.test-status.failed { background: var(--error, #f85149); border-color: transparent; }
+.test-status.skipped { background: var(--muted); border-color: transparent; }
+.test-status.running { border-color: var(--accent); border-top-color: transparent; animation: test-spin .8s linear infinite; }
+@keyframes test-spin { to { transform: rotate(360deg); } }
+.cm-test-gutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; width: 14px; cursor: pointer; }
+.cm-test-marker { width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent var(--muted); }
+.cm-test-marker.passed { border-left-color: var(--success, #3fb950); }
+.cm-test-marker.failed { border-left-color: var(--error, #f85149); }
+.cm-test-marker.running { border-left-color: var(--accent); animation: test-pulse 1s ease-in-out infinite; }
+@keyframes test-pulse { 50% { opacity: .3; } }
+.cm-line.cm-cov-hit { box-shadow: inset 3px 0 0 rgba(63, 185, 80, .7); }
+.cm-line.cm-cov-miss { box-shadow: inset 3px 0 0 rgba(248, 81, 73, .7); background: rgba(248, 81, 73, .06); }

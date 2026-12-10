@@ -179,12 +179,13 @@ function ended() {
 }
 
 /** Lance le fichier actif sous le débogueur, ou reprend l'exécution s'il est en pause. */
-export async function startDebugging() {
+/** Débogue le fichier actif, ou `custom` (fichier qui choisit l'adaptateur et arguments de `launch`). */
+export async function startDebugging(custom?: { program: string; launch: (cwd: string) => Record<string, unknown> }) {
   if (session) {
     if (debugStatus() === "stopped") await continueExecution();
     return;
   }
-  const program = activePath();
+  const program = custom?.program ?? activePath();
   const root = workspace();
   if (!program || !root) return void notifyInfo("Ouvrez le fichier à déboguer.");
   const adapter = adapterFor(program);
@@ -213,7 +214,7 @@ export async function startDebugging() {
       pathFormat: "path",
       supportsVariableType: true,
     });
-    const launched = s.request("launch", adapter.launch(program, root));
+    const launched = s.request("launch", custom ? { ...adapter.launch(program, root), program: undefined, ...custom.launch(root) } : adapter.launch(program, root));
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
     await s.request("configurationDone");

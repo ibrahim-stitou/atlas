@@ -346,7 +346,7 @@ function stopAll() {
   setLspStatus(reconcile({}));
   setLspErrors(reconcile({}));
   for (const k of Object.keys(lspRaw)) delete lspRaw[k];
-  setDiagnosticsStore(reconcile({ ...taskRaw }));
+  setDiagnosticsStore(reconcile(mergedExtra()));
   recount();
 }
 
@@ -444,10 +444,17 @@ export const [problemCounts, setProblemCounts] = createSignal({ errors: 0, warni
 
 // Diagnostics des serveurs de langage et des tâches, fusionnés par fichier dans `diagnostics`.
 const lspRaw: Record<string, LspDiagnostic[]> = {};
-let taskRaw: Record<string, LspDiagnostic[]> = {};
+/** Diagnostics venus d'ailleurs que le LSP (tâches, tests), par origine puis par fichier. */
+const extraRaw: Record<string, Record<string, LspDiagnostic[]>> = {};
+const extraFor = (key: string) => Object.values(extraRaw).flatMap((byPath) => byPath[key] ?? []);
+function mergedExtra() {
+  const out: Record<string, LspDiagnostic[]> = {};
+  for (const byPath of Object.values(extraRaw)) for (const [k, list] of Object.entries(byPath)) (out[k] ??= []).push(...list);
+  return out;
+}
 
 function publish(key: string) {
-  setDiagnosticsStore(key, reconcile([...(lspRaw[key] ?? []), ...(taskRaw[key] ?? [])]));
+  setDiagnosticsStore(key, reconcile([...(lspRaw[key] ?? []), ...extraFor(key)]));
   eachView((v) => {
     const path = v.state.facet(docPath);
     if (path && norm(path) === key) applyDiagnostics(v);
@@ -462,11 +469,11 @@ function receiveDiagnostics(uri: string, list: LspDiagnostic[]) {
 }
 
 /** Remplace les problèmes relevés dans la sortie des tâches (clés : chemins absolus). */
-export function setTaskDiagnostics(byPath: Record<string, LspDiagnostic[]>) {
+export function setTaskDiagnostics(byPath: Record<string, LspDiagnostic[]>, owner = "task") {
   const next: Record<string, LspDiagnostic[]> = {};
   for (const [path, list] of Object.entries(byPath)) next[norm(path)] = list;
-  const keys = new Set([...Object.keys(taskRaw), ...Object.keys(next)]);
-  taskRaw = next;
+  const keys = new Set([...Object.keys(extraRaw[owner] ?? {}), ...Object.keys(next)]);
+  extraRaw[owner] = next;
   for (const key of keys) publish(key);
   recount();
 }
@@ -484,11 +491,17 @@ function recount() {
 
 const SEVERITY = ["error", "error", "warning", "info", "hint"] as const;
 
-/** Un diagnostic sans largeur (tâches, certains serveurs) couvre le mot qui commence là, pour rester visible. */
-function widen(view: EditorView, from: number, to: number) {
-  if (to > from) return to;
+/** Un diagnostic sans largeur (tâches, tests, certains serveurs) couvre le mot qui commence là, ou
+ * le contenu de la ligne s'il tombe dans l'indentation, pour rester visible. */
+function widen(view: EditorView, from: number, to: number): [number, number] {
+  if (to > from) return [from, to];
+  const line = view.state.doc.lineAt(from);
+  if (!line.text.slice(0, from - line.from).trim() && /^\s/.test(line.text.slice(from - line.from))) {
+    const start = line.from + line.text.length - line.text.trimStart().length;
+    return start < line.to ? [start, line.from + line.text.trimEnd().length] : [from, from];
+  }
   const word = view.state.wordAt(from);
-  return word && word.from === from ? word.to : Math.min(view.state.doc.lineAt(from).to, from + 1);
+  return [from, word && word.from === from ? word.to : Math.min(line.to, from + 1)];
 }
 
 function applyDiagnostics(view: EditorView) {
@@ -496,10 +509,11 @@ function applyDiagnostics(view: EditorView) {
   if (!path) return;
   const doc = view.state.doc;
   const list: Diagnostic[] = (diagnostics[norm(path)] ?? []).map((d) => {
-    const from = toOffset(doc, d.range.start);
+    const start = toOffset(doc, d.range.start);
+    const [from, to] = widen(view, start, Math.max(start, toOffset(doc, d.range.end)));
     return {
       from,
-      to: widen(view, from, Math.max(from, toOffset(doc, d.range.end))),
+      to,
       severity: SEVERITY[d.severity ?? 1] ?? "error",
       message: d.message,
       source: [d.source, d.code].filter((x) => x !== undefined && x !== "").join(" ") || undefined,

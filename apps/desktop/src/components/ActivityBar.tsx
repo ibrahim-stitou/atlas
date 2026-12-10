@@ -13,7 +13,7 @@ import {
   sidebarVisible,
   toggleSidebarView,
 } from "../lib/ui";
-import { Bug, Files, GitBranch, ListTree, Search, Settings, Sparkles, TextSearch } from "./Icons";
+import { Bug, Files, FlaskConical, GitBranch, ListTree, Search, Settings, Sparkles, TextSearch } from "./Icons";
 
 const ICON = { size: 22, "stroke-width": 1.5 };
 
@@ -59,6 +59,7 @@ export function ActivityBar() {
         icon={<Bug {...ICON} />}
         extraClass={{ debugging: debugStatus() !== "inactive" }}
       />
+      <Item view="tests" title="Tests" icon={<FlaskConical {...ICON} />} />
       <Item view="outline" title="Structure du fichier (Ctrl+Shift+U)" icon={<ListTree {...ICON} />} />
       <Show when={references() || hierarchy()}>
         <Item view="refs" title="Résultats : références et hiérarchies" icon={<TextSearch {...ICON} />} />

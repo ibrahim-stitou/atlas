@@ -121,9 +121,9 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P1 | L | Explorateur de tests : pytest, PHPUnit/Pest, vitest/jest, cargo test |
-| P1 | M | Lancer ou déboguer un test depuis la marge, résultats dans l'éditeur |
-| P2 | M | Couverture de code affichée dans la marge |
+| ✅ P1 | L | Explorateur de tests : pytest, PHPUnit/Pest, vitest/jest, cargo test |
+| ✅ P1 | M | Lancer ou déboguer un test depuis la marge, résultats dans l'éditeur (débogage : pytest seulement, à étendre avec la section 8) |
+| ✅ P2 | M | Couverture de code affichée dans la marge (LCOV, Clover ; pas cargo) |
 
 ## 8. Débogage (suite)
 

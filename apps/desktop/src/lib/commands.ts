@@ -21,6 +21,7 @@ import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
 import { openFileHistory, openGitLog } from "./gitLog";
 import { toggleFileBlame } from "./blame";
+import { clearCoverage, debugTest, fileOf, runTests, testAt, toggleCoverage } from "./tests";
 import { resolveAt, setMergeTarget } from "./conflicts";
 import {
   abortOperation,
@@ -96,6 +97,7 @@ import {
   openSecondary,
   secondary,
   workspace,
+  cursor,
 } from "./workspace";
 import { norm } from "./paths";
 
@@ -375,6 +377,35 @@ export const commands: Command[] = [
   { id: "tasks.build", title: "Tâches : compiler", keys: "Ctrl+Shift+B", matches: (e) => key(e, "b", true), run: () => void pickTask("build") },
   { id: "tasks.test", title: "Tâches : lancer les tests", run: () => void pickTask("test") },
   { id: "tasks.rerun", title: "Tâches : relancer la dernière tâche", run: rerunTask },
+  { id: "view.tests", title: "Affichage : tests", run: () => showSidebar("tests") },
+  { id: "tests.runAll", title: "Tests : lancer tous les tests", run: () => void runTests() },
+  {
+    id: "tests.runFile",
+    title: "Tests : lancer les tests du fichier",
+    run: () => {
+      const file = activePath() && fileOf(activePath()!);
+      file ? void runTests({ file }) : notifyInfo("Le fichier actif ne contient pas de test reconnu.");
+    },
+  },
+  {
+    id: "tests.runAtCursor",
+    title: "Tests : lancer le test sous le curseur",
+    run: () => {
+      const hit = activePath() && testAt(activePath()!, cursor().line);
+      hit ? void runTests({ file: hit[0], test: hit[1] }) : notifyInfo("Aucun test sous le curseur.");
+    },
+  },
+  {
+    id: "tests.debugAtCursor",
+    title: "Tests : déboguer le test sous le curseur",
+    run: () => {
+      const hit = activePath() && testAt(activePath()!, cursor().line);
+      hit ? debugTest(hit[0], hit[1]) : notifyInfo("Aucun test sous le curseur.");
+    },
+  },
+  { id: "tests.coverage", title: "Tests : lancer avec couverture de code", run: () => void runTests({ coverage: true }) },
+  { id: "tests.toggleCoverage", title: "Tests : afficher ou masquer la couverture", run: toggleCoverage },
+  { id: "tests.clearCoverage", title: "Tests : effacer la couverture", run: clearCoverage },
   { id: "docker.shell", title: "Docker : ouvrir un shell dans un service", run: () => void composeShell() },
   { id: "problems.all", title: "Problèmes : tous les fichiers", run: showAllProblems },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
