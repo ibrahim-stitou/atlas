@@ -235,3 +235,27 @@ describe("Snippets LSP → CodeMirror", () => {
     expect(cm("prix $ 5")).toBe("prix $ 5");
   });
 });
+
+describe("Renommage lié des balises HTML", async () => {
+  const { EditorState } = await import("@codemirror/state");
+  const { html } = await import("@codemirror/lang-html");
+  const { ensureSyntaxTree } = await import("@codemirror/language");
+  const { linkedTagRename } = await import("./linkedTags");
+  const edit = (doc: string, change: { from: number; to?: number; insert?: string }, userEvent = "input.type") => {
+    const state = EditorState.create({ doc, extensions: [html(), linkedTagRename] });
+    ensureSyntaxTree(state, state.doc.length);
+    return state.update({ changes: change, userEvent }).state.doc.toString();
+  };
+
+  it("répercute la saisie et l'effacement sur la balise jumelle", () => {
+    expect(edit("<ul><li>a</li></ul>", { from: 1, to: 3, insert: "ol" })).toBe("<ol><li>a</li></ol>");
+    expect(edit("<div>x</div>", { from: 4, insert: "x" })).toBe("<divx>x</divx>");
+    expect(edit("<div>x</div>", { from: 8, to: 11 }, "delete.backward")).toBe("<>x</>");
+  });
+
+  it("ne touche à rien hors des noms de balise ou sans jumelle", () => {
+    expect(edit("<div>x</div>", { from: 5, to: 6, insert: "y" })).toBe("<div>y</div>");
+    expect(edit("<br>", { from: 1, to: 3, insert: "hr" })).toBe("<hr>");
+    expect(edit("<ul></ul>", { from: 1, to: 3, insert: "ol" }, "input.paste")).toBe("<ol></ol>");
+  });
+});
