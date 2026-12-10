@@ -822,3 +822,16 @@ button.link:hover { text-decoration: underline; }
 .claude-todos .todo-mark { width: 12px; flex: none; text-align: center; }
 .claude-todos .todo-in_progress { color: var(--accent); font-weight: 600; }
 .claude-todos .todo-completed { opacity: 0.55; text-decoration: line-through; }
+
+/* Fiche Serveurs MCP */
+.mcp-sheet { width: min(760px, 92vw); }
+.mcp-table td { vertical-align: top; padding: 6px 8px; }
+.mcp-table .muted { font-size: 11px; }
+.mcp-actions { text-align: right; white-space: nowrap; }
+.mcp-actions button { margin-left: 4px; }
+.mcp-add { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.mcp-add input, .mcp-add select { min-width: 0; }
+.mcp-add-actions { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 6px; }
+.dot.wait, .dot.warn { background: var(--warn); }
+.dot.off { background: var(--border); }
+.mcp-sheet h4 { margin: 14px 0 4px; font-size: 12px; }

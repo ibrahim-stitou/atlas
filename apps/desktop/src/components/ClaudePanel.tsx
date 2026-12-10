@@ -2,12 +2,14 @@ import { settings } from "../lib/settings";
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { ask } from "@tauri-apps/plugin-dialog";
+import { reviewProjectServers } from "./McpSheet";
 import {
   claudeChanges,
   clearTodos,
   decide,
   EFFORT_LEVELS,
   models,
+  setMcpSheetOpen,
   setSessionModel,
   slashCommands,
   todos,
@@ -349,6 +351,7 @@ export function ClaudePanel() {
     setStatus("starting");
     try {
       // « Accepter les modifications » est appliqué par Lumen, qui garde ainsi l'original de chaque fichier.
+      await reviewProjectServers(dir);
       await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode(),
         model: model() === "default" ? undefined : model(),
         effort: effortLevels().includes(effort()) ? effort() : undefined,
@@ -500,7 +503,10 @@ export function ClaudePanel() {
       setSessionAction(null);
       if (action.kind === "compact") void compact(action.instruction);
       else if (action.kind === "restart") void restart();
-      else void reset();
+      else if (action.kind === "start") {
+        if (status() === "stopped")
+          void start().then((ok) => ok && setStatus((st) => (st === "starting" ? "idle" : st)));
+      } else void reset();
     }),
   );
 
@@ -683,6 +689,9 @@ export function ClaudePanel() {
         <Show when={status() !== "stopped"}>
           <button onClick={stop}>Arrêter</button>
         </Show>
+        <button title={t("Serveurs MCP : état, activation, ajout")} onClick={() => setMcpSheetOpen(true)}>
+          MCP
+        </button>
         <button title={t("Mémoire de Claude : CLAUDE.md du projet, consignes personnelles, mémoire automatique")} onClick={() => void openMemory()}>
           {t("Mémoire")}
         </button>

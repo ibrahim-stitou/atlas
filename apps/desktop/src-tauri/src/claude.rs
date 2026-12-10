@@ -227,6 +227,21 @@ pub async fn claude_auth_logout() -> CmdResult<()> {
 }
 
 #[tauri::command]
+pub async fn claude_mcp_add(
+    cwd: PathBuf,
+    spec: lumen_claude::mcp::McpServerSpec,
+) -> CmdResult<String> {
+    lumen_claude::mcp::add(&cwd, &spec).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn claude_mcp_remove(cwd: PathBuf, name: String, scope: String) -> CmdResult<String> {
+    lumen_claude::mcp::remove(&cwd, &name, &scope)
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
 pub async fn claude_auth_test() -> lumen_claude::TestReport {
     lumen_claude::auth::test_connection().await
 }

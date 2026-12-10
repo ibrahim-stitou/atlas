@@ -50,6 +50,58 @@ export function initializeSession(autoAcceptEdits: boolean) {
   return claude.control({ type: "control_request", request_id: initRequest, request: { subtype: "initialize", sdkMcpServers: ["lumen"] } });
 }
 
+const pending = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void }>();
+
+/** Requête de contrôle dont on attend la réponse (erreur si Claude Code n'est pas lancé). */
+export function controlRequest<T = any>(request: Record<string, unknown>, timeoutMs = 15000): Promise<T> {
+  const id = requestId();
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("Claude Code ne répond pas."));
+    }, timeoutMs);
+    pending.set(id, {
+      resolve: (v) => (clearTimeout(timer), resolve(v)),
+      reject: (e) => (clearTimeout(timer), reject(e)),
+    });
+    claude.control({ type: "control_request", request_id: id, request }).catch((e) => {
+      pending.delete(id);
+      clearTimeout(timer);
+      reject(new Error(String(e)));
+    });
+  });
+}
+
+// ── Serveurs MCP de la session ──────────────────────────────────────────────
+
+export interface McpServer {
+  name: string;
+  /** connected, pending, failed, needs-auth, disabled… */
+  status: string;
+  scope?: string;
+  transport?: string;
+  error?: string;
+  tools: number;
+  version?: string;
+}
+
+export const [mcpSheetOpen, setMcpSheetOpen] = createSignal(false);
+
+export async function mcpStatus(): Promise<McpServer[]> {
+  const r = await controlRequest<{ mcpServers?: any[] }>({ subtype: "mcp_status" });
+  return (r?.mcpServers ?? []).map((m) => ({
+    name: String(m.name),
+    status: String(m.status ?? "unknown"),
+    scope: m.scope,
+    transport: m.transport ?? m.config?.type,
+    error: m.error,
+    tools: Array.isArray(m.tools) ? m.tools.length : 0,
+    version: m.serverInfo?.version,
+  }));
+}
+export const mcpToggle = (serverName: string, enabled: boolean) => controlRequest({ subtype: "mcp_toggle", serverName, enabled }, 60000);
+export const mcpReconnect = (serverName: string) => controlRequest({ subtype: "mcp_reconnect", serverName }, 60000);
+
 /** Change le modèle de la conversation en cours, sans redémarrer Claude Code. */
 export function setSessionModel(model: string) {
   return claude.control({ type: "control_request", request_id: requestId(), request: { subtype: "set_model", model } });
@@ -142,6 +194,10 @@ export function interrupt() {
 /** Le processus s'est arrêté : les demandes en attente n'ont plus de destinataire. */
 export function sessionEnded() {
   setPermissions([]);
+  for (const [id, w] of pending) {
+    pending.delete(id);
+    w.reject(new Error("Claude Code s'est arrêté."));
+  }
 }
 
 // ── Autorisations ───────────────────────────────────────────────────────────
@@ -373,7 +429,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 
 // ── Actions sur la session (fiche Session, barre d'état, alertes) → panneau Claude ──
 
-export type SessionAction = { kind: "compact"; instruction?: string } | { kind: "restart" } | { kind: "reset" };
+export type SessionAction = { kind: "compact"; instruction?: string } | { kind: "restart" } | { kind: "reset" } | { kind: "start" };
 export const [sessionAction, setSessionAction] = createSignal<SessionAction | null>(null);
 export const requestSessionAction = (action: SessionAction) => setSessionAction(action);
 /** Fiche « Session » ouverte. */
@@ -389,6 +445,12 @@ export function handleControl(m: any): boolean {
   }
   if (m.type === "control_response") {
     const r = m.response ?? {};
+    const waiting = pending.get(r.request_id);
+    if (waiting) {
+      pending.delete(r.request_id);
+      if (r.subtype === "success") waiting.resolve(r.response);
+      else waiting.reject(new Error(String(r.error ?? "erreur")));
+    }
     if (r.request_id === initRequest && r.subtype === "success" && Array.isArray(r.response?.models)) {
       const list = readModels(JSON.stringify(r.response.models));
       setModels(list);

@@ -27,6 +27,7 @@ import { DebugView } from "./components/DebugView";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { DebugToolbar } from "./components/DebugToolbar";
+import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { installShortcuts } from "./lib/commands";
@@ -148,6 +149,7 @@ export function App() {
       <ContextMenu />
       <InputBox />
       <SessionSheet />
+      <McpSheet />
       <Toasts />
       <NotificationCenter />
     </div>

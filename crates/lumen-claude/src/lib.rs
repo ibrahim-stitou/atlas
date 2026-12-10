@@ -8,6 +8,7 @@
 //! - [`sessions`] liste les sessions Claude Code d'un workspace pour les reprendre.
 
 pub mod auth;
+pub mod mcp;
 pub mod process;
 pub mod sessions;
 

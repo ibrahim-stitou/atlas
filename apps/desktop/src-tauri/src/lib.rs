@@ -113,6 +113,8 @@ pub fn run() {
             claude::claude_binary,
             claude::claude_auth_logout,
             claude::claude_auth_test,
+            claude::claude_mcp_add,
+            claude::claude_mcp_remove,
             claude::claude_secret_set,
             claude::claude_secret_clear,
             claude::claude_secret_has,

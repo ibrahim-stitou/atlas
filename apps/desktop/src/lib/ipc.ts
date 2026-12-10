@@ -100,6 +100,20 @@ export const localHistory = {
   read: (path: string, id: string) => invoke<string>("history_read", { path, id }),
 };
 
+export interface McpServerSpec {
+  name: string;
+  scope: "local" | "project" | "user";
+  transport: "stdio" | "http" | "sse";
+  target: string;
+  args: string[];
+}
+
+/** `claude mcp add|remove`, exécutés dans le dossier du projet. */
+export const claudeMcp = {
+  add: (cwd: string, spec: McpServerSpec) => invoke<string>("claude_mcp_add", { cwd, spec }),
+  remove: (cwd: string, name: string, scope: string) => invoke<string>("claude_mcp_remove", { cwd, name, scope }),
+};
+
 export const fs = {
   listDir: (path: string) => invoke<Entry[]>("list_dir", { path }),
   readFile: (path: string) => invoke<string>("read_file", { path }),

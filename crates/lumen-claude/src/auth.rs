@@ -185,7 +185,7 @@ pub fn apply_env(cmd: &mut Command) {
     }
 }
 
-fn command(args: &[&str]) -> Option<Command> {
+pub(crate) fn command(args: &[&str]) -> Option<Command> {
     let bin = resolve_binary()?;
     let mut cmd = Command::new(bin);
     cmd.args(args)
@@ -280,7 +280,7 @@ pub async fn status() -> AuthStatus {
     }
 }
 
-fn first_line(s: &str) -> String {
+pub(crate) fn first_line(s: &str) -> String {
     s.lines()
         .map(str::trim)
         .find(|l| !l.is_empty())
