@@ -3,7 +3,10 @@
 import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
-import { EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
+import { highlightingFor } from "@codemirror/language";
+import { EditorState, Prec, StateEffect, StateField, type Text } from "@codemirror/state";
+import { type Tag, tags } from "@lezer/highlight";
+import { decodeSemanticTokens } from "./semanticLogic";
 import {
   Decoration,
   type DecorationSet,
@@ -176,6 +179,12 @@ class Client {
           publishDiagnostics: { relatedInformation: false },
           references: {},
           inlayHint: {},
+          semanticTokens: {
+            requests: { full: true },
+            tokenTypes: TOKEN_TYPES,
+            tokenModifiers: TOKEN_MODIFIERS,
+            formats: ["relative"],
+          },
           rename: { prepareSupport: false },
           documentSymbol: { hierarchicalDocumentSymbolSupport: true },
           signatureHelp: {
@@ -1030,6 +1039,101 @@ const inlayPlugin = ViewPlugin.define((view) => {
   };
 });
 
+// ── Coloration sémantique ───────────────────────────────────────────────────
+
+const TOKEN_TYPES = [
+  "namespace", "type", "class", "enum", "interface", "struct", "typeParameter", "parameter", "variable", "property",
+  "enumMember", "event", "function", "method", "macro", "keyword", "modifier", "comment", "string", "number",
+  "regexp", "operator", "decorator",
+];
+const TOKEN_MODIFIERS = [
+  "declaration", "definition", "readonly", "static", "deprecated", "abstract", "async", "modification",
+  "documentation", "defaultLibrary",
+];
+
+/** Étiquettes Lezer par type de jeton : les couleurs viennent du thème actif (highlightingFor). */
+function semanticTags(type: string): Tag[] | null {
+  switch (type) {
+    case "namespace":
+      return [tags.namespace];
+    case "class":
+      return [tags.className];
+    case "type":
+    case "enum":
+    case "interface":
+    case "struct":
+    case "typeParameter":
+      return [tags.typeName];
+    case "parameter":
+      return [tags.local(tags.variableName)];
+    case "property":
+      return [tags.propertyName];
+    case "enumMember":
+      return [tags.constant(tags.propertyName)];
+    case "function":
+    case "method":
+    case "member": // méthodes, dans la légende de tsserver
+      return [tags.function(tags.variableName)];
+    case "macro":
+      return [tags.macroName];
+    case "decorator":
+      return [tags.meta];
+    default:
+      return null; // mots-clés, chaînes, nombres… : la coloration syntaxique suffit
+  }
+}
+
+const setSemantic = StateEffect.define<DecorationSet>();
+const semanticField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setSemantic)) return e.value;
+    return value.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/** Au-delà, le calcul serait trop coûteux pour ce qu'il apporte. */
+const SEMANTIC_MAX_LENGTH = 500_000;
+
+async function requestSemantic(view: EditorView) {
+  const doc = view.state.doc;
+  if (doc.length > SEMANTIC_MAX_LENGTH) return;
+  const ready = await readyClient(view);
+  const legend = ready?.client.capabilities.semanticTokensProvider?.legend;
+  const full = ready?.client.capabilities.semanticTokensProvider?.full;
+  if (!ready || !legend || !full) return;
+  const result = await ready.client
+    .request("textDocument/semanticTokens/full", { textDocument: { uri: ready.uri } })
+    .catch(() => null);
+  if (!result?.data || view.state.doc !== doc || !view.dom.isConnected) return;
+  const ranges = [];
+  for (const t of decodeSemanticTokens(result.data, legend)) {
+    const tagList = semanticTags(t.type);
+    const cls = tagList && highlightingFor(view.state, tagList);
+    if (!cls) continue;
+    const from = toOffset(doc, { line: t.line, character: t.character });
+    const to = Math.min(from + t.length, doc.line(Math.min(t.line + 1, doc.lines)).to);
+    if (to > from) ranges.push(Decoration.mark({ class: cls }).range(from, to));
+  }
+  view.dispatch({ effects: setSemantic.of(Decoration.set(ranges, true)) });
+}
+
+const semanticPlugin = ViewPlugin.define((view) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = (delay: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void requestSemantic(view), delay);
+  };
+  if (view.state.facet(docPath)) schedule(900);
+  return {
+    update(u) {
+      if (u.view.state.facet(docPath) && u.docChanged) schedule(600);
+    },
+    destroy: () => clearTimeout(timer),
+  };
+});
+
 // ── Extension CodeMirror ────────────────────────────────────────────────────
 
 editorHooks.extensions.push(
@@ -1066,6 +1170,10 @@ editorHooks.extensions.push(
   signatureField,
   inlayField,
   inlayPlugin,
+  // Priorité maximale : les marques sont dessinées à l'intérieur de celles de la coloration
+  // syntaxique, donc leur couleur l'emporte.
+  Prec.highest(semanticField),
+  semanticPlugin,
   EditorState.languageData.of(() => [{ autocomplete: completion }]),
   hover,
   keymap.of([

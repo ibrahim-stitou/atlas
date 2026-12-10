@@ -7,6 +7,7 @@ import { chainAt } from "./symbols";
 import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
 import { adapterFor, dapError, toggleLine } from "./debugLogic";
 import { lspSnippetToCodeMirror, parseSnippets, pathQuery } from "./completionLogic";
+import { decodeSemanticTokens } from "./semanticLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -289,5 +290,17 @@ describe("Complétion des chemins", () => {
     expect(pathQuery('"src/app')).toBeNull();
     expect(pathQuery("./src")).toBeNull();
     expect(pathQuery('"./a b')).toBeNull();
+  });
+});
+
+describe("Jetons sémantiques", () => {
+  it("décode les positions relatives, types et modificateurs", () => {
+    const legend = { tokenTypes: ["class", "parameter", "function"], tokenModifiers: ["declaration", "readonly"] };
+    const data = [0, 6, 6, 0, 1, 1, 2, 1, 1, 0, 0, 5, 3, 2, 3, 0, 1, 1, 9, 0];
+    expect(decodeSemanticTokens(data, legend)).toEqual([
+      { line: 0, character: 6, length: 6, type: "class", modifiers: ["declaration"] },
+      { line: 1, character: 2, length: 1, type: "parameter", modifiers: [] },
+      { line: 1, character: 7, length: 3, type: "function", modifiers: ["declaration", "readonly"] },
+    ]);
   });
 });
