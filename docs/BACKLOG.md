@@ -33,7 +33,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | M | Snippets LSP (`snippetSupport`) : champs à remplir avec Tab, choix multiples |
 | ✅ P0 | S | Aide aux paramètres (signature help) affichée pendant la saisie des arguments, paramètre actif mis en évidence |
 | ✅ P0 | M | Imports automatiques : appliquer les `additionalTextEdits` d'une complétion (`use` PHP, `import` TS/Python) |
-| P1 | M | Snippets utilisateur par langage (format JSON compatible VS Code) |
+| ✅ P1 | M | Snippets utilisateur par langage (format JSON compatible VS Code) |
 | ✅ P1 | M | Emmet en HTML, Blade, JSX et CSS |
 | ✅ P1 | S | Fermeture automatique des balises HTML/Blade/JSX, renommage lié de la balise fermante |
 | ✅ P1 | M | Indications en ligne (inlay hints) : types inférés, noms de paramètres |

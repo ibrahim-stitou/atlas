@@ -21,6 +21,7 @@ import { refreshGit, switchBranch, sync } from "./git";
 import { openLintPanel } from "@codemirror/lint";
 import { fs } from "./ipc";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
+import { openSnippets } from "./snippets";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
@@ -127,6 +128,11 @@ export const commands: Command[] = [
     keys: "Ctrl+,",
     matches: (e) => key(e, ","),
     run: () => void fs.settingsPath().then((p) => openFile(p), (e) => setError(String(e))),
+  },
+  {
+    id: "settings.snippets",
+    title: "Préférences : snippets utilisateur du langage actif",
+    run: () => void openSnippets(activePath()),
   },
   {
     id: "settings.theme",

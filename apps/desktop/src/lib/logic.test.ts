@@ -6,7 +6,7 @@ import { baseName, norm, parentOf, resolveRelative } from "./paths";
 import { chainAt } from "./symbols";
 import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
 import { adapterFor, dapError, toggleLine } from "./debugLogic";
-import { lspSnippetToCodeMirror } from "./completionLogic";
+import { lspSnippetToCodeMirror, parseSnippets } from "./completionLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -257,5 +257,23 @@ describe("Renommage lié des balises HTML", async () => {
     expect(edit("<div>x</div>", { from: 5, to: 6, insert: "y" })).toBe("<div>y</div>");
     expect(edit("<br>", { from: 1, to: 3, insert: "hr" })).toBe("<hr>");
     expect(edit("<ul></ul>", { from: 1, to: 3, insert: "ol" }, "input.paste")).toBe("<ol></ol>");
+  });
+});
+
+describe("Snippets utilisateur", () => {
+  it("lit le format VS Code (préfixes et corps en tableau)", () => {
+    const raw = {
+      Log: { prefix: ["log", "cl"], body: ["console.log($1);", "$0"], description: "Affiche" },
+      Seul: { body: "x" },
+      Invalide: { prefix: "bad" },
+      Rien: 3,
+    };
+    expect(parseSnippets(raw)).toEqual([
+      { name: "Log", prefix: "log", body: "console.log($1);\n$0", description: "Affiche" },
+      { name: "Log", prefix: "cl", body: "console.log($1);\n$0", description: "Affiche" },
+      { name: "Seul", prefix: "Seul", body: "x", description: undefined },
+    ]);
+    expect(parseSnippets([1])).toEqual([]);
+    expect(parseSnippets(null)).toEqual([]);
   });
 });

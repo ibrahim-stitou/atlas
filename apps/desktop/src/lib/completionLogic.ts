@@ -88,3 +88,39 @@ export function lspSnippetToCodeMirror(src: string): string {
   };
   return parse(false).cm;
 }
+
+// ── Snippets utilisateur (format VS Code) ───────────────────────────────────
+
+export interface UserSnippet {
+  name: string;
+  prefix: string;
+  /** Corps au format snippet LSP/VS Code (`$1`, `${2:défaut}`). */
+  body: string;
+  description?: string;
+}
+
+/** Identifiant de langage VS Code par extension : nom du fichier `snippets/<id>.json`. */
+export const SNIPPET_LANGUAGES: Record<string, string> = {
+  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescriptreact",
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascriptreact",
+  py: "python", php: "php", rs: "rust", go: "go", html: "html", htm: "html", vue: "vue",
+  svelte: "svelte", css: "css", scss: "scss", less: "less", json: "json", jsonc: "jsonc",
+  md: "markdown", sql: "sql", sh: "shellscript", yml: "yaml", yaml: "yaml", xml: "xml",
+};
+
+/** `{ "Nom": { prefix, body, description } }` ; `prefix` et `body` peuvent être des tableaux. */
+export function parseSnippets(raw: unknown): UserSnippet[] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const out: UserSnippet[] = [];
+  for (const [name, value] of Object.entries(raw as Record<string, any>)) {
+    if (!value || typeof value !== "object") continue;
+    const body = Array.isArray(value.body) ? value.body.join("\n") : value.body;
+    if (typeof body !== "string") continue;
+    const prefixes = (Array.isArray(value.prefix) ? value.prefix : [value.prefix ?? name]).filter(
+      (p: unknown): p is string => typeof p === "string" && p.length > 0,
+    );
+    const description = typeof value.description === "string" ? value.description : undefined;
+    for (const prefix of prefixes) out.push({ name, prefix, body, description });
+  }
+  return out;
+}
