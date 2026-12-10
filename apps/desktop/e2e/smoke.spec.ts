@@ -1,0 +1,55 @@
+// Parcours essentiels dans le vrai Lumen : ouvrir, modifier, enregistrer, chercher.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { command, expect, isolated, test } from "./app";
+
+test.describe.configure({ mode: "serial" });
+
+test("ouvre le dossier de travail dans l'explorateur", async ({ lumen: { page } }) => {
+  await expect(page.locator(".statusbar")).toBeVisible();
+  for (const name of ["hello.ts", "notes.md", "src"]) await expect(page.locator(".tree-row", { hasText: name }).first()).toBeVisible();
+});
+
+test("ouverture rapide, modification et enregistrement", async ({ lumen: { page, workspace } }) => {
+  await page.keyboard.press("Control+p");
+  await page.keyboard.type("hello.ts");
+  await page.keyboard.press("Enter");
+  const tab = page.locator(".tab", { hasText: "hello.ts" });
+  await expect(tab).toHaveClass(/active/);
+  await expect(page.locator(".cm-content")).toContainText("greet");
+
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n// modifié par le test\n");
+  await expect(tab.locator(".dirty")).toBeVisible();
+
+  await page.keyboard.press("Control+s");
+  await expect(tab.locator(".dirty")).toHaveCount(0);
+  await expect.poll(() => readFileSync(join(workspace, "hello.ts"), "utf8")).toContain("// modifié par le test");
+});
+
+test("recherche dans les fichiers", async ({ lumen: { page } }) => {
+  await page.keyboard.press("Control+Shift+F");
+  const input = page.locator(".search-box input").first();
+  await input.fill("aiguille");
+  await input.press("Enter");
+  await expect(page.locator(".search-results")).toContainText("deep.txt");
+});
+
+test("palette de commandes", async ({ lumen: { page } }) => {
+  await page.keyboard.press("Control+Shift+P");
+  await page.locator(".palette input").fill(">rechercher des mises à jour");
+  await expect(page.locator(".palette-list li").first()).toContainText("Lumen : rechercher des mises à jour");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".palette")).toHaveCount(0);
+});
+
+test("paramètres : changer de thème", async ({ lumen: { page } }) => {
+  test.skip(!isolated, "modifie settings.json");
+  const before = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+  await command(page, "thème de couleur");
+  // Sélecteur de thème : on choisit un thème clair, l'arrière-plan doit changer.
+  await page.keyboard.type("clair");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim())).not.toBe(before);
+});

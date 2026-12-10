@@ -24,6 +24,33 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @lumen/desktop build:web
 
+  # Tests de bout en bout dans le vrai Lumen : WebView2 expose CDP, donc Windows seulement.
+  e2e:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: e2e
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Exécutable de débogage avec l'interface embarquée (pas de serveur Vite), sans installeur.
+      - run: pnpm --filter @lumen/desktop tauri build --debug --no-bundle
+      - run: pnpm --filter @lumen/desktop e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            apps/desktop/playwright-report
+            apps/desktop/test-results
+          retention-days: 7
+
   rust:
     strategy:
       fail-fast: false

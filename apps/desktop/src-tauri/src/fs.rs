@@ -127,9 +127,7 @@ pub fn reveal_path(path: PathBuf) -> CmdResult<()> {
 #[tauri::command]
 pub async fn settings_path() -> CmdResult<PathBuf> {
     blocking(|| {
-        let dir = dirs::config_dir()
-            .ok_or("dossier de configuration introuvable")?
-            .join("Lumen");
+        let dir = lumen_dir(dirs::config_dir(), "dossier de configuration introuvable")?;
         let path = dir.join("settings.json");
         if !path.exists() {
             std::fs::create_dir_all(&dir).map_err(err)?;
@@ -154,10 +152,16 @@ const DEFAULT_SETTINGS: &str = r#"{
 // ── Historique local ─────────────────────────────────────────────────────────
 
 fn history_dir() -> CmdResult<PathBuf> {
-    Ok(dirs::data_local_dir()
-        .ok_or("dossier de données introuvable")?
-        .join("Lumen")
-        .join("history"))
+    Ok(lumen_dir(dirs::data_local_dir(), "dossier de données introuvable")?.join("history"))
+}
+
+/// Dossier de Lumen dans `base` ; `LUMEN_USER_DIR` le remplace (tests de bout en bout :
+/// paramètres et historique jetables, sans toucher à ceux de l'utilisateur).
+fn lumen_dir(base: Option<PathBuf>, missing: &str) -> CmdResult<PathBuf> {
+    if let Some(dir) = std::env::var_os("LUMEN_USER_DIR") {
+        return Ok(PathBuf::from(dir));
+    }
+    Ok(base.ok_or(missing)?.join("Lumen"))
 }
 
 /// Copie le contenu enregistré dans l'historique local ; vrai si une version a été ajoutée.
