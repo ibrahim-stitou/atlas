@@ -163,6 +163,28 @@ export function mentionQuery(before: string): { start: number; query: string } |
   return { start: m.index + m[1].length, query: m[2].replace(/^"/, "") };
 }
 
+/** Commande `/` en cours de saisie : seulement en tout début de message, avant la première espace. */
+export function slashQuery(before: string): { start: number; query: string } | null {
+  const m = /^\/([^\s/]*)$/.exec(before);
+  return m ? { start: 0, query: m[1] } : null;
+}
+
+export interface SlashCommand {
+  name: string;
+  description: string;
+  argumentHint?: string;
+}
+
+/** Commandes dont le nom commence par la saisie, puis celles qui la contiennent (nom ou description). */
+export function filterCommands(list: SlashCommand[], query: string, limit = 40): SlashCommand[] {
+  const q = query.toLowerCase();
+  const starts = list.filter((c) => c.name.toLowerCase().startsWith(q));
+  const contains = q
+    ? list.filter((c) => !starts.includes(c) && (c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)))
+    : [];
+  return [...starts, ...contains].slice(0, limit);
+}
+
 /** Texte inséré pour une mention choisie dans la liste (guillemets si le chemin a des espaces). */
 export function mentionText(name: string): string {
   return /\s/.test(name) ? `@"${name}" ` : `@${name} `;

@@ -9,6 +9,7 @@ import {
   EFFORT_LEVELS,
   models,
   setSessionModel,
+  slashCommands,
   todos,
   forgetChanges,
   handleControl,
@@ -27,7 +28,7 @@ import {
 } from "../lib/claude";
 import { authStatus, refreshAuth } from "../lib/claudeAccount";
 import { ClaudeConnect } from "./ClaudeConnect";
-import { mentionQuery, mentionText, splitCodeBlocks, typedText, withContext } from "../lib/claudeLogic";
+import { filterCommands, mentionQuery, mentionText, slashQuery, splitCodeBlocks, typedText, withContext } from "../lib/claudeLogic";
 import { applySnippet } from "../lib/inlineEdit";
 import {
   claude,
@@ -192,7 +193,7 @@ export function ClaudePanel() {
   };
   const [input, setInput] = createSignal("");
   const [images, setImages] = createSignal<PastedImage[]>([]);
-  const [mention, setMention] = createSignal<{ start: number; query: string; options: MentionOption[]; index: number } | null>(null);
+  const [mention, setMention] = createSignal<{ start: number; query: string; options: MentionOption[]; index: number; slash?: boolean } | null>(null);
   // Session de la conversation en cours (message d'initialisation), pour la renommer ou la poursuivre.
   const [currentSession, setCurrentSession] = createSignal("");
   const [names, setNames] = createSignal(sessionNames());
@@ -520,6 +521,15 @@ export function ClaudePanel() {
 
   const updateMention = () => {
     const before = textarea.value.slice(0, textarea.selectionStart);
+    const slash = slashQuery(before);
+    if (slash) {
+      const options = filterCommands(slashCommands(), slash.query).map((c) => ({
+        name: c.name,
+        detail: [c.argumentHint, c.description].filter(Boolean).join(" · "),
+        special: true,
+      }));
+      return setMention(options.length ? { ...slash, options, index: 0, slash: true } : null);
+    }
     const q = mentionQuery(before);
     if (!q) return setMention(null);
     void mentionOptions(q.query).then((options) => {
@@ -533,7 +543,7 @@ export function ClaudePanel() {
     if (!m) return;
     const caret = textarea.selectionStart;
     const value = input();
-    const inserted = mentionText(option.name);
+    const inserted = m.slash ? `/${option.name} ` : mentionText(option.name);
     setInput(value.slice(0, m.start) + inserted + value.slice(caret));
     setMention(null);
     queueMicrotask(() => {
@@ -780,7 +790,10 @@ export function ClaudePanel() {
                       chooseMention(option);
                     }}
                   >
-                    <span class="mention-name">@{option.name}</span>
+                    <span class="mention-name">
+                      {mention()?.slash ? "/" : "@"}
+                      {option.name}
+                    </span>
                     <span class="mention-detail">{option.detail}</span>
                   </div>
                 )}

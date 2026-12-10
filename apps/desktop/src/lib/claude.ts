@@ -23,6 +23,7 @@ import {
 import { t } from "./i18n";
 import { notifyError, notifyWarning } from "./notify";
 import { settings } from "./settings";
+import type { SlashCommand } from "./claudeLogic";
 import { emptyTodos, onToolResult, onToolUse, type TodoState } from "./claudeTodos";
 import { diagnostics } from "./lsp";
 import { norm, relativeTo } from "./paths";
@@ -90,6 +91,33 @@ function readModels(raw: string | null): ModelInfo[] {
 
 /** Dernière liste reçue (gardée d'une ouverture à l'autre pour proposer le choix avant le lancement). */
 export const [models, setModels] = createSignal<ModelInfo[]>(readModels(localStorage.getItem(MODELS_KEY)));
+
+// ── Commandes `/` et skills (réponse à `initialize`) ───────────────────────
+
+const COMMANDS_KEY = "lumen.claude.commands";
+
+function readCommands(raw: unknown): SlashCommand[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c) => c && typeof c.name === "string" && /^[\w:.-]+$/.test(c.name))
+    .map((c) => ({
+      name: c.name,
+      description: typeof c.description === "string" ? c.description : "",
+      argumentHint: typeof c.argumentHint === "string" && c.argumentHint ? c.argumentHint : undefined,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function storedCommands(): SlashCommand[] {
+  try {
+    return readCommands(JSON.parse(localStorage.getItem(COMMANDS_KEY) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+/** Commandes et skills proposés par Claude Code pour ce projet (dernière liste reçue). */
+export const [slashCommands, setSlashCommands] = createSignal<SlashCommand[]>(storedCommands());
 
 // ── Liste des tâches de Claude (TodoWrite, TaskCreate / TaskUpdate) ─────────
 
@@ -365,6 +393,11 @@ export function handleControl(m: any): boolean {
       const list = readModels(JSON.stringify(r.response.models));
       setModels(list);
       localStorage.setItem(MODELS_KEY, JSON.stringify(list));
+    }
+    if (r.request_id === initRequest && r.subtype === "success" && Array.isArray(r.response?.commands)) {
+      const list = readCommands(r.response.commands);
+      setSlashCommands(list);
+      localStorage.setItem(COMMANDS_KEY, JSON.stringify(list));
     }
     return true;
   }

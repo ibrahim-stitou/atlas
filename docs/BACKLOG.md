@@ -250,6 +250,6 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Plusieurs conversations ouvertes en onglets dans le panneau, chacune avec son processus |
 | ✅ P1 | S | Liste des tâches de Claude (TodoWrite, TaskCreate / TaskUpdate) affichée et suivie pendant le tour |
 | P1 | M | Serveurs MCP : liste, ajout, activation par projet, état de connexion |
-| P1 | S | Commandes `/` et skills du projet proposés à la saisie dans le panneau |
+| ✅ P1 | S | Commandes `/` et skills du projet proposés à la saisie dans le panneau |
 | P1 | S | Édition de `CLAUDE.md` et de la mémoire du projet depuis le panneau |
 | P2 | M | Sous-agents visibles : arbre des agents lancés, leur sortie repliable |
