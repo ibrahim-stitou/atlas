@@ -10,7 +10,7 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import { type Adapter, adapterFor, adapterForType, cargoBinary, connectTarget, dapError, latestExtension, NODE_BRIDGE, TCP_BRIDGE, toggleLine } from "./debugLogic";
 import { runTask } from "./tasks";
-import { setSettingsView, showSidebar } from "./ui";
+import { openPick, promptText, setSettingsView, showSidebar } from "./ui";
 import { homeDir, join } from "@tauri-apps/api/path";
 import { fs } from "./ipc";
 import { settings } from "./settings";
@@ -48,6 +48,53 @@ export const [stopReason, setStopReason] = createSignal("");
 export const [output, setOutput] = createStore<OutputLine[]>([]);
 /** Points d'arrêt : chemin du fichier → lignes (à partir de 1). */
 export const [breakpoints, setBreakpoints] = createStore<Record<string, number[]>>({});
+
+/** Options d'un point d'arrêt (clé « chemin#ligne ») : condition, nombre de passages, message de log. */
+export interface BreakpointOptions {
+  condition?: string;
+  hitCondition?: string;
+  logMessage?: string;
+}
+export const [bpOptions, setBpOptions] = createStore<Record<string, BreakpointOptions>>({});
+const bpKey = (path: string, line: number) => `${path}#${line}`;
+export const breakpointOptions = (path: string, line: number): BreakpointOptions | undefined => bpOptions[bpKey(path, line)];
+
+/** Filtres d'exception proposés par le dernier adaptateur (« exceptions levées », « non interceptées »…). */
+export interface ExceptionFilter {
+  filter: string;
+  label: string;
+  default?: boolean;
+}
+const readJson = <T,>(key: string, fallback: T): T => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+export const [exceptionFilters, setExceptionFilters] = createSignal<ExceptionFilter[]>(readJson("lumen.exceptionFilters", []));
+/** Filtres cochés ; null tant que l'utilisateur n'a rien choisi (valeurs par défaut de l'adaptateur). */
+const [chosenFilters, setChosenFilters] = createSignal<string[] | null>(readJson("lumen.exceptionFilters.enabled", null));
+export const enabledFilters = () => chosenFilters() ?? exceptionFilters().filter((f) => f.default).map((f) => f.filter);
+
+export function toggleExceptionFilter(filter: string) {
+  const cur = enabledFilters();
+  const next = cur.includes(filter) ? cur.filter((f) => f !== filter) : [...cur, filter];
+  setChosenFilters(next);
+  localStorage.setItem("lumen.exceptionFilters.enabled", JSON.stringify(next));
+  if (session) void sendExceptionFilters(session).catch(() => {});
+}
+
+function noteCapabilities(caps: { exceptionBreakpointFilters?: ExceptionFilter[] }) {
+  const filters = (caps.exceptionBreakpointFilters ?? []).map(({ filter, label, default: d }) => ({ filter, label, default: d }));
+  setExceptionFilters(filters);
+  localStorage.setItem("lumen.exceptionFilters", JSON.stringify(filters));
+}
+
+async function sendExceptionFilters(s: Session) {
+  const known = new Set(exceptionFilters().map((f) => f.filter));
+  if (known.size) await s.request("setExceptionBreakpoints", { filters: enabledFilters().filter((f) => known.has(f)) });
+}
 
 const MAX_OUTPUT = 2000;
 function pushOutput(category: string, text: string) {
@@ -305,12 +352,13 @@ export async function startDebugging(custom?: CustomLaunch) {
     const s = (session = new Session(id));
     sessions.set(id, s);
     const initialized = new Promise<void>((resolve) => (s.onInitialized = resolve));
-    await s.request("initialize", INITIALIZE(adapter.type));
+    noteCapabilities(await s.request("initialize", INITIALIZE(adapter.type)));
     const base = custom?.request === "attach" ? { type: adapter.type, request: "attach" } : { ...adapter.launch(program, root), program: undefined };
     if (adapter.extension?.bridge === "jsdebug") s.child = { command, args: ["-e", NODE_BRIDGE, "connect", String(port)], cwd: root, type: adapter.type };
     const launched = s.request(custom?.request ?? "launch", body ? { ...base, ...body } : adapter.launch(launchProgram, root));
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
+    await sendExceptionFilters(s).catch(() => {});
     await s.request("configurationDone");
     await launched;
     if (debugStatus() === "starting") setDebugStatus("running");
@@ -346,10 +394,11 @@ async function startChild(parent: Session, req: { configuration?: Record<string,
     sessions.set(id, c);
     session = c;
     const initialized = new Promise<void>((resolve) => (c.onInitialized = resolve));
-    await c.request("initialize", INITIALIZE(spec.type));
+    noteCapabilities(await c.request("initialize", INITIALIZE(spec.type)));
     const launched = c.request(req.request ?? "launch", req.configuration ?? {});
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
+    await sendExceptionFilters(c).catch(() => {});
     await c.request("configurationDone");
     await launched;
   } catch (e) {
@@ -436,16 +485,38 @@ export async function evaluate(expression: string) {
 async function sendBreakpoints(path: string) {
   if (!session) return;
   const lines = breakpoints[path] ?? [];
-  await session.request("setBreakpoints", { source: { path }, breakpoints: lines.map((line) => ({ line })), lines });
+  const items = lines.map((line) => {
+    const o = breakpointOptions(path, line) ?? {};
+    return { line, ...(o.condition ? { condition: o.condition } : {}), ...(o.hitCondition ? { hitCondition: o.hitCondition } : {}), ...(o.logMessage ? { logMessage: o.logMessage } : {}) };
+  });
+  await session.request("setBreakpoints", { source: { path }, breakpoints: items, lines });
 }
 
 const storageKey = () => `lumen.breakpoints:${workspace()}`;
 function persist() {
   const data = Object.fromEntries(Object.entries(breakpoints).filter(([, l]) => l.length));
   localStorage.setItem(storageKey(), JSON.stringify(data));
+  localStorage.setItem(`${storageKey()}:options`, JSON.stringify(bpOptions));
+}
+
+/** Déplace les options avec leurs lignes (édition du texte) ou retire celles des lignes supprimées. */
+function moveOptions(path: string, old: readonly number[], lines: readonly number[], shifted: boolean) {
+  const moved: Record<string, BreakpointOptions> = {};
+  old.forEach((line, i) => {
+    const o = bpOptions[bpKey(path, line)];
+    const to = shifted && old.length === lines.length ? lines[i] : lines.includes(line) ? line : null;
+    if (o && to != null) moved[bpKey(path, to)] = o;
+  });
+  setBpOptions(
+    produce((all) => {
+      for (const line of old) delete all[bpKey(path, line)];
+      Object.assign(all, moved);
+    }),
+  );
 }
 
 function setLines(path: string, lines: number[], fromEditor = false) {
+  moveOptions(path, breakpoints[path] ?? [], lines, fromEditor);
   if (lines.length) setBreakpoints(path, lines);
   else setBreakpoints(produce((b) => delete b[path]));
   persist();
@@ -455,6 +526,36 @@ function setLines(path: string, lines: number[], fromEditor = false) {
 
 export function toggleBreakpoint(path: string, line: number) {
   setLines(path, toggleLine(breakpoints[path] ?? [], line));
+}
+
+/** Pose (ou met à jour) un point d'arrêt avec ses options ; options vides : point d'arrêt simple. */
+export function setBreakpointOptions(path: string, line: number, options: BreakpointOptions) {
+  const clean = Object.fromEntries(Object.entries(options).filter(([, v]) => v?.trim())) as BreakpointOptions;
+  const lines = breakpoints[path] ?? [];
+  setBpOptions(
+    produce((all) => {
+      if (Object.keys(clean).length) all[bpKey(path, line)] = clean;
+      else delete all[bpKey(path, line)];
+    }),
+  );
+  if (lines.includes(line)) {
+    persist();
+    eachView((v) => v.state.facet(docPath) === path && v.dispatch({ effects: setBreakpointLines.of(lines) }));
+    void sendBreakpoints(path).catch(() => {});
+  } else setLines(path, toggleLine(lines, line));
+}
+
+/** Demande la condition, le nombre de passages ou le message d'un point d'arrêt. */
+export async function editBreakpoint(path: string, line: number, kind: keyof BreakpointOptions) {
+  const titles: Record<keyof BreakpointOptions, string> = {
+    condition: `Condition du point d'arrêt (ligne ${line}) : s'arrête quand elle est vraie`,
+    hitCondition: `Nombre de passages (ligne ${line}) : ex. 5, >= 10, % 3`,
+    logMessage: `Message du logpoint (ligne ${line}) : {expression} est évaluée, sans s'arrêter`,
+  };
+  const current = breakpointOptions(path, line) ?? {};
+  const value = await promptText(titles[kind], current[kind] ?? "");
+  if (value === null) return;
+  setBreakpointOptions(path, line, { ...current, [kind]: value });
 }
 
 export function removeAllBreakpoints() {
@@ -471,6 +572,7 @@ createRoot(() =>
       } catch {
         /* données illisibles : ignorées */
       }
+      setBpOptions(reconcile(root ? readJson(`${storageKey()}:options`, {}) : {}));
       setBreakpoints(reconcile(saved));
     }),
   ),
@@ -479,20 +581,31 @@ createRoot(() =>
 // ── Éditeur ─────────────────────────────────────────────────────────────────
 
 class BreakpointMarker extends GutterMarker {
+  constructor(readonly kind: "" | "cond" | "log") {
+    super();
+  }
+  eq(other: GutterMarker) {
+    return other instanceof BreakpointMarker && other.kind === this.kind;
+  }
   toDOM() {
     const el = document.createElement("span");
-    el.className = "cm-breakpoint";
-    el.title = "Point d'arrêt (clic pour retirer)";
+    el.className = `cm-breakpoint${this.kind ? ` ${this.kind}` : ""}`;
+    el.title = `${this.kind === "log" ? "Logpoint" : this.kind === "cond" ? "Point d'arrêt conditionnel" : "Point d'arrêt"} (clic pour retirer, clic droit pour les options)`;
     return el;
   }
 }
-const marker = new BreakpointMarker();
+const marker = new BreakpointMarker("");
+const MARKERS = { "": marker, cond: new BreakpointMarker("cond"), log: new BreakpointMarker("log") };
+const markerFor = (path: string, line: number) => {
+  const o = breakpointOptions(path, line);
+  return MARKERS[o?.logMessage ? "log" : o?.condition || o?.hitCondition ? "cond" : ""];
+};
 const setBreakpointLines = StateEffect.define<number[]>();
 
 function buildMarkers(state: EditorState, lines: readonly number[]) {
   const doc = state.doc;
   return RangeSet.of(
-    lines.filter((l) => l >= 1 && l <= doc.lines).map((l) => marker.range(doc.line(l).from)),
+    lines.filter((l) => l >= 1 && l <= doc.lines).map((l) => markerFor(state.facet(docPath) ?? "", l).range(doc.line(l).from)),
     true,
   );
 }
@@ -549,10 +662,18 @@ editorHooks.extensions.push(
     initialSpacer: () => marker,
     renderEmptyElements: true,
     domEventHandlers: {
-      mousedown(view, line) {
+      mousedown(view, line, event) {
         const path = view.state.facet(docPath);
         if (!path) return false;
+        if ((event as MouseEvent).button !== 0) return false;
         toggleBreakpoint(path, view.state.doc.lineAt(line.from).number);
+        return true;
+      },
+      contextmenu(view, line, event) {
+        const path = view.state.facet(docPath);
+        if (!path) return false;
+        event.preventDefault();
+        breakpointMenu(path, view.state.doc.lineAt(line.from).number);
         return true;
       },
     },
@@ -579,3 +700,24 @@ editorHooks.extensions.push(
     };
   }),
 );
+
+/** Menu d'un point d'arrêt (clic droit dans la marge ou commande). */
+export function breakpointMenu(path: string, line: number) {
+  const has = (breakpoints[path] ?? []).includes(line);
+  const o = breakpointOptions(path, line) ?? {};
+  openPick({
+    placeholder: `Point d'arrêt, ligne ${line}`,
+    items: [
+      { id: "condition", label: "Condition…", detail: o.condition ?? "" },
+      { id: "hitCondition", label: "Nombre de passages…", detail: o.hitCondition ?? "" },
+      { id: "logMessage", label: "Logpoint (message sans arrêt)…", detail: o.logMessage ?? "" },
+      ...(has && Object.keys(o).length ? [{ id: "plain", label: "Point d'arrêt simple", detail: "retire les options" }] : []),
+      ...(has ? [{ id: "remove", label: "Retirer le point d'arrêt", detail: "" }] : []),
+    ],
+    onAccept: (id) => {
+      if (id === "remove") toggleBreakpoint(path, line);
+      else if (id === "plain") setBreakpointOptions(path, line, {});
+      else void editBreakpoint(path, line, id as keyof BreakpointOptions);
+    },
+  });
+}

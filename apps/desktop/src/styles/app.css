@@ -692,3 +692,10 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 /* Débogage : choix de la configuration */
 .debug-launch { display: flex; gap: 4px; min-width: 0; flex: 1; }
 .debug-launch select { flex: 1; min-width: 0; }
+
+/* Points d'arrêt conditionnels (losange avec trait) et logpoints (losange) */
+.cm-breakpoint.cond { position: relative; }
+.cm-breakpoint.cond::after { content: ""; position: absolute; left: 2px; right: 2px; top: 4px; height: 1px; background: #fff; }
+.cm-breakpoint.log { border-radius: 1px; transform: rotate(45deg) scale(0.85); }
+.debug-bp-opts { color: var(--muted); font-size: 11px; margin-left: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-exceptions label { display: flex; align-items: center; gap: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer; }

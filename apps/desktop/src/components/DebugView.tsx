@@ -18,6 +18,11 @@ import {
   stopDebugging,
   stopReason,
   toggleBreakpoint,
+  breakpointMenu,
+  breakpointOptions,
+  enabledFilters,
+  exceptionFilters,
+  toggleExceptionFilter,
   variables,
   type Variable,
 } from "../lib/debug";
@@ -184,20 +189,44 @@ export function DebugView() {
       <Show when={!Object.keys(breakpoints).length}>
         <div class="muted debug-hint">Cliquez dans la marge de l'éditeur (ou F9) pour en poser un.</div>
       </Show>
+      <Show when={exceptionFilters().length}>
+        <div class="debug-exceptions">
+          <For each={exceptionFilters()}>
+            {(f) => (
+              <label title="Arrêt sur exception">
+                <input type="checkbox" checked={enabledFilters().includes(f.filter)} onChange={() => toggleExceptionFilter(f.filter)} />
+                {f.label}
+              </label>
+            )}
+          </For>
+        </div>
+      </Show>
       <For each={Object.entries(breakpoints)}>
         {([path, lines]) => (
           <For each={lines}>
             {(line) => (
-              <div class="debug-bp" title={path} onClick={() => void openFile(path, { line })}>
-                <span class="cm-breakpoint" />
-                <span>
-                  {rel(path)}:{line}
-                </span>
-                <span class="spacer" />
-                <button class="icon" title="Retirer" onClick={(e) => (e.stopPropagation(), toggleBreakpoint(path, line))}>
-                  ✕
-                </button>
-              </div>
+              <>
+                <div class="debug-bp" title={path} onClick={() => void openFile(path, { line })}>
+                  <span class={`cm-breakpoint${breakpointOptions(path, line)?.logMessage ? " log" : breakpointOptions(path, line) ? " cond" : ""}`} />
+                  <span>
+                    {rel(path)}:{line}
+                  </span>
+                  <span class="spacer" />
+                  <button class="icon" title="Condition, passages, logpoint…" onClick={(e) => (e.stopPropagation(), breakpointMenu(path, line))}>
+                    ✎
+                  </button>
+                  <button class="icon" title="Retirer" onClick={(e) => (e.stopPropagation(), toggleBreakpoint(path, line))}>
+                    ✕
+                  </button>
+                </div>
+                <Show when={breakpointOptions(path, line)}>
+                  {(o) => (
+                    <div class="debug-bp-opts">
+                      {[o().condition && `si ${o().condition}`, o().hitCondition && `passages ${o().hitCondition}`, o().logMessage && `log « ${o().logMessage} »`].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                </Show>
+              </>
             )}
           </For>
         )}

@@ -13,6 +13,8 @@ import {
   stepOver,
   stopDebugging,
   toggleBreakpoint,
+  breakpointMenu,
+  editBreakpoint,
 } from "./debug";
 import { selectionPrompt } from "./claudeLogic";
 import { extensionOf } from "./languages";
@@ -504,6 +506,30 @@ export const commands: Command[] = [
     run: () => {
       const snap = editorSnapshot();
       if (snap) toggleBreakpoint(snap.path, snap.cursor.line);
+    },
+  },
+  {
+    id: "debug.conditionalBreakpoint",
+    title: "Débogage : point d'arrêt conditionnel…",
+    run: () => {
+      const snap = editorSnapshot();
+      if (snap) void editBreakpoint(snap.path, snap.cursor.line, "condition");
+    },
+  },
+  {
+    id: "debug.logpoint",
+    title: "Débogage : ajouter un logpoint…",
+    run: () => {
+      const snap = editorSnapshot();
+      if (snap) void editBreakpoint(snap.path, snap.cursor.line, "logMessage");
+    },
+  },
+  {
+    id: "debug.breakpointOptions",
+    title: "Débogage : options du point d'arrêt…",
+    run: () => {
+      const snap = editorSnapshot();
+      if (snap) breakpointMenu(snap.path, snap.cursor.line);
     },
   },
   { id: "view.debug", title: "Affichage : débogage", keys: "Ctrl+Shift+D", matches: (e) => key(e, "d", true), run: () => showSidebar("debug") },
