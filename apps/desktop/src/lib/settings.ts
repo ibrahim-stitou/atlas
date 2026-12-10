@@ -15,6 +15,8 @@ export interface Settings {
   "lsp.enabled": boolean;
   "workbench.colorTheme": "dark" | "light" | "system";
   "editor.formatOnSave": boolean;
+  /** Types inférés et noms de paramètres affichés dans le code (serveur de langage). */
+  "editor.inlayHints": boolean;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
 }
@@ -39,6 +41,7 @@ export const DEFAULTS: Settings = {
   "lsp.enabled": true,
   "workbench.colorTheme": "dark",
   "editor.formatOnSave": false,
+  "editor.inlayHints": true,
   "lsp.servers": {},
 };
 

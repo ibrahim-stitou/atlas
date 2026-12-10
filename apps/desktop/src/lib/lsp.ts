@@ -4,7 +4,17 @@ import { type Completion, type CompletionContext, type CompletionResult, snippet
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
-import { EditorView, hoverTooltip, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  hoverTooltip,
+  keymap,
+  showTooltip,
+  type Tooltip,
+  ViewPlugin,
+  WidgetType,
+} from "@codemirror/view";
 import { openMenu } from "../components/ContextMenu";
 import { settings } from "./settings";
 import { askClaude, promptText, setPalette, showSidebar } from "./ui";
@@ -50,7 +60,16 @@ const SERVERS: ServerSpec[] = [
       return path ? { tsserver: { path }, preferences } : { preferences };
     },
     // Fonctions complétées avec leurs parenthèses et paramètres : « max($1) ».
-    settings: { completions: { completeFunctionCalls: true } },
+    settings: (() => {
+      // Noms de paramètres pour les littéraux, types des retours et des paramètres implicites.
+      const inlayHints = {
+        includeInlayParameterNameHints: "literals",
+        includeInlayFunctionLikeReturnTypeHints: true,
+        includeInlayFunctionParameterTypeHints: true,
+        includeInlayEnumMemberValueHints: true,
+      };
+      return { completions: { completeFunctionCalls: true }, typescript: { inlayHints }, javascript: { inlayHints } };
+    })(),
   },
   { name: "rust-analyzer", commands: ["rust-analyzer"], args: [], languages: { rs: "rust" }, install: "rustup component add rust-analyzer" },
   { name: "Pyright", commands: ["pyright-langserver", "basedpyright-langserver"], args: ["--stdio"], languages: { py: "python", pyi: "python" }, install: "npm i -g pyright" },
@@ -156,6 +175,7 @@ class Client {
           formatting: {},
           publishDiagnostics: { relatedInformation: false },
           references: {},
+          inlayHint: {},
           rename: { prepareSupport: false },
           documentSymbol: { hierarchicalDocumentSymbolSupport: true },
           signatureHelp: {
@@ -934,6 +954,82 @@ export function serverInfo(path: string) {
     : null;
 }
 
+// ── Indications en ligne (inlay hints) ──────────────────────────────────────
+
+class InlayWidget extends WidgetType {
+  constructor(
+    readonly text: string,
+    readonly tip: string,
+    readonly pad: string,
+  ) {
+    super();
+  }
+  eq(other: InlayWidget) {
+    return other.text === this.text && other.pad === this.pad;
+  }
+  toDOM() {
+    const el = document.createElement("span");
+    el.className = "cm-inlay-hint" + this.pad;
+    el.textContent = this.text;
+    if (this.tip) el.title = this.tip;
+    return el;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+const setInlays = StateEffect.define<DecorationSet>();
+const inlayField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setInlays)) return e.value;
+    return value.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+const inlayLabel = (label: any): string =>
+  typeof label === "string" ? label : (label ?? []).map((part: any) => part.value).join("");
+
+async function requestInlays(view: EditorView) {
+  const clear = () => view.state.field(inlayField).size && view.dispatch({ effects: setInlays.of(Decoration.none) });
+  if (!settings["editor.inlayHints"]) return clear();
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.inlayHintProvider) return;
+  const doc = view.state.doc;
+  const { from, to } = view.viewport;
+  const hints: any[] | null = await ready.client
+    .request("textDocument/inlayHint", {
+      textDocument: { uri: ready.uri },
+      range: { start: toPosition(doc, from), end: toPosition(doc, to) },
+    })
+    .catch(() => null);
+  // Document modifié entre-temps : la prochaine mise à jour redemandera.
+  if (!hints || view.state.doc !== doc || !view.dom.isConnected) return;
+  const ranges = hints.map((h) => {
+    const pad = (h.paddingLeft ? " pad-left" : "") + (h.paddingRight ? " pad-right" : "");
+    const widget = new InlayWidget(inlayLabel(h.label), docText(h.tooltip) ?? "", pad);
+    return Decoration.widget({ widget, side: 1 }).range(toOffset(doc, h.position));
+  });
+  view.dispatch({ effects: setInlays.of(Decoration.set(ranges, true)) });
+}
+
+const inlayPlugin = ViewPlugin.define((view) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = (delay: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void requestInlays(view), delay);
+  };
+  if (view.state.facet(docPath)) schedule(800);
+  return {
+    update(u) {
+      if (u.view.state.facet(docPath) && (u.docChanged || u.viewportChanged)) schedule(u.docChanged ? 500 : 200);
+    },
+    destroy: () => clearTimeout(timer),
+  };
+});
+
 // ── Extension CodeMirror ────────────────────────────────────────────────────
 
 editorHooks.extensions.push(
@@ -968,6 +1064,8 @@ editorHooks.extensions.push(
     };
   }),
   signatureField,
+  inlayField,
+  inlayPlugin,
   EditorState.languageData.of(() => [{ autocomplete: completion }]),
   hover,
   keymap.of([
