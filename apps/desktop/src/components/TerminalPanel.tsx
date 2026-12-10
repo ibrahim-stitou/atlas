@@ -3,7 +3,7 @@ import { notifyInfo } from "../lib/notify";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { term } from "../lib/ipc";
 import { settings } from "../lib/settings";
-import { isDark } from "../lib/theme";
+import { activeTheme } from "../lib/theme";
 import { newTerminal, setTerminalHeight, setTerminalVisible, TERMINAL, terminalHeight, terminalVisible } from "../lib/ui";
 import { Sash } from "./Sash";
 import { workspace } from "../lib/workspace";
@@ -56,9 +56,9 @@ function TerminalView(props: { session: Session; active: boolean }) {
     ]);
     if (disposed) return;
     const xterm = new Terminal({
-      fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
+      fontFamily: terminalFont(),
       fontSize: settings["terminal.fontSize"],
-      cursorBlink: true,
+      cursorBlink: settings["terminal.cursorBlink"],
       scrollback: 5000,
       theme: {
         background: color("--bg", "#1e2127"),
@@ -75,7 +75,7 @@ function TerminalView(props: { session: Session; active: boolean }) {
     const stopFont = createRoot((dispose) => {
       createEffect(
         on(
-          isDark,
+          activeTheme,
           () =>
             // Après l'application de data-theme, pour relire les bonnes variables CSS.
             queueMicrotask(() => {
@@ -91,9 +91,11 @@ function TerminalView(props: { session: Session; active: boolean }) {
       );
       createEffect(
         on(
-          () => settings["terminal.fontSize"],
-          (px) => {
+          () => [settings["terminal.fontSize"], settings["terminal.fontFamily"], settings["terminal.cursorBlink"]] as const,
+          ([px, , blink]) => {
             xterm.options.fontSize = px;
+            xterm.options.fontFamily = terminalFont();
+            xterm.options.cursorBlink = blink;
             size();
           },
           { defer: true },
@@ -154,6 +156,12 @@ function TerminalView(props: { session: Session; active: boolean }) {
 
   return <div class="terminal-host" ref={host} style={{ display: props.active ? "block" : "none" }} />;
 }
+
+const DEFAULT_TERMINAL_FONT = '"Cascadia Code", "JetBrains Mono", Consolas, monospace';
+const terminalFont = () => {
+  const custom = settings["terminal.fontFamily"].trim();
+  return custom ? `${custom}, ${DEFAULT_TERMINAL_FONT}` : DEFAULT_TERMINAL_FONT;
+};
 
 export function TerminalPanel() {
   const [sessions, setSessions] = createSignal<Session[]>([]);

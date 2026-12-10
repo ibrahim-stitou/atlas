@@ -10,6 +10,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { Breadcrumbs } from "./components/Breadcrumbs";
 import { DiffView } from "./components/DiffView";
 import { SecondaryPane } from "./components/SecondaryPane";
+import { SettingsView } from "./components/SettingsView";
 import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
@@ -100,6 +101,7 @@ export function App() {
           <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
           <SecondaryPane />
           <DiffView />
+          <SettingsView />
           <Show when={tabs.length === 0}>
             <div class="welcome">
               <h1>Lumen</h1>

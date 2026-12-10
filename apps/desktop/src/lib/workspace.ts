@@ -8,16 +8,40 @@ import { notifyError } from "./notify";
 import { createStore, produce } from "solid-js/store";
 import { message } from "@tauri-apps/plugin-dialog";
 import { Annotation, Compartment, EditorState, type Extension, Facet, type Text, Transaction, type ChangeSet } from "@codemirror/state";
-import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
-import { indentWithTab } from "@codemirror/commands";
-import { indentUnit } from "@codemirror/language";
-import { basicSetup } from "codemirror";
-import { editorTheme, isDark } from "./theme";
+import {
+  crosshairCursor,
+  drawSelection,
+  dropCursor,
+  EditorView,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  highlightWhitespace,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
+  type ViewUpdate,
+} from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import {
+  bracketMatching,
+  defaultHighlightStyle,
+  foldGutter,
+  foldKeymap,
+  indentOnInput,
+  indentUnit,
+  syntaxHighlighting,
+} from "@codemirror/language";
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { lintKeymap } from "@codemirror/lint";
+import { activeTheme, editorTheme } from "./theme";
 import { baselines, gitGutter } from "./gitGutter";
 import { fs } from "./ipc";
 import { loadLanguage } from "./languages";
 import { baseName, norm } from "./paths";
 import { loadSettings, settings, settingsPath } from "./settings";
+import { setSettingsView } from "./ui";
 import { detectEol, type Eol, normalizeEol } from "./text";
 
 export type { Eol };
@@ -51,6 +75,7 @@ const indentation = new Compartment();
 const wrapping = new Compartment();
 const fontSize = new Compartment();
 const theme = new Compartment();
+const options = new Compartment();
 let view: EditorView | null = null;
 
 /** Volet de droite : seconde vue d'un onglet ouvert, ou aperçu Markdown. */
@@ -86,7 +111,49 @@ function indentationExt(): Extension {
 }
 const wrappingExt = (): Extension => (settings["editor.wordWrap"] ? EditorView.lineWrapping : []);
 const fontSizeExt = (): Extension =>
-  EditorView.theme({ ".cm-scroller": { fontSize: `${settings["editor.fontSize"]}px` } });
+  EditorView.theme({
+    ".cm-scroller": {
+      fontSize: `${settings["editor.fontSize"]}px`,
+      lineHeight: String(settings["editor.lineHeight"]),
+      ...(settings["editor.fontFamily"].trim() ? { fontFamily: `${settings["editor.fontFamily"]}, var(--font-code)` } : {}),
+    },
+  });
+
+/** Ce que basicSetup fournissait, réglable : chaque option suit un paramètre editor.*. */
+function optionsExt(): Extension {
+  return [
+    settings["editor.lineNumbers"] ? lineNumbers() : [],
+    settings["editor.folding"] ? foldGutter() : [],
+    settings["editor.highlightActiveLine"] ? [highlightActiveLine(), highlightActiveLineGutter()] : [],
+    settings["editor.renderWhitespace"] ? highlightWhitespace() : [],
+    settings["editor.autoClosingBrackets"] ? closeBrackets() : [],
+    settings["editor.bracketMatching"] ? bracketMatching() : [],
+    drawSelection({ cursorBlinkRate: settings["editor.cursorBlinking"] ? 1200 : 0 }),
+    autocompletion({ activateOnTyping: settings["editor.suggestOnType"] }),
+  ];
+}
+
+/** Partie fixe de la configuration. */
+const baseSetup: Extension = [
+  highlightSpecialChars(),
+  history(),
+  dropCursor(),
+  EditorState.allowMultipleSelections.of(true),
+  indentOnInput(),
+  syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+  rectangularSelection(),
+  crosshairCursor(),
+  highlightSelectionMatches(),
+  keymap.of([
+    ...closeBracketsKeymap,
+    ...defaultKeymap,
+    ...searchKeymap,
+    ...historyKeymap,
+    ...foldKeymap,
+    ...completionKeymap,
+    ...lintKeymap,
+  ]),
+];
 
 function trackCursor(state: EditorState) {
   const sel = state.selection.main;
@@ -110,7 +177,8 @@ function extensions(path?: string, owner: () => string | null = activePath) {
   return [
     path ? docPath.of(path) : [],
     ...editorHooks.extensions,
-    basicSetup,
+    options.of(optionsExt()),
+    baseSetup,
     keymap.of([indentWithTab]),
     theme.of(editorTheme()),
     language.of([]),
@@ -169,6 +237,7 @@ function reconfigureAll() {
     indentation.reconfigure(indentationExt()),
     wrapping.reconfigure(wrappingExt()),
     fontSize.reconfigure(fontSizeExt()),
+    options.reconfigure(optionsExt()),
     theme.reconfigure(editorTheme()),
   ];
   for (const [path, doc] of docs) {
@@ -182,7 +251,22 @@ function reconfigureAll() {
 createRoot(() => {
   createEffect(
     on(
-      () => [settings["editor.tabSize"], settings["editor.wordWrap"], settings["editor.fontSize"], isDark()],
+      () => [
+        settings["editor.tabSize"],
+        settings["editor.wordWrap"],
+        settings["editor.fontSize"],
+        settings["editor.fontFamily"],
+        settings["editor.lineHeight"],
+        settings["editor.lineNumbers"],
+        settings["editor.folding"],
+        settings["editor.highlightActiveLine"],
+        settings["editor.renderWhitespace"],
+        settings["editor.autoClosingBrackets"],
+        settings["editor.bracketMatching"],
+        settings["editor.cursorBlinking"],
+        settings["editor.suggestOnType"],
+        activeTheme(),
+      ],
       reconfigureAll,
       { defer: true },
     ),
@@ -300,6 +384,16 @@ function applyLanguage(path: string) {
     if (activePath() === path && view) view.dispatch({ effects });
     else doc.state = doc.state.update({ effects }).state;
   });
+}
+
+/** Ouvre settings.json dans l'éditeur (à la place de l'écran Paramètres). */
+export async function openSettingsFile() {
+  setSettingsView(null);
+  try {
+    await openFile(await fs.settingsPath());
+  } catch (e) {
+    setError(String(e));
+  }
 }
 
 export async function openFile(path: string, at?: { line: number; column?: number }) {

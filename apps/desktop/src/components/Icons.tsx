@@ -1,5 +1,6 @@
 // Icônes de l'interface (Lucide, licence ISC). Import par icône : le paquet complet compte
 // plus de 1500 modules, que Vite servirait un par un en développement.
+import { Match, Show, Switch } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import Braces from "lucide-solid/icons/braces";
 import Bug from "lucide-solid/icons/bug";
@@ -19,7 +20,9 @@ import Package from "lucide-solid/icons/package";
 import Settings from "lucide-solid/icons/settings";
 import SquareTerminal from "lucide-solid/icons/square-terminal";
 import Code from "lucide-solid/icons/code-xml";
-import { fileIcon, type FileIconKind } from "../lib/fileIcons";
+import { fileBadge, fileIcon, type FileIconKind } from "../lib/fileIcons";
+import { settings } from "../lib/settings";
+import type { IconThemeId } from "../lib/themes";
 
 export { default as Bell } from "lucide-solid/icons/bell";
 export { default as CircleAlert } from "lucide-solid/icons/circle-exclamation-point";
@@ -34,6 +37,9 @@ export { default as Search } from "lucide-solid/icons/search";
 export { default as Sparkles } from "lucide-solid/icons/sparkles";
 export { default as TriangleAlert } from "lucide-solid/icons/triangle-exclamation-point";
 export { default as X } from "lucide-solid/icons/x";
+export { default as Palette } from "lucide-solid/icons/palette";
+export { default as RotateCcw } from "lucide-solid/icons/rotate-ccw";
+export { default as FileJson } from "lucide-solid/icons/file-braces";
 export { Bug, ChevronDown, ChevronRight, GitBranch, Settings };
 
 const BY_KIND: Record<FileIconKind, typeof File> = {
@@ -52,27 +58,40 @@ const BY_KIND: Record<FileIconKind, typeof File> = {
   file: File,
 };
 
-export function FileIcon(props: { name: string; size?: number }) {
+export function FileIcon(props: { name: string; size?: number; iconTheme?: IconThemeId }) {
   const spec = () => fileIcon(props.name);
+  const mode = () => props.iconTheme ?? settings["workbench.iconTheme"];
   return (
-    <Dynamic
-      component={BY_KIND[spec().kind]}
-      class="file-icon"
-      size={props.size ?? 15}
-      color={spec().color}
-      stroke-width={1.75}
-    />
+    <Switch>
+      <Match when={mode() === "badges"}>
+        <span class="file-badge" style={{ "--badge": spec().color }}>
+          {fileBadge(props.name)}
+        </span>
+      </Match>
+      <Match when={mode() === "colored" || mode() === "mono"}>
+        <Dynamic
+          component={BY_KIND[spec().kind]}
+          class="file-icon"
+          size={props.size ?? 15}
+          color={mode() === "mono" ? "currentColor" : spec().color}
+          stroke-width={1.75}
+        />
+      </Match>
+    </Switch>
   );
 }
 
-export function FolderIcon(props: { open: boolean; size?: number }) {
+export function FolderIcon(props: { open: boolean; size?: number; iconTheme?: IconThemeId }) {
+  const mode = () => props.iconTheme ?? settings["workbench.iconTheme"];
   return (
-    <Dynamic
-      component={props.open ? FolderOpen : Folder}
-      class="file-icon"
-      size={props.size ?? 15}
-      color="#c09553"
-      stroke-width={1.75}
-    />
+    <Show when={mode() !== "none"}>
+      <Dynamic
+        component={props.open ? FolderOpen : Folder}
+        class="file-icon"
+        size={props.size ?? 15}
+        color={mode() === "colored" || mode() === "badges" ? "#c09553" : "currentColor"}
+        stroke-width={1.75}
+      />
+    </Show>
   );
 }

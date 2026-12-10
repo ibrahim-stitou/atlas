@@ -14,6 +14,8 @@ pub enum ClaudeError {
     NotInstalled,
     #[error("identifiant de session invalide")]
     InvalidSessionId,
+    #[error("nom de modèle invalide (paramètre claude.model)")]
+    InvalidModel,
     #[error("le processus Claude n'accepte plus de messages")]
     Closed,
     #[error("seuls les messages de contrôle peuvent être envoyés ainsi")]
@@ -52,6 +54,9 @@ pub struct ClaudeOptions {
     pub resume: Option<String>,
     #[serde(default)]
     pub permission_mode: PermissionMode,
+    /// Modèle demandé (`--model`), alias ou identifiant ; absent = celui de Claude Code.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// Ce que le processus Claude renvoie à l'interface.
@@ -94,6 +99,14 @@ pub fn resolve_binary() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+fn is_valid_model(model: &str) -> bool {
+    model.len() <= 100
+        && model.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '[' | ']'))
+}
+
 fn is_valid_session_id(id: &str) -> bool {
     id.len() <= 128
         && id.starts_with(|c: char| c.is_ascii_alphanumeric())
@@ -126,6 +139,12 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
             return Err(ClaudeError::InvalidSessionId);
         }
         args.extend(["--resume".into(), id.clone()]);
+    }
+    if let Some(model) = opts.model.as_deref().filter(|m| !m.is_empty()) {
+        if !is_valid_model(model) {
+            return Err(ClaudeError::InvalidModel);
+        }
+        args.extend(["--model".into(), model.to_string()]);
     }
     Ok(args)
 }
@@ -244,6 +263,7 @@ mod tests {
             cwd: ".".into(),
             resume: Some("1518b389-d60a-4916-beed-d78d3ec45276".into()),
             permission_mode: PermissionMode::AcceptEdits,
+            model: None,
         };
         let args = build_args(&opts).unwrap().join(" ");
         assert!(args.contains("--input-format stream-json"));
@@ -252,6 +272,35 @@ mod tests {
         assert!(args.contains("--permission-prompt-tool stdio"));
         assert!(args.contains("--allowedTools mcp__lumen"));
         assert!(args.ends_with("--resume 1518b389-d60a-4916-beed-d78d3ec45276"));
+    }
+
+    #[test]
+    fn passes_model_and_rejects_argument_injection() {
+        let opts = ClaudeOptions {
+            model: Some("claude-opus-5-5".into()),
+            ..Default::default()
+        };
+        assert!(
+            build_args(&opts)
+                .unwrap()
+                .join(" ")
+                .ends_with("--model claude-opus-5-5")
+        );
+        let empty = ClaudeOptions {
+            model: Some(String::new()),
+            ..Default::default()
+        };
+        assert!(!build_args(&empty).unwrap().contains(&"--model".to_string()));
+        for bad in ["--dangerously-skip-permissions", "opus sonnet", "a;b"] {
+            let opts = ClaudeOptions {
+                model: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(
+                matches!(build_args(&opts), Err(ClaudeError::InvalidModel)),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

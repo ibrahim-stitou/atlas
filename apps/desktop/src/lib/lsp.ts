@@ -21,6 +21,7 @@ import {
 } from "@codemirror/view";
 import { openMenu } from "../components/ContextMenu";
 import { settings } from "./settings";
+import { activeTheme } from "./theme";
 import { askClaude, promptText, setPalette, showSidebar } from "./ui";
 import { diagnosticPrompt } from "./claudeLogic";
 import { invoke } from "@tauri-apps/api/core";
@@ -1025,6 +1026,14 @@ async function requestInlays(view: EditorView) {
   view.dispatch({ effects: setInlays.of(Decoration.set(ranges, true)) });
 }
 
+/** Rappel à chaque changement de `source` (hors premier passage) ; renvoie de quoi arrêter. */
+function watch(source: () => unknown, run: () => void): () => void {
+  return createRoot((dispose) => {
+    createEffect(on(source, run, { defer: true }));
+    return dispose;
+  });
+}
+
 const inlayPlugin = ViewPlugin.define((view) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = (delay: number) => {
@@ -1032,11 +1041,15 @@ const inlayPlugin = ViewPlugin.define((view) => {
     timer = setTimeout(() => void requestInlays(view), delay);
   };
   if (view.state.facet(docPath)) schedule(800);
+  const stopWatching = watch(() => settings["editor.inlayHints"], () => schedule(0));
   return {
     update(u) {
       if (u.view.state.facet(docPath) && (u.docChanged || u.viewportChanged)) schedule(u.docChanged ? 500 : 200);
     },
-    destroy: () => clearTimeout(timer),
+    destroy: () => {
+      clearTimeout(timer);
+      stopWatching();
+    },
   };
 });
 
@@ -1098,6 +1111,10 @@ const semanticField = StateField.define<DecorationSet>({
 const SEMANTIC_MAX_LENGTH = 500_000;
 
 async function requestSemantic(view: EditorView) {
+  if (!settings["editor.semanticHighlighting"]) {
+    if (view.state.field(semanticField).size) view.dispatch({ effects: setSemantic.of(Decoration.none) });
+    return;
+  }
   const doc = view.state.doc;
   if (doc.length > SEMANTIC_MAX_LENGTH) return;
   const ready = await readyClient(view);
@@ -1127,11 +1144,16 @@ const semanticPlugin = ViewPlugin.define((view) => {
     timer = setTimeout(() => void requestSemantic(view), delay);
   };
   if (view.state.facet(docPath)) schedule(900);
+  // Les classes de couleur dépendent du thème : on redemande à chaque changement.
+  const stopWatching = watch(() => [settings["editor.semanticHighlighting"], activeTheme()], () => schedule(0));
   return {
     update(u) {
       if (u.view.state.facet(docPath) && u.docChanged) schedule(600);
     },
-    destroy: () => clearTimeout(timer),
+    destroy: () => {
+      clearTimeout(timer);
+      stopWatching();
+    },
   };
 });
 

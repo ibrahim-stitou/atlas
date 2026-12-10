@@ -1,3 +1,4 @@
+import { settings } from "../lib/settings";
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { ask } from "@tauri-apps/plugin-dialog";
@@ -54,7 +55,7 @@ export function ClaudePanel() {
   const [status, setStatus] = createSignal<Status>("stopped");
   const [sessions, setSessions] = createSignal<SessionInfo[]>([]);
   const [resume, setResume] = createSignal<string>("");
-  const [mode, setMode] = createSignal<PermissionMode>("default");
+  const [mode, setMode] = createSignal<PermissionMode>(settings["claude.permissionMode"]);
   const [input, setInput] = createSignal("");
   let scroller!: HTMLDivElement;
   let textarea!: HTMLTextAreaElement;
@@ -181,7 +182,9 @@ export function ClaudePanel() {
     setStatus("starting");
     try {
       // « Accepter les modifications » est appliqué par Lumen, qui garde ainsi l'original de chaque fichier.
-      await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode() });
+      await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode(),
+        model: settings["claude.model"] || undefined,
+      });
       await initializeSession(mode() === "acceptEdits");
       return true;
     } catch (e) {

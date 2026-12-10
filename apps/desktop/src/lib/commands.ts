@@ -20,7 +20,6 @@ import { extensionOf } from "./languages";
 import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
 import { openLintPanel } from "@codemirror/lint";
-import { fs } from "./ipc";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
 import { openSnippets } from "./snippets";
 import "./pathCompletion";
@@ -28,12 +27,15 @@ import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
-import { isDark } from "./theme";
+import { isDark, setPreviewTheme } from "./theme";
+import { ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES } from "./themes";
 import {
   claudeVisible,
   setClaudeVisible,
+  openPick,
   setNewTerminal,
   setPalette,
+  setSettingsView,
   setSidebarVisible,
   setTerminalVisible,
   showSidebar,
@@ -45,12 +47,11 @@ import {
   closeAll,
   closeOthers,
   closeTab,
-  openFile,
+  openSettingsFile,
   reopenClosed,
   saveActive,
   saveAll,
   setEol,
-  setError,
   tabs,
   withView,
   closeSecondary,
@@ -100,6 +101,33 @@ const ctrl = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey;
 const key = (e: KeyboardEvent, k: string, shift = false) => ctrl(e) && e.shiftKey === shift && e.key.toLowerCase() === k;
 const fkey = (e: KeyboardEvent, k: string, shift = false) => e.key === k && e.shiftKey === shift && !e.ctrlKey && !e.altKey && !e.metaKey;
 
+/** Choix du thème dans la palette : chaque thème parcouru est appliqué à l'essai, Échap revient. */
+function pickColorTheme() {
+  openPick({
+    placeholder: "Thème de couleur (flèches pour essayer)",
+    current: settings["workbench.colorTheme"],
+    items: [
+      { id: SYSTEM_THEME, label: "Système", detail: "suit Windows" },
+      ...THEMES.map((t) => ({ id: t.id, label: t.name, detail: t.dark ? "sombre" : "clair" })),
+    ],
+    onHighlight: (id) => setPreviewTheme(id),
+    onAccept: (id) => {
+      setPreviewTheme(null);
+      void updateSetting("workbench.colorTheme", id);
+    },
+    onCancel: () => setPreviewTheme(null),
+  });
+}
+
+function pickIconTheme() {
+  openPick({
+    placeholder: "Thème d'icônes",
+    current: settings["workbench.iconTheme"],
+    items: ICON_THEMES.map((t) => ({ id: t.id, label: t.name, detail: t.description })),
+    onAccept: (id) => void updateSetting("workbench.iconTheme", id as IconThemeId),
+  });
+}
+
 export const commands: Command[] = [
   { id: "file.open", title: "Fichier : ouvrir un dossier…", keys: "Ctrl+O", matches: (e) => key(e, "o"), run: () => void pickFolder() },
   { id: "file.quickOpen", title: "Fichier : ouverture rapide", keys: "Ctrl+P", matches: (e) => key(e, "p"), run: () => setPalette("") },
@@ -127,10 +155,25 @@ export const commands: Command[] = [
   { id: "file.reveal", title: "Fichier : afficher dans l'explorateur du système", run: () => withActive(reveal) },
   {
     id: "settings.open",
-    title: "Préférences : ouvrir les paramètres (JSON)",
+    title: "Préférences : ouvrir les paramètres",
     keys: "Ctrl+,",
     matches: (e) => key(e, ","),
-    run: () => void fs.settingsPath().then((p) => openFile(p), (e) => setError(String(e))),
+    run: () => setSettingsView({ query: "" }),
+  },
+  {
+    id: "settings.openJson",
+    title: "Préférences : ouvrir les paramètres (JSON)",
+    run: () => void openSettingsFile(),
+  },
+  {
+    id: "settings.colorTheme",
+    title: "Préférences : thème de couleur…",
+    run: pickColorTheme,
+  },
+  {
+    id: "settings.iconTheme",
+    title: "Préférences : thème d'icônes…",
+    run: pickIconTheme,
   },
   {
     id: "settings.snippets",
@@ -140,12 +183,11 @@ export const commands: Command[] = [
   {
     id: "settings.theme",
     title: "Préférences : basculer le thème clair / sombre",
-    run: () => void updateSetting("workbench.colorTheme", isDark() ? "light" : "dark"),
-  },
-  {
-    id: "settings.themeSystem",
-    title: "Préférences : thème du système",
-    run: () => void updateSetting("workbench.colorTheme", "system"),
+    run: () =>
+      void updateSetting(
+        "workbench.colorTheme",
+        isDark() ? settings["workbench.preferredLightTheme"] : settings["workbench.preferredDarkTheme"],
+      ),
   },
   {
     id: "settings.formatOnSave",

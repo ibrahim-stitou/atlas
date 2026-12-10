@@ -1,0 +1,201 @@
+// Description de chaque réglage pour l'écran Paramètres : catégorie, libellé, aide, contrôle.
+import { DEFAULTS, type Settings } from "./settings";
+import { ICON_THEMES, THEMES } from "./themes";
+
+export type SettingKey = keyof Settings;
+
+export type SettingControl =
+  | { type: "boolean" }
+  | { type: "number"; min: number; max: number; step?: number; unit?: string }
+  | { type: "enum"; options: { value: string | number; label: string }[] }
+  | { type: "string"; placeholder?: string }
+  /** Valeur structurée : modifiée dans settings.json. */
+  | { type: "json" };
+
+export interface SettingSpec {
+  key: SettingKey;
+  category: CategoryId;
+  label: string;
+  description: string;
+  control: SettingControl;
+}
+
+export const CATEGORIES = [
+  { id: "appearance", label: "Apparence" },
+  { id: "editor", label: "Éditeur" },
+  { id: "files", label: "Fichiers" },
+  { id: "terminal", label: "Terminal" },
+  { id: "languages", label: "Langages" },
+  { id: "claude", label: "Claude" },
+  { id: "window", label: "Fenêtre" },
+] as const;
+
+export type CategoryId = (typeof CATEGORIES)[number]["id"];
+
+const bool = { type: "boolean" } as const;
+const darkThemes = THEMES.filter((t) => t.dark).map((t) => ({ value: t.id, label: t.name }));
+const lightThemes = THEMES.filter((t) => !t.dark).map((t) => ({ value: t.id, label: t.name }));
+
+export const SCHEMA: SettingSpec[] = [
+  // Apparence
+  {
+    key: "workbench.colorTheme",
+    category: "appearance",
+    label: "Thème de couleur",
+    description: "Couleurs de l'interface, de l'éditeur et du terminal. « Système » suit le mode clair ou sombre de Windows.",
+    control: { type: "enum", options: [{ value: "system", label: "Système" }, ...THEMES.map((t) => ({ value: t.id, label: t.name }))] },
+  },
+  {
+    key: "workbench.preferredDarkTheme",
+    category: "appearance",
+    label: "Thème sombre préféré",
+    description: "Utilisé par le thème « Système » quand Windows est en mode sombre.",
+    control: { type: "enum", options: darkThemes },
+  },
+  {
+    key: "workbench.preferredLightTheme",
+    category: "appearance",
+    label: "Thème clair préféré",
+    description: "Utilisé par le thème « Système » quand Windows est en mode clair.",
+    control: { type: "enum", options: lightThemes },
+  },
+  {
+    key: "workbench.iconTheme",
+    category: "appearance",
+    label: "Thème d'icônes",
+    description: "Icônes des fichiers et dossiers dans l'explorateur et les onglets.",
+    control: { type: "enum", options: ICON_THEMES.map((t) => ({ value: t.id, label: t.name })) },
+  },
+  // Éditeur
+  {
+    key: "editor.fontSize",
+    category: "editor",
+    label: "Taille du texte",
+    description: "Taille de la police de l'éditeur. Ctrl+molette la change aussi.",
+    control: { type: "number", min: 8, max: 40, unit: "px" },
+  },
+  {
+    key: "editor.fontFamily",
+    category: "editor",
+    label: "Police",
+    description: "Une ou plusieurs polices séparées par des virgules. Vide : Cascadia Code, JetBrains Mono ou Consolas.",
+    control: { type: "string", placeholder: "Cascadia Code, Consolas" },
+  },
+  {
+    key: "editor.lineHeight",
+    category: "editor",
+    label: "Hauteur de ligne",
+    description: "Multiple de la taille du texte (1 à 3).",
+    control: { type: "number", min: 1, max: 3, step: 0.1 },
+  },
+  {
+    key: "editor.tabSize",
+    category: "editor",
+    label: "Taille de tabulation",
+    description: "Nombre d'espaces d'un niveau d'indentation.",
+    control: { type: "enum", options: [2, 4, 8].map((n) => ({ value: n, label: `${n} espaces` })) },
+  },
+  { key: "editor.wordWrap", category: "editor", label: "Retour à la ligne", description: "Coupe les lignes trop longues à la largeur de l'éditeur.", control: bool },
+  { key: "editor.lineNumbers", category: "editor", label: "Numéros de ligne", description: "Affiche les numéros dans la marge.", control: bool },
+  { key: "editor.folding", category: "editor", label: "Repli du code", description: "Flèches de repli des blocs dans la marge.", control: bool },
+  { key: "editor.highlightActiveLine", category: "editor", label: "Surligner la ligne courante", description: "Fond distinct sous la ligne du curseur.", control: bool },
+  { key: "editor.renderWhitespace", category: "editor", label: "Afficher les espaces", description: "Rend visibles espaces et tabulations.", control: bool },
+  { key: "editor.cursorBlinking", category: "editor", label: "Curseur clignotant", description: "Sinon, le curseur reste fixe.", control: bool },
+  { key: "editor.autoClosingBrackets", category: "editor", label: "Fermeture automatique", description: "Ferme parenthèses, crochets, accolades et guillemets à la frappe.", control: bool },
+  { key: "editor.bracketMatching", category: "editor", label: "Parenthèses correspondantes", description: "Surligne la parenthèse associée à celle du curseur.", control: bool },
+  { key: "editor.suggestOnType", category: "editor", label: "Suggestions pendant la frappe", description: "Sinon, Ctrl+Espace ouvre les suggestions.", control: bool },
+  { key: "editor.formatOnSave", category: "editor", label: "Formater à l'enregistrement", description: "Formate le fichier via son serveur de langage avant de l'enregistrer.", control: bool },
+  // Fichiers
+  {
+    key: "files.autoSave",
+    category: "files",
+    label: "Enregistrement automatique",
+    description: "Enregistre les fichiers modifiés sans Ctrl+S.",
+    control: {
+      type: "enum",
+      options: [
+        { value: "off", label: "Désactivé" },
+        { value: "afterDelay", label: "Après un délai" },
+        { value: "onFocusChange", label: "Au changement d'onglet ou de fenêtre" },
+      ],
+    },
+  },
+  {
+    key: "files.autoSaveDelay",
+    category: "files",
+    label: "Délai d'enregistrement",
+    description: "Pour « Après un délai » : temps sans frappe avant l'enregistrement.",
+    control: { type: "number", min: 100, max: 60000, step: 100, unit: "ms" },
+  },
+  { key: "files.trimTrailingWhitespace", category: "files", label: "Supprimer les espaces de fin", description: "Retire les espaces en fin de ligne à l'enregistrement.", control: bool },
+  { key: "files.insertFinalNewline", category: "files", label: "Saut de ligne final", description: "Termine le fichier par un saut de ligne à l'enregistrement.", control: bool },
+  // Terminal
+  { key: "terminal.fontSize", category: "terminal", label: "Taille du texte", description: "Taille de la police du terminal.", control: { type: "number", min: 8, max: 32, unit: "px" } },
+  {
+    key: "terminal.fontFamily",
+    category: "terminal",
+    label: "Police",
+    description: "Police à chasse fixe. Vide : Cascadia Code, JetBrains Mono ou Consolas.",
+    control: { type: "string", placeholder: "Cascadia Code" },
+  },
+  { key: "terminal.cursorBlink", category: "terminal", label: "Curseur clignotant", description: "Fait clignoter le curseur du terminal.", control: bool },
+  // Langages
+  { key: "lsp.enabled", category: "languages", label: "Serveurs de langage", description: "Diagnostics, complétion, définitions et renommage via les serveurs détectés dans le PATH.", control: bool },
+  { key: "editor.inlayHints", category: "languages", label: "Indications en ligne", description: "Types inférés et noms de paramètres affichés dans le code.", control: bool },
+  { key: "editor.semanticHighlighting", category: "languages", label: "Coloration sémantique", description: "Couleurs fournies par le serveur (paramètres, méthodes, classes…), plus précises que la syntaxe seule.", control: bool },
+  {
+    key: "lsp.servers",
+    category: "languages",
+    label: "Serveurs supplémentaires",
+    description: "Serveurs ajoutés ou remplaçant ceux du catalogue (commande, arguments, extensions). Se modifie dans settings.json.",
+    control: { type: "json" },
+  },
+  // Claude
+  {
+    key: "claude.model",
+    category: "claude",
+    label: "Modèle",
+    description: "Alias (opus, sonnet, haiku) ou identifiant complet, passé à Claude Code. Vide : le modèle choisi dans Claude Code. S'applique à la prochaine conversation.",
+    control: { type: "string", placeholder: "opus" },
+  },
+  {
+    key: "claude.permissionMode",
+    category: "claude",
+    label: "Mode d'autorisation initial",
+    description: "Mode proposé à l'ouverture du panneau Claude.",
+    control: {
+      type: "enum",
+      options: [
+        { value: "default", label: "Demander avant chaque modification" },
+        { value: "acceptEdits", label: "Accepter les modifications" },
+        { value: "plan", label: "Plan (lecture seule)" },
+      ],
+    },
+  },
+  // Fenêtre
+  {
+    key: "window.zoom",
+    category: "window",
+    label: "Zoom de l'interface",
+    description: "Agrandit toute la fenêtre. Ctrl+= et Ctrl+- le changent aussi, Ctrl+0 le remet à 100 %.",
+    control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
+  },
+];
+
+const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Réglages correspondant à une recherche (libellé, description, clé ou catégorie). */
+export function searchSettings(query: string, specs: SettingSpec[] = SCHEMA): SettingSpec[] {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return specs;
+  return specs.filter((spec) => {
+    const category = CATEGORIES.find((c) => c.id === spec.category)?.label ?? "";
+    const hay = normalize(`${spec.label} ${spec.description} ${spec.key} ${category}`);
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Vrai si la valeur diffère de la valeur par défaut. */
+export function isModified(key: SettingKey, value: unknown): boolean {
+  return JSON.stringify(value) !== JSON.stringify(DEFAULTS[key]);
+}

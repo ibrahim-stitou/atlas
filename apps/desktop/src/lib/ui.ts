@@ -19,6 +19,33 @@ export function askClaude(text: string, send = false) {
 /** Texte initial de la palette ouverte (`>` commandes, `:` ligne, sinon fichiers), ou null. */
 export const [palette, setPalette] = createSignal<string | null>(null);
 
+/** Liste de choix affichée dans la palette (thème…), avec aperçu pendant la navigation. */
+export interface PickItem {
+  id: string;
+  label: string;
+  detail?: string;
+}
+export interface PickRequest {
+  placeholder: string;
+  items: PickItem[];
+  /** Élément sélectionné à l'ouverture. */
+  current?: string;
+  /** Élément mis en surbrillance (clavier ou souris). */
+  onHighlight?: (id: string) => void;
+  onAccept: (id: string) => void;
+  /** Fermeture sans choix (Échap, clic à côté). */
+  onCancel?: () => void;
+}
+export const [pick, setPick] = createSignal<PickRequest | null>(null);
+
+export function openPick(request: PickRequest) {
+  setPick(request);
+  setPalette("");
+}
+
+/** Écran Paramètres ouvert (par-dessus l'éditeur), avec la catégorie ou la recherche voulue. */
+export const [settingsView, setSettingsView] = createSignal<{ query: string } | null>(null);
+
 /** Demande de focus sur le champ de recherche (incrémenté à chaque Ctrl+Shift+F). */
 export const [searchFocus, setSearchFocus] = createSignal(0);
 

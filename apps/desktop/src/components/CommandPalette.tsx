@@ -5,10 +5,12 @@ import { rank, type FuzzyMatch } from "../lib/fuzzy";
 import type { FileItem } from "../lib/ipc";
 import { baseName, norm } from "../lib/paths";
 import { files } from "../lib/project";
-import { palette, setPalette } from "../lib/ui";
+import { palette, pick, setPalette, setPick } from "../lib/ui";
 import { activePath, goToLine, openFile, setError, tabs, workspace } from "../lib/workspace";
 
 interface Row {
+  /** Identifiant d'un élément de liste de choix. */
+  id?: string;
   label: string;
   detail?: string;
   match?: FuzzyMatch;
@@ -46,15 +48,32 @@ export function CommandPalette() {
     on(palette, (initial) => {
       if (initial === null) return;
       setQuery(initial);
-      setSelected(0);
+      const request = pick();
+      setSelected(request?.current ? Math.max(0, request.items.findIndex((item) => item.id === request.current)) : 0);
       queueMicrotask(() => input?.focus());
     }),
   );
 
-  const close = () => setPalette(null);
+  /** Fermeture sans choix : une liste de choix annule son aperçu. */
+  const close = () => {
+    const request = pick();
+    setPick(null);
+    setPalette(null);
+    request?.onCancel?.();
+  };
 
   const rows = createMemo<Row[]>(() => {
     const q = query();
+    const request = pick();
+    if (request) {
+      return rank(request.items, q, (item) => item.label).map(({ item, match }) => ({
+        id: item.id,
+        label: item.label,
+        detail: item.detail,
+        match,
+        run: () => request.onAccept(item.id),
+      }));
+    }
     if (q.startsWith(">")) {
       return rank(commands, q.slice(1), (c) => c.title).map(({ item, match }) => ({
         label: item.title,
@@ -112,10 +131,19 @@ export function CommandPalette() {
 
   createEffect(on(query, () => setSelected(0), { defer: true }));
 
+  // Aperçu de l'élément en surbrillance.
+  createEffect(
+    on([selected, rows], ([i, list]) => {
+      const id = list[i]?.id;
+      if (id !== undefined) pick()?.onHighlight?.(id);
+    }),
+  );
+
   const accept = (row?: Row) => {
     const r = row ?? rows()[selected()];
     if (!r) return;
-    close();
+    setPick(null);
+    setPalette(null);
     r.run();
   };
 
@@ -138,7 +166,7 @@ export function CommandPalette() {
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={onKey}
-            placeholder="Nom de fichier · > commande · : ligne"
+            placeholder={pick()?.placeholder ?? "Nom de fichier · > commande · : ligne"}
             spellcheck={false}
           />
           <ul class="palette-list">

@@ -3,7 +3,7 @@
 // - « proposed » : écriture que Claude demande l'autorisation de faire (disque ↔ proposition) ;
 // - « claude » : fichier d'avant Claude ↔ fichier actuel, chaque bloc pouvant être annulé.
 import { MergeView } from "@codemirror/merge";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView, highlightActiveLine, lineNumbers } from "@codemirror/view";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
@@ -13,7 +13,7 @@ import { loadLanguage } from "../lib/languages";
 import { baseName, norm } from "../lib/paths";
 import { settings } from "../lib/settings";
 import { detectEol, normalizeEol } from "../lib/text";
-import { editorTheme } from "../lib/theme";
+import { activeTheme, editorTheme } from "../lib/theme";
 import { openFile, reloadCleanTabs, setError, tabs } from "../lib/workspace";
 
 export type DiffSpec =
@@ -32,6 +32,9 @@ const LABELS = {
   proposed: "Modification proposée par Claude",
   claude: "Avant Claude ↔ maintenant",
 };
+
+/** Thème des deux côtés, reconfiguré au changement de thème. */
+const themeSlot = new Compartment();
 
 export function DiffView() {
   let host!: HTMLDivElement;
@@ -80,6 +83,18 @@ export function DiffView() {
     }, 150);
   }
 
+  // Thème changé (ou essayé) pendant que la comparaison est affichée.
+  createEffect(
+    on(
+      activeTheme,
+      () => {
+        if (!view) return;
+        for (const side of [view.a, view.b]) side.dispatch({ effects: themeSlot.reconfigure(editorTheme()) });
+      },
+      { defer: true },
+    ),
+  );
+
   createEffect(
     on(diffTarget, async (spec) => {
       destroy();
@@ -92,7 +107,7 @@ export function DiffView() {
         const base: Extension[] = [
           lineNumbers(),
           highlightActiveLine(),
-          editorTheme(),
+          themeSlot.of(editorTheme()),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),

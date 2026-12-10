@@ -2,23 +2,51 @@
 // de configuration du système, ouvrable dans l'éditeur et appliqué à l'enregistrement.
 import { createStore, reconcile } from "solid-js/store";
 import { fs } from "./ipc";
+import { ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME, themeById } from "./themes";
+
+export type PermissionModeSetting = "default" | "acceptEdits" | "plan";
 
 export interface Settings {
   "editor.fontSize": number;
+  /** Police de l'éditeur ; vide = police par défaut de Lumen. */
+  "editor.fontFamily": string;
+  /** Hauteur de ligne, multiple de la taille du texte. */
+  "editor.lineHeight": number;
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
+  "editor.lineNumbers": boolean;
+  "editor.highlightActiveLine": boolean;
+  "editor.renderWhitespace": boolean;
+  "editor.autoClosingBrackets": boolean;
+  "editor.bracketMatching": boolean;
+  "editor.folding": boolean;
+  "editor.cursorBlinking": boolean;
+  /** Suggestions affichées pendant la frappe (sinon Ctrl+Espace). */
+  "editor.suggestOnType": boolean;
+  "editor.formatOnSave": boolean;
+  /** Types inférés et noms de paramètres affichés dans le code (serveur de langage). */
+  "editor.inlayHints": boolean;
+  /** Couleurs fournies par le serveur de langage (paramètres, méthodes, classes…). */
+  "editor.semanticHighlighting": boolean;
   "files.autoSave": "off" | "afterDelay" | "onFocusChange";
   "files.autoSaveDelay": number;
   "files.trimTrailingWhitespace": boolean;
   "files.insertFinalNewline": boolean;
   "terminal.fontSize": number;
+  "terminal.fontFamily": string;
+  "terminal.cursorBlink": boolean;
   "lsp.enabled": boolean;
-  "workbench.colorTheme": "dark" | "light" | "system";
-  "editor.formatOnSave": boolean;
-  /** Types inférés et noms de paramètres affichés dans le code (serveur de langage). */
-  "editor.inlayHints": boolean;
+  /** Identifiant d'un thème de themes.ts, ou "system". */
+  "workbench.colorTheme": string;
+  "workbench.preferredDarkTheme": string;
+  "workbench.preferredLightTheme": string;
+  "workbench.iconTheme": IconThemeId;
   /** Zoom de toute l'interface (1 = 100 %). */
   "window.zoom": number;
+  /** Modèle de Claude Code (alias ou identifiant) ; vide = celui choisi dans Claude Code. */
+  "claude.model": string;
+  /** Mode d'autorisation proposé pour une nouvelle conversation. */
+  "claude.permissionMode": PermissionModeSetting;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
 }
@@ -33,18 +61,36 @@ export interface UserServer {
 
 export const DEFAULTS: Settings = {
   "editor.fontSize": 13,
+  "editor.fontFamily": "",
+  "editor.lineHeight": 1.5,
   "editor.tabSize": 2,
   "editor.wordWrap": false,
+  "editor.lineNumbers": true,
+  "editor.highlightActiveLine": true,
+  "editor.renderWhitespace": false,
+  "editor.autoClosingBrackets": true,
+  "editor.bracketMatching": true,
+  "editor.folding": true,
+  "editor.cursorBlinking": true,
+  "editor.suggestOnType": true,
+  "editor.formatOnSave": false,
+  "editor.inlayHints": true,
+  "editor.semanticHighlighting": true,
   "files.autoSave": "off",
   "files.autoSaveDelay": 1000,
   "files.trimTrailingWhitespace": false,
   "files.insertFinalNewline": false,
   "terminal.fontSize": 13,
+  "terminal.fontFamily": "",
+  "terminal.cursorBlink": true,
   "lsp.enabled": true,
   "workbench.colorTheme": "dark",
-  "editor.formatOnSave": false,
-  "editor.inlayHints": true,
+  "workbench.preferredDarkTheme": "dark",
+  "workbench.preferredLightTheme": "light",
+  "workbench.iconTheme": "colored",
   "window.zoom": 1,
+  "claude.model": "",
+  "claude.permissionMode": "default",
   "lsp.servers": {},
 };
 
@@ -107,7 +153,21 @@ export function sanitize(raw: unknown): Settings {
   if (!["off", "afterDelay", "onFocusChange"].includes(out["files.autoSave"])) out["files.autoSave"] = "off";
   out["editor.fontSize"] = Math.min(Math.max(out["editor.fontSize"], 8), 40);
   out["terminal.fontSize"] = Math.min(Math.max(out["terminal.fontSize"], 8), 40);
-  if (!["dark", "light", "system"].includes(out["workbench.colorTheme"])) out["workbench.colorTheme"] = "dark";
+  if (!isThemeId(out["workbench.colorTheme"])) out["workbench.colorTheme"] = DEFAULTS["workbench.colorTheme"];
+  // Thèmes préférés du mode système : un vrai thème, du bon mode.
+  const preferred = (key: "workbench.preferredDarkTheme" | "workbench.preferredLightTheme", dark: boolean) => {
+    const id = out[key];
+    if (id === SYSTEM_THEME || !isThemeId(id) || themeById(id).dark !== dark) out[key] = DEFAULTS[key];
+  };
+  preferred("workbench.preferredDarkTheme", true);
+  preferred("workbench.preferredLightTheme", false);
+  if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"])) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
+  if (!["default", "acceptEdits", "plan"].includes(out["claude.permissionMode"])) out["claude.permissionMode"] = "default";
+  // Passé tel quel à --model : lettres, chiffres, points, tirets et crochets seulement.
+  out["claude.model"] = out["claude.model"].trim();
+  if (!/^[\w.[\]-]*$/.test(out["claude.model"])) out["claude.model"] = "";
+  out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
+  out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);
   out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
   out["window.zoom"] = Math.min(Math.max(out["window.zoom"], ZOOM_STEPS[0]), ZOOM_STEPS[ZOOM_STEPS.length - 1]);

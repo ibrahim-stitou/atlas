@@ -141,24 +141,11 @@ pub async fn settings_path() -> CmdResult<PathBuf> {
 }
 
 const DEFAULT_SETTINGS: &str = r#"{
-  // Paramètres de Lumen. Enregistrez (Ctrl+S) pour les appliquer.
-  "editor.fontSize": 13,
-  "editor.tabSize": 2,
-  "editor.wordWrap": false,
-  "files.autoSave": "off",
-  "files.autoSaveDelay": 1000,
-  "files.trimTrailingWhitespace": false,
-  "files.insertFinalNewline": false,
-  "terminal.fontSize": 13,
-
-  // Thème : "dark", "light" ou "system".
+  // Paramètres de Lumen : écran Paramètres (Ctrl+,) ou ce fichier (Ctrl+S pour appliquer).
+  // Seules les valeurs modifiées ont besoin de figurer ici ; les autres gardent leur valeur par défaut.
   "workbench.colorTheme": "dark",
-  // Formate le fichier à l'enregistrement via son serveur de langage.
-  "editor.formatOnSave": false,
 
-  // Intelligence de code : serveurs de langage détectés dans le PATH.
-  "lsp.enabled": true,
-  // Serveurs supplémentaires ou remplaçant ceux du catalogue, par exemple :
+  // Serveurs de langage supplémentaires ou remplaçant ceux du catalogue, par exemple :
   // "lsp.servers": { "Vue": { "command": "vue-language-server", "args": ["--stdio"], "extensions": ["vue"] } }
   "lsp.servers": {}
 }

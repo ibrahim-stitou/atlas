@@ -76,3 +76,26 @@ export function fileIcon(name: string): FileIconSpec {
   const ext = dot > 0 ? lower.slice(dot + 1) : "";
   return BY_EXT[ext] ?? { kind: "file", color: "#9aa0a6" };
 }
+
+const BADGE_BY_NAME: Record<string, string> = {
+  "package.json": "npm",
+  "cargo.toml": "rs",
+  dockerfile: "dk",
+  license: "©",
+  ".gitignore": "git",
+  ".gitattributes": "git",
+  ".gitmodules": "git",
+};
+const BADGE_BY_EXT: Record<string, string> = { json: "{}", jsonc: "{}", json5: "{}", md: "M↓", markdown: "M↓", lock: "🔒" };
+
+/** Texte de la pastille du thème d'icônes « pastilles » : l'extension, abrégée. */
+export function fileBadge(name: string): string {
+  const lower = name.toLowerCase();
+  if (BADGE_BY_NAME[lower]) return BADGE_BY_NAME[lower];
+  if (lower.startsWith(".env")) return "env";
+  const dot = lower.lastIndexOf(".");
+  const ext = dot > 0 ? lower.slice(dot + 1) : "";
+  if (BADGE_BY_EXT[ext]) return BADGE_BY_EXT[ext];
+  if (ext) return ext.slice(0, 3);
+  return lower.replace(/^\./, "").slice(0, 1) || "•";
+}

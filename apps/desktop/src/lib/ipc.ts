@@ -21,6 +21,7 @@ export interface ClaudeOptions {
   cwd: string;
   resume?: string;
   permissionMode: PermissionMode;
+  model?: string;
 }
 
 export type ClaudeEvent =
