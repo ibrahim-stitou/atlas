@@ -8,7 +8,8 @@ import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, p
 import { adapterFor, dapError, toggleLine } from "./debugLogic";
 import { lspSnippetToCodeMirror, parseSnippets, pathQuery } from "./completionLogic";
 import { decodeSemanticTokens } from "./semanticLogic";
-import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
+import { DEFAULTS, parseJsonc, sanitize, setJsoncValue, stepZoom } from "./settings";
+import { fileIcon } from "./fileIcons";
 import { detectEol, normalizeEol } from "./text";
 
 describe("parseJsonc", () => {
@@ -302,5 +303,34 @@ describe("Jetons sémantiques", () => {
       { line: 1, character: 2, length: 1, type: "parameter", modifiers: [] },
       { line: 1, character: 7, length: 3, type: "function", modifiers: ["declaration", "readonly"] },
     ]);
+  });
+});
+
+describe("Zoom de l'interface", () => {
+  it("passe d'un palier à l'autre et reste dans les bornes", () => {
+    expect(stepZoom(1, 1)).toBe(1.1);
+    expect(stepZoom(1, -1)).toBe(0.9);
+    expect(stepZoom(1.2, 1)).toBe(1.25);
+    expect(stepZoom(1.2, -1)).toBe(1.1);
+    expect(stepZoom(2, 1)).toBe(2);
+    expect(stepZoom(0.5, -1)).toBe(0.5);
+  });
+
+  it("borne la valeur lue dans settings.json", () => {
+    expect(sanitize({ "window.zoom": 7 })["window.zoom"]).toBe(2);
+    expect(sanitize({ "window.zoom": 0.1 })["window.zoom"]).toBe(0.5);
+  });
+});
+
+describe("Icônes de fichiers", () => {
+  it("choisit par nom exact, puis par extension", () => {
+    expect(fileIcon("package.json").kind).toBe("package");
+    expect(fileIcon("Dockerfile").kind).toBe("config");
+    expect(fileIcon("pnpm-lock.yaml").kind).toBe("lock");
+    expect(fileIcon(".env.local").kind).toBe("config");
+    expect(fileIcon("App.TSX")).toEqual({ kind: "code", color: "#3178c6" });
+    expect(fileIcon("notes.md").kind).toBe("text");
+    expect(fileIcon("sans-extension").kind).toBe("file");
+    expect(fileIcon(".bashrc").kind).toBe("file");
   });
 });

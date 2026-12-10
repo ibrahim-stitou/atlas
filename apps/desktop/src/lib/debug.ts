@@ -2,6 +2,7 @@
 // Séquence vérifiée avec debugpy : initialize → launch → (événement initialized) →
 // setBreakpoints → configurationDone → réponse de launch.
 import { invoke } from "@tauri-apps/api/core";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { listen } from "@tauri-apps/api/event";
 import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
@@ -113,7 +114,10 @@ void listen<number>("dap://exit", (e) => {
   if (!s) return;
   if (s === session && debugStatus() === "starting") {
     const adapter = adapterFor(activePath() ?? "");
-    setError(`L'adaptateur de débogage s'est arrêté au démarrage.${adapter ? ` Installez-le : ${adapter.install}` : ""}`);
+    notifyError(
+      `L'adaptateur de débogage s'est arrêté au démarrage.${adapter ? ` Installez-le : ${adapter.install}` : ""}`,
+      adapter ? [{ label: "Copier la commande", run: () => void navigator.clipboard.writeText(adapter.install) }] : [],
+    );
   }
   s.rejectAll("adaptateur arrêté");
   sessions.delete(s.id);
@@ -182,11 +186,13 @@ export async function startDebugging() {
   }
   const program = activePath();
   const root = workspace();
-  if (!program || !root) return setError("Ouvrez le fichier à déboguer.");
+  if (!program || !root) return void notifyInfo("Ouvrez le fichier à déboguer.");
   const adapter = adapterFor(program);
-  if (!adapter) return setError("Pas de débogueur pour ce type de fichier (Python pour l'instant).");
+  if (!adapter) return void notifyWarning("Pas de débogueur pour ce type de fichier (Python pour l'instant).");
   const command = await invoke<string | null>("lsp_find", { names: adapter.commands });
-  if (!command) return setError(`${adapter.commands[0]} est introuvable dans le PATH.`);
+  if (!command) {
+    return void notifyError(`${adapter.commands[0]} est introuvable dans le PATH. Installation : ${adapter.install}`, [{ label: "Copier la commande", run: () => void navigator.clipboard.writeText(adapter.install) }]);
+  }
   await saveAll();
   setOutput(reconcile([]));
   setDebugStatus("starting");

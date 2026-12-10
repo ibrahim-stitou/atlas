@@ -58,11 +58,11 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | M | Barre d'activité verticale avec icônes (Fichiers, Recherche, Git, Débogage…) au lieu des onglets texte, qui débordent déjà |
-| P0 | M | Panneaux redimensionnables à la souris (barre latérale, Claude, terminal), tailles mémorisées |
-| P0 | M | Jeu d'icônes cohérent (Lucide ou Codicons, licence à vérifier), icônes de fichiers par type et par dossier |
-| P0 | S | Notifications (toasts) avec actions, à la place de la bande d'erreur ; historique des notifications |
-| P0 | S | Zoom de l'interface et taille de police de l'éditeur (Ctrl+= / Ctrl+-) |
+| ✅ P0 | M | Barre d'activité verticale avec icônes (Fichiers, Recherche, Git, Débogage…) au lieu des onglets texte, qui débordent déjà |
+| ✅ P0 | M | Panneaux redimensionnables à la souris (barre latérale, Claude, terminal), tailles mémorisées |
+| ✅ P0 | M | Jeu d'icônes cohérent (Lucide, licence ISC), icônes de fichiers par type et par dossier |
+| ✅ P0 | S | Notifications (toasts) avec actions, à la place de la bande d'erreur ; historique des notifications |
+| ✅ P0 | S | Zoom de l'interface et taille de police de l'éditeur (Ctrl+= / Ctrl+-) |
 | P1 | M | Écran d'accueil : projets récents, ouvrir, cloner, raccourcis utiles |
 | P1 | L | Paramètres dans une interface (recherche, catégories), pas seulement en JSON ; éditeur de raccourcis |
 | P1 | M | Onglets : glisser-déposer, épingler, aperçu au simple clic (italique), défilement, fermer à droite |

@@ -1,5 +1,6 @@
 // Actions de l'explorateur, partagées par l'arbre, le menu contextuel et la palette.
 import { createSignal } from "solid-js";
+import { notifyInfo } from "./notify";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { fs } from "./ipc";
 import { baseName, norm } from "./paths";
@@ -26,7 +27,7 @@ function targetDir(dir?: string) {
 
 export function startCreate(kind: "file" | "dir", dir?: string) {
   const target = targetDir(dir);
-  if (!target) return setError("Ouvrez d'abord un dossier (Ctrl+O).");
+  if (!target) return void notifyInfo("Ouvrez d'abord un dossier (Ctrl+O).");
   setSidebarView("explorer");
   setSidebarVisible(true);
   setExpandRequest(target);

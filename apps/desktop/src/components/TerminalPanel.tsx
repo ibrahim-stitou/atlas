@@ -1,10 +1,12 @@
 import { type Accessor, createEffect, createRoot, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { notifyInfo } from "../lib/notify";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { term } from "../lib/ipc";
 import { settings } from "../lib/settings";
 import { isDark } from "../lib/theme";
-import { newTerminal, setTerminalVisible, terminalVisible } from "../lib/ui";
-import { setError, workspace } from "../lib/workspace";
+import { newTerminal, setTerminalHeight, setTerminalVisible, TERMINAL, terminalHeight, terminalVisible } from "../lib/ui";
+import { Sash } from "./Sash";
+import { workspace } from "../lib/workspace";
 
 // Les sorties arrivent sur un seul canal d'événements ; on les aiguille par identifiant.
 // Ce qui arrive avant que la vue soit branchée est mis de côté.
@@ -160,7 +162,7 @@ export function TerminalPanel() {
 
   const add = () => {
     if (!workspace()) {
-      setError("Ouvrez un dossier avant de lancer un terminal.");
+      notifyInfo("Ouvrez un dossier avant de lancer un terminal.");
       return;
     }
     const key = ++counter;
@@ -183,7 +185,8 @@ export function TerminalPanel() {
   createEffect(on(newTerminal, () => sessions().length > 0 && add(), { defer: true }));
 
   return (
-    <section class="terminal-panel" style={{ display: terminalVisible() ? "flex" : "none" }}>
+    <section class="terminal-panel" style={{ display: terminalVisible() ? "flex" : "none", height: `${terminalHeight()}px` }}>
+      <Sash panel={TERMINAL} edge="top" size={terminalHeight} setSize={setTerminalHeight} />
       <header class="terminal-tabs">
         <For each={sessions()}>
           {(s) => (

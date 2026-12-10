@@ -25,6 +25,44 @@ export const [searchFocus, setSearchFocus] = createSignal(0);
 /** Demande d'ouverture d'un nouveau terminal (incrémenté). */
 export const [newTerminal, setNewTerminal] = createSignal(0);
 
+/** Clic dans la barre d'activité : la vue déjà affichée masque la barre latérale. */
+export function toggleSidebarView(view: SidebarView) {
+  if (sidebarVisible() && sidebarView() === view) setSidebarVisible(false);
+  else showSidebar(view);
+}
+
+// ── Tailles des panneaux, réglées à la souris et mémorisées ─────────────────
+
+export interface PanelSize {
+  key: string;
+  initial: number;
+  min: number;
+  /** Taille maximale selon la fenêtre actuelle. */
+  max: () => number;
+}
+
+export const SIDEBAR: PanelSize = { key: "lumen.size.sidebar", initial: 240, min: 170, max: () => window.innerWidth * 0.45 };
+export const CLAUDE: PanelSize = { key: "lumen.size.claude", initial: 380, min: 280, max: () => window.innerWidth * 0.6 };
+export const TERMINAL: PanelSize = { key: "lumen.size.terminal", initial: 260, min: 90, max: () => window.innerHeight * 0.8 };
+
+export function clampSize(panel: PanelSize, value: number): number {
+  return Math.round(Math.max(panel.min, Math.min(panel.max(), value)));
+}
+
+function storedSize(panel: PanelSize): number {
+  // Seul le minimum s'applique ici : au chargement, la fenêtre n'a pas encore sa taille finale.
+  const v = Number(localStorage.getItem(panel.key));
+  return Number.isFinite(v) && v > 0 ? Math.max(panel.min, Math.round(v)) : panel.initial;
+}
+
+export const [sidebarWidth, setSidebarWidth] = createSignal(storedSize(SIDEBAR));
+export const [claudeWidth, setClaudeWidth] = createSignal(storedSize(CLAUDE));
+export const [terminalHeight, setTerminalHeight] = createSignal(storedSize(TERMINAL));
+
+export function saveSize(panel: PanelSize, value: number) {
+  localStorage.setItem(panel.key, String(value));
+}
+
 export function showSidebar(view: SidebarView) {
   if (sidebarVisible() && sidebarView() === view && view === "explorer") {
     setSidebarVisible(false);

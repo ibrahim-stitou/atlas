@@ -1,4 +1,7 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { toggleCenter, unread } from "../lib/notify";
+import { zoomReset } from "../lib/zoom";
+import { Bell } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { problemCounts, serverInfo } from "../lib/lsp";
@@ -134,7 +137,22 @@ ${srv().error}`
           </span>
         )}
       </Show>
+      <Show when={settings["window.zoom"] !== 1}>
+        <button class="status-item" title="Zoom de l'interface : cliquer pour revenir à 100 % (Ctrl+0)" onClick={zoomReset}>
+          {Math.round(settings["window.zoom"] * 100)} %
+        </button>
+      </Show>
       <span class="brand">Powered by Claude</span>
+      <button
+        class="status-bell"
+        classList={{ unread: unread() > 0 }}
+        title="Notifications"
+        aria-label={`Notifications${unread() ? ` (${unread()} nouvelles)` : ""}`}
+        onClick={toggleCenter}
+      >
+        <Bell size={13} />
+        <Show when={unread()}>{unread()}</Show>
+      </button>
     </footer>
   );
 }

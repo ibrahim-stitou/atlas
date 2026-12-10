@@ -1,6 +1,10 @@
 import { onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ActivityBar } from "./components/ActivityBar";
 import { ClaudePanel } from "./components/ClaudePanel";
+import { NotificationCenter, Toasts } from "./components/Notifications";
+import { Sash } from "./components/Sash";
+import { FilePlus, FolderInput, FolderPlus } from "./components/Icons";
 import { ContextMenu } from "./components/ContextMenu";
 import { CommandPalette } from "./components/CommandPalette";
 import { Breadcrumbs } from "./components/Breadcrumbs";
@@ -12,17 +16,25 @@ import { SourceControl } from "./components/SourceControl";
 import { InputBox } from "./components/InputBox";
 import { ReferencesView } from "./components/ReferencesView";
 import { DebugView } from "./components/DebugView";
-import { debugStatus } from "./lib/debug";
-import { references } from "./lib/lsp";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { installShortcuts } from "./lib/commands";
 import { startCreate } from "./lib/explorer";
-import { repo } from "./lib/git";
 import { pickFolder, rootEntries, startup } from "./lib/project";
-import { claudeVisible, setPalette, showSidebar, sidebarView, sidebarVisible } from "./lib/ui";
-import { confirmQuit, error, mountEditor, setError, tabs, workspace } from "./lib/workspace";
+import {
+  CLAUDE,
+  claudeVisible,
+  claudeWidth,
+  setClaudeWidth,
+  setPalette,
+  setSidebarWidth,
+  SIDEBAR,
+  sidebarView,
+  sidebarVisible,
+  sidebarWidth,
+} from "./lib/ui";
+import { confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
 
 export function App() {
   let editorHost!: HTMLDivElement;
@@ -39,52 +51,28 @@ export function App() {
     onCleanup(() => void unlisten.then((stop) => stop()));
   });
 
-  const columns = () => `${sidebarVisible() ? "240px " : ""}1fr${claudeVisible() ? " 380px" : ""}`;
+  const columns = () =>
+    `48px ${sidebarVisible() ? `${sidebarWidth()}px ` : ""}minmax(0, 1fr)${claudeVisible() ? ` ${claudeWidth()}px` : ""}`;
 
   return (
     <div class="app" style={{ "grid-template-columns": columns() }}>
+      <ActivityBar />
       {/* Panneaux masqués en CSS, pas démontés : on garde conversation, résultats et dossiers dépliés. */}
       <nav class="sidebar" classList={{ hidden: !sidebarVisible() }}>
-          <div class="sidebar-switch">
-            <button classList={{ on: sidebarView() === "explorer" }} onClick={() => showSidebar("explorer")} title="Explorateur (Ctrl+Shift+E)">
-              Fichiers
-            </button>
-            <button classList={{ on: sidebarView() === "search" }} onClick={() => showSidebar("search")} title="Rechercher (Ctrl+Shift+F)">
-              Recherche
-            </button>
-            <button classList={{ on: sidebarView() === "git" }} onClick={() => showSidebar("git")} title="Contrôle de code source (Ctrl+Shift+G)">
-              Git
-              <Show when={repo()?.files.length}>
-                <span class="badge">{repo()!.files.length}</span>
-              </Show>
-            </button>
-            <button
-              classList={{ on: sidebarView() === "debug", debugging: debugStatus() !== "inactive" }}
-              onClick={() => showSidebar("debug")}
-              title="Débogage (Ctrl+Shift+D)"
-            >
-              Débog.
-            </button>
-            <Show when={references()}>
-              <button classList={{ on: sidebarView() === "refs" }} onClick={() => showSidebar("refs")} title="Références (Maj+F12)">
-                Réf.
-              </button>
-            </Show>
-          </div>
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
             <header class="sidebar-header">
               <span title={workspace() ?? ""}>{workspace()?.split(/[\\/]/).pop() ?? "Explorateur"}</span>
               <div class="sidebar-actions">
                 <Show when={workspace()}>
-                  <button onClick={() => startCreate("file", workspace()!)} title="Nouveau fichier (Ctrl+N)">
-                    +F
+                  <button class="icon-button" onClick={() => startCreate("file", workspace()!)} title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">
+                    <FilePlus size={16} />
                   </button>
-                  <button onClick={() => startCreate("dir", workspace()!)} title="Nouveau dossier">
-                    +D
+                  <button class="icon-button" onClick={() => startCreate("dir", workspace()!)} title="Nouveau dossier" aria-label="Nouveau dossier">
+                    <FolderPlus size={16} />
                   </button>
                 </Show>
-                <button onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)">
-                  Ouvrir…
+                <button class="icon-button" onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)" aria-label="Ouvrir un dossier">
+                  <FolderInput size={16} />
                 </button>
               </div>
             </header>
@@ -102,18 +90,12 @@ export function App() {
           <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
             <ReferencesView />
           </div>
+          <Sash panel={SIDEBAR} edge="right" size={sidebarWidth} setSize={setSidebarWidth} />
       </nav>
 
       <main class="main">
         <Tabs />
         <Breadcrumbs />
-        <Show when={error()}>
-          {(msg) => (
-            <div class="banner" onClick={() => setError(null)}>
-              {msg()}
-            </div>
-          )}
-        </Show>
         <div class="editor-area">
           <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
           <SecondaryPane />
@@ -135,12 +117,15 @@ export function App() {
       </main>
 
       <div class="claude-slot" classList={{ hidden: !claudeVisible() }}>
+        <Sash panel={CLAUDE} edge="left" size={claudeWidth} setSize={setClaudeWidth} />
         <ClaudePanel />
       </div>
       <StatusBar />
       <CommandPalette />
       <ContextMenu />
       <InputBox />
+      <Toasts />
+      <NotificationCenter />
     </div>
   );
 }

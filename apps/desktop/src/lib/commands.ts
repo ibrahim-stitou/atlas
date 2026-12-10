@@ -1,5 +1,6 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
+import { notifyInfo } from "./notify";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget, showGitDiff } from "../components/DiffView";
 import { claudeChanges } from "./claude";
@@ -23,6 +24,7 @@ import { fs } from "./ipc";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
 import { openSnippets } from "./snippets";
 import "./pathCompletion";
+import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
@@ -74,7 +76,7 @@ function fixProblems() {
   const path = activePath();
   if (!path) return;
   const list = diagnostics[norm(path)] ?? [];
-  if (!list.length) return setError("Aucun problème signalé dans ce fichier.");
+  if (!list.length) return void notifyInfo("Aucun problème signalé dans ce fichier.");
   const lines = list
     .slice(0, 50)
     .map((d) => `- ligne ${d.range.start.line + 1}${d.source ? ` (${d.source})` : ""} : ${d.message}`)
@@ -174,25 +176,20 @@ export const commands: Command[] = [
         if (tab) setEol(p, tab.eol === "\n" ? "\r\n" : "\n");
       }),
   },
+  { id: "view.zoomIn", title: "Affichage : zoom avant", keys: "Ctrl+=", matches: (e) => ctrl(e) && ["=", "+"].includes(e.key), run: zoomIn },
+  { id: "view.zoomOut", title: "Affichage : zoom arrière", keys: "Ctrl+-", matches: (e) => ctrl(e) && ["-", "_"].includes(e.key), run: zoomOut },
   {
-    id: "editor.zoomIn",
-    title: "Éditeur : agrandir le texte",
-    keys: "Ctrl+=",
-    matches: (e) => ctrl(e) && ["=", "+"].includes(e.key),
-    run: () => void updateSetting("editor.fontSize", Math.min(settings["editor.fontSize"] + 1, 40)),
+    id: "view.zoomReset",
+    title: "Affichage : réinitialiser le zoom",
+    keys: "Ctrl+0",
+    matches: (e) => key(e, "0") || (ctrl(e) && e.code === "Digit0"),
+    run: zoomReset,
   },
-  {
-    id: "editor.zoomOut",
-    title: "Éditeur : réduire le texte",
-    keys: "Ctrl+-",
-    matches: (e) => ctrl(e) && ["-", "_"].includes(e.key),
-    run: () => void updateSetting("editor.fontSize", Math.max(settings["editor.fontSize"] - 1, 8)),
-  },
+  { id: "editor.zoomIn", title: "Éditeur : agrandir le texte", keys: "Ctrl+molette", run: () => changeEditorFont(1) },
+  { id: "editor.zoomOut", title: "Éditeur : réduire le texte", keys: "Ctrl+molette", run: () => changeEditorFont(-1) },
   {
     id: "editor.zoomReset",
     title: "Éditeur : taille de texte par défaut",
-    keys: "Ctrl+0",
-    matches: (e) => key(e, "0") || (ctrl(e) && e.code === "Digit0"),
     run: () => void updateSetting("editor.fontSize", DEFAULTS["editor.fontSize"]),
   },
   { id: "editor.definition", title: "Éditeur : aller à la définition", keys: "F12 / Ctrl+clic", run: goToDefinition },
@@ -260,7 +257,7 @@ export const commands: Command[] = [
   {
     id: "claude.review",
     title: "Claude : revoir les modifications de Claude",
-    run: () => (claudeChanges.length ? setDiffTarget({ kind: "claude", path: claudeChanges[0] }) : setError("Aucune modification de Claude à revoir.")),
+    run: () => (claudeChanges.length ? setDiffTarget({ kind: "claude", path: claudeChanges[0] }) : notifyInfo("Aucune modification de Claude à revoir.")),
   },
   {
     id: "debug.start",

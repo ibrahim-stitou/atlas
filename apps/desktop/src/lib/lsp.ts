@@ -1,6 +1,7 @@
 // Client LSP : un serveur de langage par langage et par workspace, branché sur CodeMirror
 // (complétion, diagnostics, survol, aller à la définition, formatage).
 import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
+import { notifyInfo, notifyWarning } from "./notify";
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { highlightingFor } from "@codemirror/language";
@@ -630,7 +631,7 @@ async function definitionAt(view: EditorView, pos: number) {
     .request("textDocument/definition", { textDocument: { uri: ready.uri }, position: toPosition(view.state.doc, pos) })
     .catch(() => null);
   const first = Array.isArray(result) ? result[0] : result;
-  if (!first) return setError("Aucune définition trouvée.");
+  if (!first) return void notifyInfo("Aucune définition trouvée.");
   const uri: string = first.targetUri ?? first.uri;
   const range: Range = first.targetSelectionRange ?? first.range;
   await openFile(fromUri(uri), { line: range.start.line + 1, column: range.start.character });
@@ -720,7 +721,7 @@ export const [references, setReferences] = createSignal<{ title: string; items: 
 
 async function findReferences(view: EditorView) {
   const ready = await readyClient(view);
-  if (!ready?.client.capabilities.referencesProvider) return setError("Le serveur de langage ne fournit pas les références.");
+  if (!ready?.client.capabilities.referencesProvider) return void notifyWarning("Le serveur de langage ne fournit pas les références.");
   const pos = view.state.selection.main.head;
   const word = view.state.wordAt(pos);
   const result: any[] | null = await ready.client
@@ -744,10 +745,10 @@ export function showReferences(): boolean {
 
 async function renameAt(view: EditorView) {
   const ready = await readyClient(view);
-  if (!ready?.client.capabilities.renameProvider) return setError("Le serveur de langage ne sait pas renommer.");
+  if (!ready?.client.capabilities.renameProvider) return void notifyWarning("Le serveur de langage ne sait pas renommer.");
   const pos = view.state.selection.main.head;
   const word = view.state.wordAt(pos);
-  if (!word) return setError("Placez le curseur sur un symbole à renommer.");
+  if (!word) return void notifyInfo("Placez le curseur sur un symbole à renommer.");
   const position = toPosition(view.state.doc, pos);
   const old = view.state.sliceDoc(word.from, word.to);
   const newName = await promptText(`Renommer « ${old} » dans tout le projet`, old);

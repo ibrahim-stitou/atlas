@@ -2,6 +2,7 @@ import { For } from "solid-js";
 import { copyPath, reveal } from "../lib/explorer";
 import { activate, activePath, closeAll, closeOthers, closeTab, closeToRight, tabs } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
+import { FileIcon } from "./Icons";
 
 export function Tabs() {
   return (
@@ -27,6 +28,7 @@ export function Tabs() {
             }
             title={tab.path}
           >
+            <FileIcon name={tab.name} size={14} />
             <span>{tab.name}</span>
             <button
               class="tab-close"

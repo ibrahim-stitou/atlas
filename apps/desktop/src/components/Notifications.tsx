@@ -1,0 +1,102 @@
+// Bulles de notification et historique (ouvert depuis la cloche de la barre d'état).
+import { For, type JSX, Show } from "solid-js";
+import {
+  centerOpen,
+  clearHistory,
+  dismiss,
+  history,
+  holdToast,
+  type Notice,
+  type NoticeKind,
+  setCenterOpen,
+  toasts,
+} from "../lib/notify";
+import { CircleX, Info, TriangleAlert, X } from "./Icons";
+
+const KIND_ICON: Record<NoticeKind, () => JSX.Element> = {
+  error: () => <CircleX size={16} class="notice-icon error" />,
+  warning: () => <TriangleAlert size={16} class="notice-icon warning" />,
+  info: () => <Info size={16} class="notice-icon info" />,
+};
+
+function NoticeBody(props: { notice: Notice; onAction?: () => void }) {
+  return (
+    <>
+      <div class="notice-line">
+        {KIND_ICON[props.notice.kind]()}
+        <span class="notice-message">{props.notice.message}</span>
+        <Show when={props.notice.count > 1}>
+          <span class="notice-count">×{props.notice.count}</span>
+        </Show>
+      </div>
+      <Show when={props.notice.actions.length}>
+        <div class="notice-actions">
+          <For each={props.notice.actions}>
+            {(action) => (
+              <button
+                onClick={() => {
+                  action.run();
+                  props.onAction?.();
+                }}
+              >
+                {action.label}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </>
+  );
+}
+
+export function Toasts() {
+  return (
+    <div class="toasts" role="status" aria-live="polite">
+      <For each={toasts()}>
+        {(notice) => (
+          <div
+            class={`toast ${notice.kind}`}
+            role={notice.kind === "error" ? "alert" : undefined}
+            onMouseEnter={() => holdToast(notice.id, true)}
+            onMouseLeave={() => holdToast(notice.id, false)}
+          >
+            <button class="toast-close" aria-label="Fermer" onClick={() => dismiss(notice.id)}>
+              <X size={14} />
+            </button>
+            <NoticeBody notice={notice} onAction={() => dismiss(notice.id)} />
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
+const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+export function NotificationCenter() {
+  return (
+    <Show when={centerOpen()}>
+      <section class="notice-center" aria-label="Notifications">
+        <header>
+          <strong>Notifications</strong>
+          <button onClick={clearHistory} disabled={!history().length}>
+            Tout effacer
+          </button>
+          <button class="toast-close" aria-label="Fermer" onClick={() => setCenterOpen(false)}>
+            <X size={14} />
+          </button>
+        </header>
+        <div class="notice-list">
+          <For each={history()} fallback={<p class="notice-empty">Aucune notification.</p>}>
+            {(notice) => (
+              <div class={`notice-item ${notice.kind}`}>
+                <NoticeBody notice={notice} />
+                <span class="notice-time">{time(notice.at)}</span>
+              </div>
+            )}
+          </For>
+        </div>
+      </section>
+    </Show>
+  );
+}

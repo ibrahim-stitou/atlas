@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, on, onMount, Show } from "solid-js";
+import { ChevronDown, ChevronRight, FileIcon, FolderIcon } from "./Icons";
 import {
   commitEdit,
   copyPath,
@@ -20,7 +21,7 @@ import { activePath, openFile, setError, workspace } from "../lib/workspace";
 import { openMenu, type MenuItem } from "./ContextMenu";
 
 /** Champ de saisie en ligne (nouveau nom). Entrée ou perte du focus valide, Échap annule. */
-function NameInput(props: { initial: string; depth: number; icon: string }) {
+function NameInput(props: { initial: string; depth: number; dir: boolean }) {
   let input!: HTMLInputElement;
   let done = false;
   const finish = (commit: boolean) => {
@@ -37,7 +38,8 @@ function NameInput(props: { initial: string; depth: number; icon: string }) {
   });
   return (
     <div class="tree-row editing" style={{ "padding-left": `${8 + props.depth * 12}px` }}>
-      <span class="tree-icon">{props.icon}</span>
+      <span class="tree-icon" />
+      {props.dir ? <FolderIcon open={false} /> : <FileIcon name={props.initial} />}
       <input
         ref={input}
         class="tree-input"
@@ -142,7 +144,7 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
     <>
       <Show
         when={!renaming()}
-        fallback={<NameInput initial={props.entry.name} depth={props.depth} icon={props.entry.isDir ? "▸" : ""} />}
+        fallback={<NameInput initial={props.entry.name} depth={props.depth} dir={props.entry.isDir} />}
       >
         <div
           class="tree-row"
@@ -159,13 +161,16 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
           }}
           title={props.entry.path}
         >
-          <span class="tree-icon">{props.entry.isDir ? (open() ? "▾" : "▸") : ""}</span>
-          {props.entry.name}
+          <span class="tree-icon">
+            <Show when={props.entry.isDir}>{open() ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</Show>
+          </span>
+          {props.entry.isDir ? <FolderIcon open={open()} /> : <FileIcon name={props.entry.name} />}
+          <span class="tree-name">{props.entry.name}</span>
         </div>
       </Show>
       <Show when={open()}>
         <Show when={creatingHere()}>
-          {(kind) => <NameInput initial="" depth={props.depth + 1} icon={kind() === "dir" ? "▸" : ""} />}
+          {(kind) => <NameInput initial="" depth={props.depth + 1} dir={kind() === "dir"} />}
         </Show>
         <For each={children()}>
           {(child) => <Node entry={child} depth={props.depth + 1} parent={props.entry.path} />}
@@ -208,7 +213,7 @@ export function Explorer(props: { root: Entry[] }) {
   return (
     <div class="tree" tabIndex={0} onKeyDown={onKey} onContextMenu={rootMenu}>
       <Show when={creatingAtRoot()}>
-        {(kind) => <NameInput initial="" depth={0} icon={kind() === "dir" ? "▸" : ""} />}
+        {(kind) => <NameInput initial="" depth={0} dir={kind() === "dir"} />}
       </Show>
       <For each={props.root}>{(entry) => <Node entry={entry} depth={0} parent={workspace() ?? ""} />}</For>
     </div>

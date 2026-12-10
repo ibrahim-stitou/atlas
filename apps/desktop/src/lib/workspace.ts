@@ -4,6 +4,7 @@
 // EditorState (texte, historique d'annulation, sélection) et on échange l'état
 // affiché au changement d'onglet. Moins de DOM, moins de mémoire.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { notifyError } from "./notify";
 import { createStore, produce } from "solid-js/store";
 import { message } from "@tauri-apps/plugin-dialog";
 import { Annotation, Compartment, EditorState, type Extension, Facet, type Text, Transaction, type ChangeSet } from "@codemirror/state";
@@ -31,7 +32,10 @@ export interface Tab {
 export const [workspace, setWorkspace] = createSignal<string | null>(null);
 export const [tabs, setTabs] = createStore<Tab[]>([]);
 export const [activePath, setActivePath] = createSignal<string | null>(null);
-export const [error, setError] = createSignal<string | null>(null);
+/** Erreur à signaler (notification) ; `null` n'a plus d'effet, conservé pour les appels existants. */
+export function setError(message: string | null) {
+  if (message) notifyError(message);
+}
 /** Position du curseur dans l'onglet actif (ligne et colonne à partir de 1). */
 export const [cursor, setCursor] = createSignal({ line: 1, column: 1, selected: 0 });
 
