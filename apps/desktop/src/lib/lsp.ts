@@ -1,7 +1,8 @@
 // Client LSP : un serveur de langage par langage et par workspace, branché sur CodeMirror
 // (complétion, diagnostics, survol, aller à la définition, formatage).
 import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
-import { notifyInfo, notifyWarning } from "./notify";
+import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
+import { t } from "./i18n";
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { highlightingFor } from "@codemirror/language";
@@ -44,6 +45,8 @@ interface ServerSpec {
   /** Extension de fichier → identifiant de langage LSP. */
   languages: Record<string, string>;
   install: string;
+  /** Installation à faire soi-même (pas de commande sûre et universelle). */
+  manual?: boolean;
   /** Options d'initialisation propres au serveur. */
   initializationOptions?: (root: string) => Promise<unknown>;
   /** Réglages envoyés par `workspace/didChangeConfiguration` après l'initialisation. */
@@ -85,6 +88,7 @@ const SERVERS: ServerSpec[] = [
     args: [],
     languages: { c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp" },
     install: "winget install LLVM.LLVM (ou le paquet clangd de votre système)",
+    manual: true,
   },
   { name: "Intelephense", commands: ["intelephense"], args: ["--stdio"], languages: { php: "php" }, install: "npm i -g intelephense" },
   { name: "CSS", commands: ["vscode-css-language-server"], args: ["--stdio"], languages: { css: "css", scss: "scss", less: "less" }, install: "npm i -g vscode-langservers-extracted" },
@@ -100,6 +104,7 @@ function allSpecs(): ServerSpec[] {
     args: s.args,
     languages: Object.fromEntries(s.extensions.map((ext) => [ext, s.languageId ?? ext])),
     install: `commande « ${s.command} » déclarée dans settings.json (lsp.servers)`,
+    manual: true,
   }));
   return [...user, ...SERVERS];
 }
@@ -131,7 +136,7 @@ export const toOffset = (doc: Text, pos: Position) => {
 
 // ── Connexions ──────────────────────────────────────────────────────────────
 
-type Status = "starting" | "ready" | "missing" | "stopped" | "failed";
+type Status = "starting" | "ready" | "missing" | "installing" | "stopped" | "failed";
 
 /** État par serveur (nom), pour la barre d'état. */
 export const [lspStatus, setLspStatus] = createStore<Record<string, Status>>({});
@@ -1144,8 +1149,60 @@ async function requestSignature(view: EditorView, trigger: string) {
 export function serverInfo(path: string) {
   const spec = specFor(path);
   return spec
-    ? { name: spec.name, status: lspStatus[spec.name] as Status | undefined, install: spec.install, error: lspErrors[spec.name] }
+    ? { name: spec.name, status: lspStatus[spec.name] as Status | undefined, install: spec.install, manual: !!spec.manual, error: lspErrors[spec.name] }
     : null;
+}
+
+/**
+ * Installation guidée d'un serveur absent : le catalogue des commandes est côté Rust (on ne
+ * transmet que le nom), on montre la commande, on l'exécute, puis on démarre le serveur pour
+ * les éditeurs visibles (les autres le démarrent quand on y revient).
+ */
+export async function installServer(name: string): Promise<void> {
+  const spec = allSpecs().find((s) => s.name === name);
+  if (!spec || lspStatus[name] === "installing") return;
+  const plan = await invoke<string | null>("lsp_install_plan", { name });
+  if (!plan) {
+    notifyInfo(t("Installation de {name} : {how}", { name, how: spec.install }));
+    return;
+  }
+  // Confirmation dans l'application, pas dans un dialogue natif : celui-ci prend le focus
+  // aux autres fenêtres, et une touche Entrée tapée ailleurs lancerait l'installation.
+  notify(t("Installer le serveur de langage {name} ? Commande : {plan}", { name, plan }), {
+    kind: "warning",
+    timeout: 30000,
+    actions: [
+      { label: t("Installer"), run: () => void runInstall(name) },
+      { label: t("Annuler"), run: () => {} },
+    ],
+  });
+}
+
+async function runInstall(name: string) {
+  if (lspStatus[name] === "installing") return;
+  setLspStatus(name, "installing");
+  notifyInfo(t("Installation de {name}…", { name }));
+  try {
+    await invoke<string>("lsp_install", { name });
+  } catch (e) {
+    setLspStatus(name, "missing");
+    notifyError(String(e));
+    return;
+  }
+  setLspStatus(name, "starting");
+  let found = false;
+  eachView((v) => {
+    const path = v.state.facet(docPath);
+    if (path && specFor(path)?.name === name) {
+      found = true;
+      void didOpen(path, v.state.doc.toString()).then(() => setTimeout(() => applyDiagnostics(v)));
+    }
+  });
+  if (!found) setLspStatus(name, "stopped");
+  const client = found ? await clients.get(name) : null;
+  if (found && !client && lspStatus[name] === "missing")
+    notifyWarning(t("{name} est installé mais reste introuvable : redémarrez Lumen pour relire le PATH.", { name }));
+  else notifyInfo(t("{name} est installé.", { name }));
 }
 
 // ── Indications en ligne (inlay hints) ──────────────────────────────────────

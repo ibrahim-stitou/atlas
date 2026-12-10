@@ -86,6 +86,8 @@ pub fn run() {
             git::gh_pr_review,
             git::gh_pr_checkout,
             lsp::lsp_find,
+            lsp::lsp_install_plan,
+            lsp::lsp_install,
             lsp::lsp_tsserver,
             lsp::lsp_start,
             lsp::lsp_send,

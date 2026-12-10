@@ -301,7 +301,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .cm-lsp-hover p { margin: 4px 0; white-space: pre-wrap; }
 .cm-lsp-hover pre { margin: 4px 0; padding: 4px 6px; background: var(--bg); border-radius: 3px; white-space: pre-wrap; font-family: var(--font-code); }
 .lsp-status { font-size: 11px; }
-.lsp-status.missing { opacity: 0.6; }
+.lsp-status:disabled { cursor: default; color: inherit; opacity: 1; }
+.lsp-status.missing { color: var(--warn); cursor: pointer; }
+.lsp-status.installing { opacity: 0.8; }
 .lsp-status.stopped, .lsp-status.failed { color: #e4676b; }
 
 /* Saisie, références, signature */

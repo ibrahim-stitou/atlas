@@ -7,7 +7,7 @@ const DEBUG_LABELS: Record<string, string> = { starting: "démarrage", running: 
 import { Bell, Sparkles } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
-import { problemCounts, serverInfo } from "../lib/lsp";
+import { installServer, problemCounts, serverInfo } from "../lib/lsp";
 import { contextPercent, quota, setSessionSheetOpen, stats } from "../lib/claude";
 import { authStatus, methodText } from "../lib/claudeAccount";
 import { t } from "../lib/i18n";
@@ -143,21 +143,29 @@ export function StatusBar() {
             <span>{languageName(tab().path)}</span>
             <Show when={serverInfo(tab().path)}>
               {(srv) => (
-                <span
-                  class="lsp-status"
+                <button
+                  class="lsp-status status-item"
                   classList={{ [srv().status ?? "idle"]: true }}
+                  disabled={srv().status !== "missing"}
+                  onClick={() => void installServer(srv().name)}
                   title={
                     srv().status === "missing"
-                      ? `Serveur de langage ${srv().name} introuvable dans le PATH.
-Installation : ${srv().install}`
-                      : srv().status === "failed"
-                        ? `Le serveur de langage ${srv().name} n'a pas démarré :
-${srv().error}`
-                        : `Serveur de langage ${srv().name} : ${srv().status === "ready" ? "actif" : srv().status === "stopped" ? "arrêté" : "démarrage…"}`
+                      ? srv().manual
+                        ? t("Serveur de langage {name} introuvable. Installation : {how}", { name: srv().name, how: srv().install })
+                        : t("Serveur de langage {name} introuvable. Cliquer pour l'installer ({how}).", { name: srv().name, how: srv().install })
+                      : srv().status === "installing"
+                        ? t("Installation de {name}…", { name: srv().name })
+                        : srv().status === "failed"
+                          ? t("Le serveur de langage {name} n'a pas démarré :\n{error}", { name: srv().name, error: srv().error ?? "" })
+                          : t("Serveur de langage {name} : {state}", {
+                              name: srv().name,
+                              state: srv().status === "ready" ? t("actif") : srv().status === "stopped" ? t("arrêté") : t("démarrage…"),
+                            })
                   }
                 >
-                  {({ ready: "✓", missing: "✗", failed: "⚠", stopped: "○" } as Record<string, string>)[srv().status ?? ""] ?? "…"} {srv().name}
-                </span>
+                  {({ ready: "✓", missing: "✗", installing: "⟳", failed: "⚠", stopped: "○" } as Record<string, string>)[srv().status ?? ""] ?? "…"} {srv().name}
+                  <Show when={srv().status === "missing"}> · {srv().manual ? t("Comment l'installer ?") : t("Installer")}</Show>
+                </button>
               )}
             </Show>
           </>

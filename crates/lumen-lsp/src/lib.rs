@@ -2,6 +2,8 @@
 //! encadrés par `Content-Length` sur stdin/stdout. Le protocole lui-même
 //! (initialize, complétion, diagnostics…) est géré côté interface.
 
+pub mod install;
+
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -151,6 +153,11 @@ pub fn global_tsserver(root: &Path) -> Option<PathBuf> {
 /// Cherche un exécutable dans le PATH (avec les extensions de PATHEXT sous Windows).
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
+    which_in(name, std::env::split_paths(&path))
+}
+
+/// Cherche un exécutable dans les dossiers donnés.
+pub fn which_in(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     let exts: Vec<OsString> = if cfg!(windows) {
         let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
         pathext
@@ -161,7 +168,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
     } else {
         vec![OsString::new()]
     };
-    std::env::split_paths(&path).find_map(|dir| {
+    dirs.into_iter().find_map(|dir| {
         exts.iter().find_map(|ext| {
             let mut file = dir.join(name).into_os_string();
             file.push(ext);

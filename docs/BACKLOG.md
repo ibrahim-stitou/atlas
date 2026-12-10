@@ -141,7 +141,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | S | Installation guidée des serveurs de langage manquants (bouton dans la barre d'état) |
+| ✅ P0 | S | Installation guidée des serveurs de langage manquants (bouton dans la barre d'état) |
 | P1 | M | Formateurs externes : Prettier, php-cs-fixer/Pint, Black/Ruff, rustfmt |
 | P1 | S | `.editorconfig` |
 | P1 | M | Encodages (UTF-16, Latin-1) : détection, réouverture et enregistrement dans un autre encodage |
