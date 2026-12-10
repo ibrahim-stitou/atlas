@@ -4,7 +4,12 @@ import { createStore, produce } from "solid-js/store";
 import { ask } from "@tauri-apps/plugin-dialog";
 import {
   claudeChanges,
+  clearTodos,
   decide,
+  EFFORT_LEVELS,
+  models,
+  setSessionModel,
+  todos,
   forgetChanges,
   handleControl,
   initializeSession,
@@ -40,6 +45,7 @@ import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
 import { insertAtCursor, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
 import { setDiffTarget } from "./DiffView";
 import { History, Pencil } from "./Icons";
+import { doneCount } from "../lib/claudeTodos";
 import { t } from "../lib/i18n";
 
 /** Image collée, en attente d'envoi. */
@@ -167,6 +173,23 @@ export function ClaudePanel() {
   const [sessions, setSessions] = createSignal<SessionInfo[]>([]);
   const [resume, setResume] = createSignal<string>("");
   const [mode, setMode] = createSignal<PermissionMode>(settings["claude.permissionMode"]);
+  // Modèle et effort de la conversation en cours (par défaut : ceux des paramètres).
+  const [model, setModel] = createSignal(settings["claude.model"] || "default");
+  const [effort, setEffort] = createSignal<string>(settings["claude.effort"]);
+  const [todosOpen, setTodosOpen] = createSignal(true);
+  const modelInfo = () => models().find((m) => m.value === model());
+  const effortLevels = () => {
+    const info = modelInfo();
+    if (info && !info.supportsEffort) return [];
+    return info?.supportedEffortLevels?.length ? info.supportedEffortLevels : [...EFFORT_LEVELS];
+  };
+  const EFFORT_LABELS: Record<string, string> = {
+    low: "Faible",
+    medium: "Moyen",
+    high: "Élevé",
+    xhigh: "Très élevé",
+    max: "Maximal",
+  };
   const [input, setInput] = createSignal("");
   const [images, setImages] = createSignal<PastedImage[]>([]);
   const [mention, setMention] = createSignal<{ start: number; query: string; options: MentionOption[]; index: number } | null>(null);
@@ -202,6 +225,7 @@ export function ClaudePanel() {
     setResume("");
     setCurrentSession("");
     setImages([]);
+    clearTodos();
     void refreshSessions();
   }));
 
@@ -322,7 +346,8 @@ export function ClaudePanel() {
     try {
       // « Accepter les modifications » est appliqué par Lumen, qui garde ainsi l'original de chaque fichier.
       await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode(),
-        model: settings["claude.model"] || undefined,
+        model: model() === "default" ? undefined : model(),
+        effort: effortLevels().includes(effort()) ? effort() : undefined,
       });
       await initializeSession(mode() === "acceptEdits");
       return true;
@@ -388,6 +413,25 @@ export function ClaudePanel() {
     push({ kind: "info", text: t("Claude Code redémarré : la conversation continue.") });
   };
 
+  /** Modèle : appliqué à chaud au processus en cours, sinon au prochain lancement. */
+  const chooseModel = async (value: string) => {
+    setModel(value);
+    if (!effortLevels().includes(effort())) setEffort("");
+    if (status() !== "idle") return;
+    try {
+      await setSessionModel(value);
+      push({ kind: "info", text: t("Modèle de la conversation : {name}.", { name: modelInfo()?.displayName ?? value }) });
+    } catch (e) {
+      push({ kind: "error", text: String(e) });
+    }
+  };
+
+  /** Effort : Claude Code ne le change qu'au lancement, d'où un redémarrage sur la même session. */
+  const chooseEffort = async (value: string) => {
+    setEffort(value);
+    if (status() === "idle") await restart();
+  };
+
   const reset = async () => {
     if (status() === "busy") {
       const ok = await ask(t("Une réponse est en cours. L'arrêter et repartir d'une nouvelle session ?"), {
@@ -401,6 +445,7 @@ export function ClaudePanel() {
     setResume("");
     setCurrentSession("");
     setStats(null);
+    clearTodos();
     void refreshSessions();
   };
 
@@ -434,6 +479,7 @@ export function ClaudePanel() {
         : t;
 
   const openSession = async (id: string) => {
+    clearTodos();
     setResume(id);
     setCurrentSession(id);
     setItems([]);
@@ -742,6 +788,37 @@ export function ClaudePanel() {
             </div>
           )}
         </Show>
+        <Show when={todos().length}>
+          <div class="claude-todos">
+            <button class="claude-todos-head" onClick={() => setTodosOpen((v) => !v)} title={t("Liste des tâches de Claude")}>
+              <span>{todosOpen() ? "▾" : "▸"}</span>
+              <span>{t("Tâches")}</span>
+              <span class="claude-todos-count">
+                {doneCount(todos())}/{todos().length}
+              </span>
+              <Show when={!todosOpen()}>
+                <span class="claude-todos-current">{todos().find((x) => x.status === "in_progress")?.activeForm ?? ""}</span>
+              </Show>
+            </button>
+            <Show when={doneCount(todos()) === todos().length && status() !== "busy"}>
+              <button class="icon claude-todos-close" title={t("Masquer la liste terminée")} onClick={clearTodos}>
+                ×
+              </button>
+            </Show>
+            <Show when={todosOpen()}>
+              <ul>
+                <For each={todos()}>
+                  {(todo) => (
+                    <li class={`todo-${todo.status}`}>
+                      <span class="todo-mark">{{ pending: "○", in_progress: "◐", completed: "✓" }[todo.status]}</span>
+                      <span>{todo.status === "in_progress" ? todo.activeForm : todo.content}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
+          </div>
+        </Show>
         <Show when={images().length}>
           <div class="claude-attachments">
             <For each={images()}>
@@ -797,7 +874,36 @@ export function ClaudePanel() {
             }
           }}
         />
-        <span class="claude-status">{{ stopped: "Arrêté", starting: "Démarrage…", idle: "Prêt", busy: "Claude travaille…" }[status()]}</span>
+        <div class="claude-options">
+          <select
+            value={model()}
+            disabled={status() === "busy" || status() === "starting"}
+            onChange={(e) => void chooseModel(e.currentTarget.value)}
+            title={modelInfo()?.description ?? t("Modèle de la conversation")}
+          >
+            <For each={models().filter((m) => !m.overflow)}>{(m) => <option value={m.value} selected={m.value === model()}>{m.displayName}</option>}</For>
+            <Show when={models().some((m) => m.overflow)}>
+              <optgroup label={t("Autres modèles")}>
+                <For each={models().filter((m) => m.overflow)}>{(m) => <option value={m.value} selected={m.value === model()}>{m.displayName}</option>}</For>
+              </optgroup>
+            </Show>
+            <Show when={!models().some((m) => m.value === model())}>
+              <option value={model()} selected>{model()}</option>
+            </Show>
+          </select>
+          <Show when={effortLevels().length}>
+            <select
+              value={effort()}
+              disabled={status() === "busy" || status() === "starting"}
+              onChange={(e) => void chooseEffort(e.currentTarget.value)}
+              title={t("Effort de réflexion : plus il est élevé, plus Claude réfléchit (et consomme). Changer redémarre Claude Code sur la même conversation.")}
+            >
+              <option value="" selected={!effort()}>{t("Effort par défaut")}</option>
+              <For each={effortLevels()}>{(level) => <option value={level} selected={level === effort()}>{t("Effort : {level}", { level: t(EFFORT_LABELS[level] ?? level) })}</option>}</For>
+            </select>
+          </Show>
+          <span class="claude-status">{{ stopped: "Arrêté", starting: "Démarrage…", idle: "Prêt", busy: "Claude travaille…" }[status()]}</span>
+        </div>
       </footer>
     </aside>
   );

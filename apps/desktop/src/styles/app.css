@@ -807,3 +807,18 @@ button.link:hover { text-decoration: underline; }
 .cost-chart .bar { fill: var(--accent); opacity: 0.85; }
 .cost-chart .bar.on { opacity: 1; }
 .cost-chart-legend { min-height: 16px; margin-top: 4px; }
+
+/* Panneau Claude : modèle, effort, liste des tâches */
+.claude-options { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.claude-options select { max-width: 150px; font-size: 11px; padding: 2px 4px; }
+.claude-options .claude-status { margin-left: auto; }
+.claude-todos { position: relative; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; background: var(--bg); font-size: 12px; }
+.claude-todos-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 24px 4px 6px; background: none; border: 0; text-align: left; }
+.claude-todos-count { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.claude-todos-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; font-style: italic; }
+.claude-todos-close { position: absolute; top: 2px; right: 2px; }
+.claude-todos ul { list-style: none; margin: 0; padding: 0 8px 6px; max-height: 140px; overflow: auto; }
+.claude-todos li { display: flex; gap: 6px; padding: 1px 0; }
+.claude-todos .todo-mark { width: 12px; flex: none; text-align: center; }
+.claude-todos .todo-in_progress { color: var(--accent); font-weight: 600; }
+.claude-todos .todo-completed { opacity: 0.55; text-decoration: line-through; }

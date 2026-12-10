@@ -245,10 +245,10 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P1 | S | Sélecteur de modèle et d'effort de réflexion dans le panneau, pour la conversation en cours |
+| ✅ P1 | S | Sélecteur de modèle et d'effort de réflexion dans le panneau, pour la conversation en cours |
 | P1 | M | Retour en arrière (checkpoints) : revenir à un message précédent, avec ou sans annuler les modifications de fichiers faites depuis |
 | P1 | M | Plusieurs conversations ouvertes en onglets dans le panneau, chacune avec son processus |
-| P1 | S | Liste des tâches de Claude (TodoWrite) affichée et suivie pendant le tour |
+| ✅ P1 | S | Liste des tâches de Claude (TodoWrite, TaskCreate / TaskUpdate) affichée et suivie pendant le tour |
 | P1 | M | Serveurs MCP : liste, ajout, activation par projet, état de connexion |
 | P1 | S | Commandes `/` et skills du projet proposés à la saisie dans le panneau |
 | P1 | S | Édition de `CLAUDE.md` et de la mémoire du projet depuis le panneau |

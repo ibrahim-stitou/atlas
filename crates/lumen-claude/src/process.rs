@@ -16,6 +16,8 @@ pub enum ClaudeError {
     InvalidSessionId,
     #[error("nom de modèle invalide (paramètre claude.model)")]
     InvalidModel,
+    #[error("niveau d'effort invalide (low, medium, high, xhigh ou max)")]
+    InvalidEffort,
     #[error("le processus Claude n'accepte plus de messages")]
     Closed,
     #[error("seuls les messages de contrôle peuvent être envoyés ainsi")]
@@ -59,7 +61,13 @@ pub struct ClaudeOptions {
     /// Modèle demandé (`--model`), alias ou identifiant ; absent = celui de Claude Code.
     #[serde(default)]
     pub model: Option<String>,
+    /// Effort de réflexion (`--effort`) ; absent = celui de Claude Code.
+    #[serde(default)]
+    pub effort: Option<String>,
 }
+
+/// Niveaux acceptés par `claude --effort`.
+pub const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 /// Ce que le processus Claude renvoie à l'interface.
 #[derive(Debug, Clone, Serialize)]
@@ -164,6 +172,12 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
             return Err(ClaudeError::InvalidModel);
         }
         args.extend(["--model".into(), model.to_string()]);
+    }
+    if let Some(effort) = opts.effort.as_deref().filter(|e| !e.is_empty()) {
+        if !EFFORT_LEVELS.contains(&effort) {
+            return Err(ClaudeError::InvalidEffort);
+        }
+        args.extend(["--effort".into(), effort.to_string()]);
     }
     Ok(args)
 }
@@ -275,7 +289,15 @@ impl ClaudeProcess {
         on_event: impl Fn(ClaudeEvent) + Send + Sync + 'static,
     ) -> Result<Self, ClaudeError> {
         let bin = resolve_binary().ok_or(ClaudeError::NotInstalled)?;
-        Self::spawn_with(&bin, &build_args(opts)?, &opts.cwd, on_event)
+        // Outils de liste de tâches (TaskCreate / TaskUpdate), absents par défaut en mode
+        // non interactif : le panneau de Lumen affiche cette liste.
+        Self::spawn_with(
+            &bin,
+            &build_args(opts)?,
+            &opts.cwd,
+            &[("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")],
+            on_event,
+        )
     }
 
     /// Lance un processus d'assistance (complétion, réécriture, texte court).
@@ -284,17 +306,19 @@ impl ClaudeProcess {
         on_event: impl Fn(ClaudeEvent) + Send + Sync + 'static,
     ) -> Result<Self, ClaudeError> {
         let bin = resolve_binary().ok_or(ClaudeError::NotInstalled)?;
-        Self::spawn_with(&bin, &build_assist_args(opts)?, &opts.cwd, on_event)
+        Self::spawn_with(&bin, &build_assist_args(opts)?, &opts.cwd, &[], on_event)
     }
 
     pub fn spawn_with(
         bin: &Path,
         args: &[String],
         cwd: &Path,
+        env: &[(&str, &str)],
         on_event: impl Fn(ClaudeEvent) + Send + Sync + 'static,
     ) -> Result<Self, ClaudeError> {
         let mut cmd = Command::new(bin);
         cmd.args(args)
+            .envs(env.iter().copied())
             .current_dir(cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -410,6 +434,7 @@ mod tests {
             resume: Some("1518b389-d60a-4916-beed-d78d3ec45276".into()),
             permission_mode: PermissionMode::AcceptEdits,
             model: None,
+            effort: None,
         };
         let args = build_args(&opts).unwrap().join(" ");
         assert!(args.contains("--input-format stream-json"));
@@ -418,6 +443,27 @@ mod tests {
         assert!(args.contains("--permission-prompt-tool stdio"));
         assert!(args.contains("--allowedTools mcp__lumen"));
         assert!(args.ends_with("--resume 1518b389-d60a-4916-beed-d78d3ec45276"));
+    }
+
+    #[test]
+    fn passes_effort_and_rejects_unknown_levels() {
+        let opts = ClaudeOptions {
+            effort: Some("xhigh".into()),
+            ..Default::default()
+        };
+        assert!(
+            build_args(&opts)
+                .unwrap()
+                .join(" ")
+                .ends_with("--effort xhigh")
+        );
+        for bad in ["ultra", "--model", "high max"] {
+            let opts = ClaudeOptions {
+                effort: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(matches!(build_args(&opts), Err(ClaudeError::InvalidEffort)));
+        }
     }
 
     #[test]

@@ -23,6 +23,7 @@ import {
 import { t } from "./i18n";
 import { notifyError, notifyWarning } from "./notify";
 import { settings } from "./settings";
+import { emptyTodos, onToolResult, onToolUse, type TodoState } from "./claudeTodos";
 import { diagnostics } from "./lsp";
 import { norm, relativeTo } from "./paths";
 import { normalizeEol } from "./text";
@@ -38,11 +39,71 @@ const respond = (id: string, response: unknown) =>
 const respondError = (id: string, error: string) =>
   claude.control({ type: "control_response", response: { subtype: "error", request_id: id, error } }).catch(() => {});
 
+let initRequest = "";
+
 /** À envoyer juste après le lancement : déclare le serveur MCP hébergé par Lumen. */
 export function initializeSession(autoAcceptEdits: boolean) {
   setAutoAccept(autoAcceptEdits);
   setStats(null);
-  return claude.control({ type: "control_request", request_id: requestId(), request: { subtype: "initialize", sdkMcpServers: ["lumen"] } });
+  initRequest = requestId();
+  return claude.control({ type: "control_request", request_id: initRequest, request: { subtype: "initialize", sdkMcpServers: ["lumen"] } });
+}
+
+/** Change le modèle de la conversation en cours, sans redémarrer Claude Code. */
+export function setSessionModel(model: string) {
+  return claude.control({ type: "control_request", request_id: requestId(), request: { subtype: "set_model", model } });
+}
+
+// ── Modèles proposés par Claude Code (réponse à `initialize`) ───────────────
+
+export interface ModelInfo {
+  value: string;
+  displayName: string;
+  description?: string;
+  /** Modèle moins courant, rangé à part. */
+  overflow?: boolean;
+  supportsEffort?: boolean;
+  supportedEffortLevels?: string[];
+}
+
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+const FALLBACK_MODELS: ModelInfo[] = [
+  { value: "default", displayName: "Default", supportsEffort: true },
+  { value: "opus", displayName: "Opus", supportsEffort: true },
+  { value: "sonnet", displayName: "Sonnet", supportsEffort: true },
+  { value: "haiku", displayName: "Haiku", supportsEffort: true },
+];
+const MODELS_KEY = "lumen.claude.models";
+
+function readModels(raw: string | null): ModelInfo[] {
+  try {
+    const list = JSON.parse(raw ?? "");
+    if (Array.isArray(list)) {
+      const ok = list.filter((m) => m && typeof m.value === "string" && typeof m.displayName === "string");
+      if (ok.length) return ok;
+    }
+  } catch {
+    /* liste par défaut */
+  }
+  return FALLBACK_MODELS;
+}
+
+/** Dernière liste reçue (gardée d'une ouverture à l'autre pour proposer le choix avant le lancement). */
+export const [models, setModels] = createSignal<ModelInfo[]>(readModels(localStorage.getItem(MODELS_KEY)));
+
+// ── Liste des tâches de Claude (TodoWrite, TaskCreate / TaskUpdate) ─────────
+
+export const [todoState, setTodoState] = createSignal<TodoState>(emptyTodos());
+export const todos = () => todoState().todos;
+export const clearTodos = () => setTodoState(emptyTodos());
+
+function observeTodos(m: any) {
+  if (m.parent_tool_use_id != null || !Array.isArray(m.message?.content)) return;
+  for (const block of m.message.content) {
+    if (m.type === "assistant" && block?.type === "tool_use") setTodoState((s) => onToolUse(s, block.id, block.name, block.input));
+    else if (m.type === "user" && block?.type === "tool_result")
+      setTodoState((s) => onToolResult(s, block.tool_use_id, block.content, !!block.is_error));
+  }
 }
 
 /** Interrompt le tour en cours (comme Échap dans le terminal), sans arrêter la conversation. */
@@ -236,6 +297,7 @@ function observeQuota(info: unknown) {
 /** Suit les messages du flux : modèle, contexte, tokens et coût, quota, compaction. */
 export function observe(m: StreamMessage) {
   const any = m as any;
+  if (m.type === "assistant" || m.type === "user") observeTodos(any);
   if (m.type === "system" && m.subtype === "init") {
     setStats((s) => ({
       ...(s ?? emptyStats()),
@@ -297,7 +359,15 @@ export function handleControl(m: any): boolean {
     setPermissions((list) => list.filter((p) => p.id !== m.request_id));
     return true;
   }
-  if (m.type === "control_response") return true;
+  if (m.type === "control_response") {
+    const r = m.response ?? {};
+    if (r.request_id === initRequest && r.subtype === "success" && Array.isArray(r.response?.models)) {
+      const list = readModels(JSON.stringify(r.response.models));
+      setModels(list);
+      localStorage.setItem(MODELS_KEY, JSON.stringify(list));
+    }
+    return true;
+  }
   if (m.type !== "control_request") return false;
   const id: string = m.request_id;
   const req = m.request ?? {};

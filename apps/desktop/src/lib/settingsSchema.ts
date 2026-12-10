@@ -246,6 +246,23 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "string", placeholder: "opus" },
   },
   {
+    key: "claude.effort",
+    category: "claude",
+    label: "Effort de réflexion",
+    description: "Effort proposé à l'ouverture du panneau Claude : plus il est élevé, plus Claude réfléchit (et consomme). Se change aussi pour la conversation en cours, sous la zone de saisie.",
+    control: {
+      type: "enum",
+      options: [
+        { value: "", label: "Celui de Claude Code" },
+        { value: "low", label: "Faible" },
+        { value: "medium", label: "Moyen" },
+        { value: "high", label: "Élevé" },
+        { value: "xhigh", label: "Très élevé" },
+        { value: "max", label: "Maximal" },
+      ],
+    },
+  },
+  {
     key: "claude.permissionMode",
     category: "claude",
     label: "Mode d'autorisation initial",

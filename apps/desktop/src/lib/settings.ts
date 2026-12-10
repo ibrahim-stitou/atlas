@@ -62,6 +62,7 @@ export interface Settings {
   "window.zoom": number;
   /** Modèle de Claude Code (alias ou identifiant) ; vide = celui choisi dans Claude Code. */
   "claude.model": string;
+  "claude.effort": "" | "low" | "medium" | "high" | "xhigh" | "max";
   /** Mode d'autorisation proposé pour une nouvelle conversation. */
   "claude.permissionMode": PermissionModeSetting;
   /** Modèle des suggestions en ligne : rapide de préférence. */
@@ -132,6 +133,7 @@ export const DEFAULTS: Settings = {
   "workbench.iconTheme": "colored",
   "window.zoom": 1,
   "claude.model": "",
+  "claude.effort": "",
   "claude.permissionMode": "default",
   "claude.completionModel": "haiku",
   "claude.provider": "subscription",
@@ -217,6 +219,7 @@ export function sanitize(raw: unknown): Settings {
   if (out["workbench.language"] !== "fr" && out["workbench.language"] !== "en") out["workbench.language"] = DEFAULTS["workbench.language"];
   if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"])) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
   if (!["default", "acceptEdits", "plan"].includes(out["claude.permissionMode"])) out["claude.permissionMode"] = "default";
+  if (!["", "low", "medium", "high", "xhigh", "max"].includes(out["claude.effort"])) out["claude.effort"] = "";
   // Passé tel quel à --model : lettres, chiffres, points, tirets et crochets seulement.
   for (const key of ["claude.model", "claude.completionModel"] as const) {
     out[key] = out[key].trim();

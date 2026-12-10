@@ -22,6 +22,7 @@ export interface ClaudeOptions {
   resume?: string;
   permissionMode: PermissionMode;
   model?: string;
+  effort?: string;
 }
 
 export type ClaudeEvent =
