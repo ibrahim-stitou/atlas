@@ -42,6 +42,17 @@ pub async fn claude_send(state: State<'_, ClaudeState>, text: String) -> CmdResu
     process.send(&text).await.map_err(err)
 }
 
+/// Réponses de Lumen au protocole de contrôle (autorisations, serveur MCP) et interruptions.
+#[tauri::command]
+pub async fn claude_control(
+    state: State<'_, ClaudeState>,
+    message: serde_json::Value,
+) -> CmdResult<()> {
+    let mut slot = state.0.lock().await;
+    let process = slot.as_mut().ok_or("Aucune conversation Claude active")?;
+    process.send_control(&message).await.map_err(err)
+}
+
 #[tauri::command]
 pub async fn claude_stop(state: State<'_, ClaudeState>) -> CmdResult<()> {
     if let Some(process) = state.0.lock().await.take() {

@@ -1,17 +1,14 @@
 // Fil d'Ariane au-dessus de l'éditeur : dossiers du fichier actif, puis symboles sous le curseur.
 import { createMemo, For, Show } from "solid-js";
 import { crumbs, showSymbols } from "../lib/lsp";
-import { norm } from "../lib/paths";
+import { relativeTo } from "../lib/paths";
 import { activePath, goToLine, workspace } from "../lib/workspace";
 
 export function Breadcrumbs() {
   const segments = createMemo(() => {
     const path = activePath();
     if (!path) return [];
-    const root = workspace();
-    const full = norm(path);
-    const rel = root && full.toLowerCase().startsWith(norm(root).toLowerCase() + "/") ? full.slice(norm(root).length + 1) : full;
-    return rel.split("/");
+    return relativeTo(workspace(), path).split("/");
   });
   const symbols = createMemo(() => (crumbs().path === activePath() ? crumbs().items : []));
 

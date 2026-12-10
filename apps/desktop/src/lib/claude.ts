@@ -1,0 +1,292 @@
+// Claude Code en profondeur, via le protocole de contrôle de `claude -p --input-format stream-json` :
+// - Lumen répond aux demandes d'autorisation (`can_use_tool`) ;
+// - Lumen héberge le serveur MCP « lumen » (`mcp_message`) : éditeur, sélection, diagnostics ;
+// - les fichiers modifiés par Claude gardent leur contenu d'origine, pour revue et annulation par bloc ;
+// - contexte et coût de la session pour la barre d'état.
+import { createSignal } from "solid-js";
+import { createStore, produce } from "solid-js/store";
+import { claude, fs, type StreamMessage } from "./ipc";
+import { contextTokens, editTarget, proposedAfter, type Usage } from "./claudeLogic";
+import { diagnostics } from "./lsp";
+import { norm, relativeTo } from "./paths";
+import { normalizeEol } from "./text";
+import { docText, editorSnapshot, reloadCleanTabs, tabs, workspace } from "./workspace";
+
+// ── Envoi ───────────────────────────────────────────────────────────────────
+
+let nextRequest = 0;
+const requestId = () => `lumen-${Date.now().toString(36)}-${nextRequest++}`;
+
+const respond = (id: string, response: unknown) =>
+  claude.control({ type: "control_response", response: { subtype: "success", request_id: id, response } }).catch(() => {});
+const respondError = (id: string, error: string) =>
+  claude.control({ type: "control_response", response: { subtype: "error", request_id: id, error } }).catch(() => {});
+
+/** À envoyer juste après le lancement : déclare le serveur MCP hébergé par Lumen. */
+export function initializeSession(autoAcceptEdits: boolean) {
+  setAutoAccept(autoAcceptEdits);
+  setStats(null);
+  return claude.control({ type: "control_request", request_id: requestId(), request: { subtype: "initialize", sdkMcpServers: ["lumen"] } });
+}
+
+/** Interrompt le tour en cours (comme Échap dans le terminal), sans arrêter la conversation. */
+export function interrupt() {
+  return claude.control({ type: "control_request", request_id: requestId(), request: { subtype: "interrupt" } });
+}
+
+/** Le processus s'est arrêté : les demandes en attente n'ont plus de destinataire. */
+export function sessionEnded() {
+  setPermissions([]);
+}
+
+// ── Autorisations ───────────────────────────────────────────────────────────
+
+export interface PermissionRequest {
+  id: string;
+  tool: string;
+  title: string;
+  input: Record<string, any>;
+  description?: string;
+  suggestions?: unknown[];
+  /** Fichier visé par un outil d'écriture. */
+  path: string | null;
+}
+
+export const [permissions, setPermissions] = createStore<PermissionRequest[]>([]);
+/** Mode « Accepter les modifications » : les écritures sont autorisées par Lumen, après sauvegarde de l'original. */
+const [autoAccept, setAutoAccept] = createSignal(false);
+
+async function onPermission(id: string, req: any) {
+  const tool: string = req.tool_name ?? "?";
+  const input: Record<string, any> = req.input ?? {};
+  const path = editTarget(tool, input);
+  if (tool === "AskUserQuestion") {
+    return respond(id, { behavior: "deny", message: "Lumen n'affiche pas ce formulaire : posez plutôt la question dans votre réponse." });
+  }
+  if (path && autoAccept()) {
+    await snapshot(path);
+    return respond(id, { behavior: "allow", updatedInput: input });
+  }
+  setPermissions(
+    produce((list) =>
+      void list.push({
+        id,
+        tool,
+        title: req.title ?? req.display_name ?? tool,
+        input,
+        description: req.description ?? req.decision_reason,
+        suggestions: Array.isArray(req.permission_suggestions) && req.permission_suggestions.length ? req.permission_suggestions : undefined,
+        path,
+      }),
+    ),
+  );
+}
+
+/** Réponse de l'utilisateur ; « always » applique les règles proposées par Claude Code pour la session. */
+export async function decide(id: string, decision: "allow" | "always" | "deny") {
+  const req = permissions.find((p) => p.id === id);
+  if (!req) return;
+  setPermissions((list) => list.filter((p) => p.id !== id));
+  if (decision === "deny") return respond(id, { behavior: "deny", message: "Refusé par l'utilisateur dans Lumen." });
+  if (req.path) await snapshot(req.path);
+  return respond(id, {
+    behavior: "allow",
+    updatedInput: req.input,
+    ...(decision === "always" && req.suggestions ? { updatedPermissions: req.suggestions } : {}),
+  });
+}
+
+/** Contenu actuel et contenu proposé par une demande d'écriture (pour l'aperçu en diff). */
+export async function proposal(id: string): Promise<{ path: string; before: string; after: string } | null> {
+  const req = permissions.find((p) => p.id === id);
+  if (!req?.path) return null;
+  const raw = await fs.readFile(req.path).catch(() => null);
+  const before = raw === null ? null : normalizeEol(raw);
+  const after = proposedAfter(req.tool, req.input, before);
+  return after === null ? null : { path: req.path, before: before ?? "", after };
+}
+
+// ── Modifications de Claude ─────────────────────────────────────────────────
+
+/** Contenu d'origine (tel que sur le disque, null = fichier créé) des fichiers modifiés par Claude. */
+const originals = new Map<string, string | null>();
+export const [claudeChanges, setClaudeChanges] = createStore<string[]>([]);
+
+async function snapshot(path: string) {
+  const key = norm(path);
+  if (originals.has(key)) return;
+  originals.set(key, await fs.readFile(path).catch(() => null));
+  setClaudeChanges(produce((list) => void list.push(path)));
+}
+
+/** Contenu d'origine, `null` pour un fichier créé, `undefined` si Claude n'y a pas touché. */
+export const originalOf = (path: string) => originals.get(norm(path));
+
+/** Garde la version de Claude. */
+export function keepChange(path: string) {
+  originals.delete(norm(path));
+  setClaudeChanges((list) => list.filter((p) => norm(p) !== norm(path)));
+}
+
+/** Rétablit le fichier d'origine (un fichier créé par Claude part à la corbeille). */
+export async function revertChange(path: string) {
+  const original = originalOf(path);
+  if (original === undefined) return;
+  if (original === null) await fs.trash(path);
+  else await fs.writeFile(path, original);
+  keepChange(path);
+  await reloadCleanTabs();
+}
+
+export function forgetChanges() {
+  originals.clear();
+  setClaudeChanges([]);
+}
+
+// ── Statistiques ────────────────────────────────────────────────────────────
+
+export interface SessionStats {
+  model?: string;
+  context: number;
+  cost: number;
+}
+export const [stats, setStats] = createSignal<SessionStats | null>(null);
+
+/** Suit les messages du flux : modèle, taille du contexte, coût cumulé. */
+export function observe(m: StreamMessage) {
+  const any = m as any;
+  if (m.type === "system" && m.subtype === "init") setStats((s) => ({ context: 0, cost: 0, ...s, model: any.model }));
+  else if (m.type === "assistant" && m.parent_tool_use_id == null && any.message?.usage) {
+    const context = contextTokens(any.message.usage as Usage);
+    if (context > 0) setStats((s) => ({ cost: 0, ...s, context }));
+  } else if (m.type === "result" && typeof m.total_cost_usd === "number") {
+    setStats((s) => ({ context: 0, ...s, cost: m.total_cost_usd! }));
+  }
+}
+
+// ── Protocole de contrôle ───────────────────────────────────────────────────
+
+/** Vrai si le message relève du protocole de contrôle (déjà traité ici). */
+export function handleControl(m: any): boolean {
+  if (m.type === "control_cancel_request") {
+    setPermissions((list) => list.filter((p) => p.id !== m.request_id));
+    return true;
+  }
+  if (m.type === "control_response") return true;
+  if (m.type !== "control_request") return false;
+  const id: string = m.request_id;
+  const req = m.request ?? {};
+  if (req.subtype === "can_use_tool") void onPermission(id, req);
+  else if (req.subtype === "mcp_message" && req.server_name === "lumen") void handleMcp(req.message).then((r) => respond(id, { mcp_response: r }));
+  else void respondError(id, `Requête non prise en charge par Lumen : ${req.subtype}`);
+  return true;
+}
+
+// ── Serveur MCP « lumen » ───────────────────────────────────────────────────
+
+const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
+
+const TOOLS = [
+  {
+    name: "get_editor_state",
+    description:
+      "État de l'éditeur Lumen de l'utilisateur : fichier affiché, curseur, texte sélectionné et onglets ouverts (dont ceux non enregistrés). À utiliser quand l'utilisateur parle de « ce fichier », « ici » ou « la sélection ».",
+    inputSchema: { type: "object", properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "get_diagnostics",
+    description:
+      "Erreurs et avertissements des serveurs de langage (LSP) dans Lumen, pour un fichier ou pour tous les fichiers ouverts ou analysés. Lignes et colonnes à partir de 1.",
+    inputSchema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Fichier (absolu ou relatif au projet). Omis : tous." } },
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "read_editor_buffer",
+    description:
+      "Texte d'un fichier ouvert dans Lumen, y compris les modifications non enregistrées : le disque peut être en retard sur l'éditeur.",
+    inputSchema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Fichier (absolu ou relatif au projet)." } },
+      required: ["path"],
+    },
+    annotations: READ_ONLY,
+  },
+];
+
+const relative = (path: string) => relativeTo(workspace(), path);
+
+/** Onglet ouvert correspondant à un chemin absolu ou relatif au projet. */
+function findTab(path: string) {
+  const wanted = norm(path).toLowerCase();
+  return tabs.find((t) => norm(t.path).toLowerCase() === wanted || relative(t.path).toLowerCase() === wanted);
+}
+
+const SEVERITY = ["erreur", "erreur", "avertissement", "information", "suggestion"];
+
+function callTool(name: string, args: Record<string, any>): unknown {
+  switch (name) {
+    case "get_editor_state": {
+      const snap = editorSnapshot();
+      return {
+        workspace: workspace(),
+        activeFile: snap && { path: snap.path, relative: relative(snap.path), cursor: snap.cursor },
+        selections: (snap?.selections ?? []).map((s) => ({ ...s, text: s.text.length > 20000 ? `${s.text.slice(0, 20000)}…` : s.text })),
+        openTabs: tabs.map((t) => ({ path: t.path, unsaved: t.dirty })),
+      };
+    }
+    case "get_diagnostics": {
+      const filter = typeof args.path === "string" && args.path ? norm(args.path).toLowerCase() : null;
+      const out: Record<string, unknown[]> = {};
+      for (const [key, list] of Object.entries(diagnostics)) {
+        if (!list.length) continue;
+        if (filter && key.toLowerCase() !== filter && relative(key).toLowerCase() !== filter) continue;
+        out[relative(key)] = list.slice(0, 200).map((d) => ({
+          line: d.range.start.line + 1,
+          column: d.range.start.character + 1,
+          severity: SEVERITY[d.severity ?? 1],
+          message: d.message,
+          source: d.source,
+        }));
+      }
+      return Object.keys(out).length ? out : "Aucun problème signalé.";
+    }
+    case "read_editor_buffer": {
+      const tab = findTab(String(args.path ?? ""));
+      if (!tab) throw new Error(`Fichier non ouvert dans Lumen : ${args.path}. Lisez-le sur le disque.`);
+      return docText(tab.path) ?? "";
+    }
+    default:
+      throw new Error(`Outil inconnu : ${name}`);
+  }
+}
+
+async function handleMcp(msg: any): Promise<unknown> {
+  // Notification JSON-RPC : réponse vide, comme le fait le SDK.
+  if (msg?.id === undefined) return { jsonrpc: "2.0", id: 0, result: {} };
+  const reply = (result: unknown) => ({ jsonrpc: "2.0", id: msg.id, result });
+  switch (msg.method) {
+    case "initialize":
+      return reply({
+        protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
+        capabilities: { tools: {} },
+        serverInfo: { name: "lumen", version: "0.1.0" },
+      });
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: TOOLS });
+    case "tools/call":
+      try {
+        const out = callTool(msg.params?.name, msg.params?.arguments ?? {});
+        return reply({ content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }] });
+      } catch (e) {
+        return reply({ content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });
+      }
+    default:
+      return { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: `Méthode inconnue : ${msg.method}` } };
+  }
+}

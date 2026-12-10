@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "./fuzzy";
 import { baseName, norm, parentOf, resolveRelative } from "./paths";
 import { chainAt } from "./symbols";
+import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -166,5 +167,29 @@ describe("lsp.servers", () => {
     });
     expect(sanitize({ "lsp.servers": [] })["lsp.servers"]).toEqual({});
     expect(sanitize({})["lsp.enabled"]).toBe(true);
+  });
+});
+
+describe("Claude", () => {
+  it("applique Edit, MultiEdit et Write proposés", () => {
+    expect(applyEdit("a b a", { old_string: "a", new_string: "x" })).toBe("x b a");
+    expect(applyEdit("a b a", { old_string: "a", new_string: "x", replace_all: true })).toBe("x b x");
+    expect(applyEdit("", { old_string: "", new_string: "neuf" })).toBe("neuf");
+    expect(proposedAfter("MultiEdit", { edits: [{ old_string: "1", new_string: "2" }, { old_string: "2", new_string: "3" }] }, "1")).toBe("3");
+    expect(proposedAfter("Write", { content: "x" }, null)).toBe("x");
+    expect(proposedAfter("Bash", {}, "x")).toBeNull();
+    expect(editTarget("Edit", { file_path: "/p/a.ts" })).toBe("/p/a.ts");
+    expect(editTarget("Bash", { command: "ls" })).toBeNull();
+  });
+  it("compte le contexte et formate les jetons", () => {
+    expect(contextTokens({ input_tokens: 10, cache_read_input_tokens: 40000, cache_creation_input_tokens: 2000, output_tokens: 500 })).toBe(42510);
+    expect(formatTokens(950)).toBe("950");
+    expect(formatTokens(1234)).toBe("1,2 k");
+    expect(formatTokens(42510)).toBe("43 k");
+  });
+  it("cite une sélection avec une clôture plus longue que son contenu", () => {
+    const p = selectionPrompt("src/a.md", 3, 5, "md", "```js\nx\n```");
+    expect(p.startsWith("Dans `src/a.md` (lignes 3-5) :\n````md\n")).toBe(true);
+    expect(diagnosticPrompt("a.rs", 7, "type incompatible", "rustc")).toContain("ligne 7 (rustc)");
   });
 });

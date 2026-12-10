@@ -8,6 +8,14 @@ export const [sidebarVisible, setSidebarVisible] = createSignal(true);
 export const [claudeVisible, setClaudeVisible] = createSignal(true);
 export const [terminalVisible, setTerminalVisible] = createSignal(false);
 
+/** Demande adressée au panneau Claude : texte pré-rempli, ou envoyé tout de suite. */
+export const [askRequest, setAskRequest] = createSignal<{ text: string; send: boolean } | null>(null);
+
+export function askClaude(text: string, send = false) {
+  setClaudeVisible(true);
+  setAskRequest({ text, send });
+}
+
 /** Texte initial de la palette ouverte (`>` commandes, `:` ligne, sinon fichiers), ou null. */
 export const [palette, setPalette] = createSignal<string | null>(null);
 

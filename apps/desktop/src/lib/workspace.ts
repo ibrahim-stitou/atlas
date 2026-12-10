@@ -233,6 +233,24 @@ export const isPrimaryView = (v: EditorView) => v === view;
 /** Texte courant d'un onglet ouvert. */
 export const docText = (path: string) => stateOf(path)?.doc.toString() ?? null;
 
+/** Fichier, curseur et sélections de l'éditeur principal (lignes et colonnes à partir de 1). */
+export function editorSnapshot() {
+  const path = activePath();
+  if (!path || !view) return null;
+  const st = view.state;
+  const pos = (offset: number) => {
+    const line = st.doc.lineAt(offset);
+    return { line: line.number, column: offset - line.from + 1 };
+  };
+  return {
+    path,
+    cursor: pos(st.selection.main.head),
+    selections: st.selection.ranges
+      .filter((r) => !r.empty)
+      .map((r) => ({ start: pos(r.from), end: pos(r.to), text: st.sliceDoc(r.from, r.to) })),
+  };
+}
+
 export function focusEditor() {
   view?.focus();
 }

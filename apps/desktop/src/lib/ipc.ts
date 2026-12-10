@@ -134,6 +134,8 @@ export const claude = {
   start: (options: ClaudeOptions) => invoke<void>("claude_start", { options }),
   send: (text: string) => invoke<void>("claude_send", { text }),
   stop: () => invoke<void>("claude_stop"),
+  /** Message du protocole de contrôle (réponse d'autorisation, serveur MCP, interruption). */
+  control: (message: unknown) => invoke<void>("claude_control", { message }),
   onEvent: (cb: (e: ClaudeEvent) => void): Promise<UnlistenFn> =>
     listen<ClaudeEvent>("claude://event", (e) => cb(e.payload)),
 };

@@ -289,3 +289,15 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 .markdown-preview table { border-collapse: collapse; }
 .markdown-preview th, .markdown-preview td { border: 1px solid var(--border); padding: 4px 10px; }
 .markdown-preview img { max-width: 100%; }
+
+/* Claude : autorisations et revue des modifications */
+.claude-permission { margin: 6px 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg-alt); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.claude-permission-detail { margin: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--font-code); font-size: 11px; background: var(--bg); padding: 4px 6px; border-radius: 4px; }
+.claude-permission-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.claude-changes { margin: 0 8px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; max-height: 180px; overflow: auto; }
+.claude-changes-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--bg-alt); position: sticky; top: 0; }
+.claude-change { display: flex; align-items: center; gap: 6px; padding: 2px 8px; cursor: pointer; }
+.claude-change:hover { background: var(--bg-hover); }
+.claude-change-name { color: var(--fg-strong); }
+.claude-change-dir { opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claude-stats { opacity: 0.85; }

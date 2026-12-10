@@ -2,10 +2,12 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { problemCounts, serverInfo } from "../lib/lsp";
+import { stats } from "../lib/claude";
+import { formatTokens } from "../lib/claudeLogic";
 import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
 import { settings } from "../lib/settings";
-import { promptText, setPalette, showSidebar } from "../lib/ui";
+import { promptText, setClaudeVisible, setPalette, showSidebar } from "../lib/ui";
 import { activePath, cursor, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 
@@ -69,6 +71,17 @@ export function StatusBar() {
       <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>
         ⊗ {problemCounts().errors} ⚠ {problemCounts().warnings}
       </button>
+      <Show when={stats()}>
+        {(s) => (
+          <button
+            class="status-item claude-stats"
+            title={`Claude${s().model ? ` (${s().model})` : ""} : ${s().context.toLocaleString()} jetons dans le contexte · coût cumulé estimé par Claude Code : ${s().cost.toFixed(4)} $`}
+            onClick={() => setClaudeVisible(true)}
+          >
+            ✻ {formatTokens(s().context)} · {s().cost.toFixed(2)} $
+          </button>
+        )}
+      </Show>
       <span class="spacer" />
       <Show when={activeTab()}>
         {(tab) => (

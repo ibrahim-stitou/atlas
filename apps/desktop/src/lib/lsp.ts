@@ -6,13 +6,14 @@ import { EditorState, StateEffect, StateField, type Text } from "@codemirror/sta
 import { EditorView, hoverTooltip, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
 import { openMenu } from "../components/ContextMenu";
 import { settings } from "./settings";
-import { promptText, setPalette, showSidebar } from "./ui";
+import { askClaude, promptText, setPalette, showSidebar } from "./ui";
+import { diagnosticPrompt } from "./claudeLogic";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { extensionOf } from "./languages";
-import { norm } from "./paths";
+import { norm, relativeTo } from "./paths";
 import { fromUri, toUri } from "./uri";
 import { chainAt, type Crumb, SYMBOL_KINDS } from "./symbols";
 import { activePath, docPath, eachView, editorHooks, isPrimaryView, openFile, setError, withView, workspace } from "./workspace";
@@ -371,6 +372,12 @@ function applyDiagnostics(view: EditorView) {
       severity: SEVERITY[d.severity ?? 1] ?? "error",
       message: d.message,
       source: [d.source, d.code].filter((x) => x !== undefined && x !== "").join(" ") || undefined,
+      actions: [
+        {
+          name: "Corriger avec Claude",
+          apply: () => askClaude(diagnosticPrompt(relativeTo(workspace(), path), d.range.start.line + 1, d.message, d.source), true),
+        },
+      ],
     };
   });
   view.dispatch(setDiagnostics(view.state, list));

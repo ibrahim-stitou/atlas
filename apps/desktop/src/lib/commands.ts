@@ -1,12 +1,16 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
-import { setDiffTarget } from "../components/DiffView";
+import { setDiffTarget, showGitDiff } from "../components/DiffView";
+import { claudeChanges } from "./claude";
+import { selectionPrompt } from "./claudeLogic";
+import { extensionOf } from "./languages";
+import { relativeTo } from "./paths";
 import { refreshGit, switchBranch, sync } from "./git";
 import { openLintPanel } from "@codemirror/lint";
 import { fs } from "./ipc";
-import { formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
-import { promptText } from "./ui";
+import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
+import { askClaude, promptText } from "./ui";
 import { pickFolder } from "./project";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import { isDark } from "./theme";
@@ -35,9 +39,38 @@ import {
   tabs,
   withView,
   closeSecondary,
+  editorSnapshot,
   openSecondary,
   secondary,
+  workspace,
 } from "./workspace";
+import { norm } from "./paths";
+
+/** Prépare une question à Claude sur la sélection (ou la ligne du curseur) de l'éditeur. */
+function askAboutSelection() {
+  const snap = editorSnapshot();
+  if (!snap) return askClaude("");
+  const rel = relativeTo(workspace(), snap.path);
+  const sel = snap.selections[0];
+  if (!sel) return askClaude(`Dans \`${rel}\`, ligne ${snap.cursor.line} : `);
+  askClaude(selectionPrompt(rel, sel.start.line, sel.end.line, extensionOf(snap.path), sel.text));
+}
+
+/** Envoie à Claude les problèmes signalés par le serveur de langage dans le fichier actif. */
+function fixProblems() {
+  const path = activePath();
+  if (!path) return;
+  const list = diagnostics[norm(path)] ?? [];
+  if (!list.length) return setError("Aucun problème signalé dans ce fichier.");
+  const lines = list
+    .slice(0, 50)
+    .map((d) => `- ligne ${d.range.start.line + 1}${d.source ? ` (${d.source})` : ""} : ${d.message}`)
+    .join("\n");
+  askClaude(
+    `Corrige les problèmes signalés dans \`${relativeTo(workspace(), path)}\` :\n${lines}\n\nModifie le fichier directement, sans changer le reste du comportement.`,
+    true,
+  );
+}
 
 export interface Command {
   id: string;
@@ -187,7 +220,7 @@ export const commands: Command[] = [
     },
   },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
-  { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(setDiffTarget) },
+  { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(showGitDiff) },
   {
     id: "git.newBranch",
     title: "Git : créer une branche…",
@@ -197,6 +230,19 @@ export const commands: Command[] = [
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },
   { id: "git.fetch", title: "Git : fetch", run: () => void sync("fetch") },
+  {
+    id: "claude.ask",
+    title: "Claude : demander à propos de la sélection",
+    keys: "Ctrl+I",
+    matches: (e) => key(e, "i"),
+    run: askAboutSelection,
+  },
+  { id: "claude.fixProblems", title: "Claude : corriger les problèmes du fichier", run: fixProblems },
+  {
+    id: "claude.review",
+    title: "Claude : revoir les modifications de Claude",
+    run: () => (claudeChanges.length ? setDiffTarget({ kind: "claude", path: claudeChanges[0] }) : setError("Aucune modification de Claude à revoir.")),
+  },
   { id: "view.claude", title: "Affichage : afficher/masquer Claude", keys: "Ctrl+Shift+A", matches: (e) => key(e, "a", true), run: () => setClaudeVisible(!claudeVisible()) },
 ];
 

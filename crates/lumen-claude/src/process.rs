@@ -16,6 +16,8 @@ pub enum ClaudeError {
     InvalidSessionId,
     #[error("le processus Claude n'accepte plus de messages")]
     Closed,
+    #[error("seuls les messages de contrôle peuvent être envoyés ainsi")]
+    NotControl,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -23,7 +25,7 @@ pub enum ClaudeError {
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum PermissionMode {
-    /// Toute action qui demande une approbation est refusée (aucun hôte de permissions en v0).
+    /// Claude Code demande l'autorisation ; l'hôte (Lumen) répond via le protocole de contrôle.
     #[default]
     Default,
     /// Claude modifie les fichiers sans demander.
@@ -109,6 +111,13 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
         "--include-partial-messages",
         "--permission-mode",
         opts.permission_mode.as_flag(),
+        // Les demandes d'autorisation et le serveur MCP « lumen » passent par
+        // le protocole de contrôle sur stdin/stdout : Lumen y répond.
+        "--permission-prompt-tool",
+        "stdio",
+        // Outils du serveur MCP de Lumen : lecture seule (éditeur, diagnostics).
+        "--allowedTools",
+        "mcp__lumen",
     ]
     .map(String::from)
     .to_vec();
@@ -188,12 +197,24 @@ impl ClaudeProcess {
 
     /// Envoie un message utilisateur sous forme d'une ligne `stream-json`.
     pub async fn send(&mut self, text: &str) -> Result<(), ClaudeError> {
-        let stdin = self.stdin.as_mut().ok_or(ClaudeError::Closed)?;
-        let line = json!({
+        self.send_json(&json!({
             "type": "user",
             "message": { "role": "user", "content": [{ "type": "text", "text": text }] }
-        });
-        let mut bytes = serde_json::to_vec(&line).expect("json valide");
+        }))
+        .await
+    }
+
+    /// Envoie un message de contrôle (`control_request` / `control_response`).
+    pub async fn send_control(&mut self, message: &Value) -> Result<(), ClaudeError> {
+        match message.get("type").and_then(Value::as_str) {
+            Some("control_request" | "control_response") => self.send_json(message).await,
+            _ => Err(ClaudeError::NotControl),
+        }
+    }
+
+    async fn send_json(&mut self, line: &Value) -> Result<(), ClaudeError> {
+        let stdin = self.stdin.as_mut().ok_or(ClaudeError::Closed)?;
+        let mut bytes = serde_json::to_vec(line).expect("json valide");
         bytes.push(b'\n');
         stdin
             .write_all(&bytes)
@@ -228,6 +249,8 @@ mod tests {
         assert!(args.contains("--input-format stream-json"));
         assert!(args.contains("--output-format stream-json"));
         assert!(args.contains("--permission-mode acceptEdits"));
+        assert!(args.contains("--permission-prompt-tool stdio"));
+        assert!(args.contains("--allowedTools mcp__lumen"));
         assert!(args.ends_with("--resume 1518b389-d60a-4916-beed-d78d3ec45276"));
     }
 

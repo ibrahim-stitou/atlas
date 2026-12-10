@@ -1,8 +1,25 @@
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { ask } from "@tauri-apps/plugin-dialog";
+import {
+  claudeChanges,
+  decide,
+  forgetChanges,
+  handleControl,
+  initializeSession,
+  interrupt,
+  keepChange,
+  observe,
+  permissions,
+  revertChange,
+  sessionEnded,
+  type PermissionRequest,
+} from "../lib/claude";
 import { claude, type ClaudeEvent, type PermissionMode, type SessionInfo, type StreamMessage } from "../lib/ipc";
-import { reloadCleanTabs, workspace } from "../lib/workspace";
+import { baseName, relativeTo } from "../lib/paths";
+import { askRequest, setAskRequest } from "../lib/ui";
+import { reloadCleanTabs, setError, workspace } from "../lib/workspace";
+import { setDiffTarget } from "./DiffView";
 
 type Item =
   | { kind: "user"; text: string }
@@ -40,6 +57,7 @@ export function ClaudePanel() {
   const [mode, setMode] = createSignal<PermissionMode>("default");
   const [input, setInput] = createSignal("");
   let scroller!: HTMLDivElement;
+  let textarea!: HTMLTextAreaElement;
 
   // Index du message assistant en cours de streaming, et s'il a déjà reçu du texte.
   let streaming = -1;
@@ -54,6 +72,8 @@ export function ClaudePanel() {
 
   createEffect(on(workspace, () => {
     void claude.stop();
+    sessionEnded();
+    forgetChanges();
     setStatus("stopped");
     setItems([]);
     setResume("");
@@ -127,9 +147,13 @@ export function ClaudePanel() {
 
   onMount(() => {
     const unlisten = claude.onEvent((e: ClaudeEvent) => {
-      if (e.kind === "message") handleMessage(e.data);
-      else if (e.kind === "stderr") push({ kind: "error", text: e.line });
+      if (e.kind === "message") {
+        if (handleControl(e.data)) return;
+        observe(e.data);
+        handleMessage(e.data);
+      } else if (e.kind === "stderr") push({ kind: "error", text: e.line });
       else {
+        sessionEnded();
         setStatus("stopped");
         void refreshSessions();
       }
@@ -156,7 +180,9 @@ export function ClaudePanel() {
     }
     setStatus("starting");
     try {
-      await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() });
+      // « Accepter les modifications » est appliqué par Lumen, qui garde ainsi l'original de chaque fichier.
+      await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode() });
+      await initializeSession(mode() === "acceptEdits");
       return true;
     } catch (e) {
       setStatus("stopped");
@@ -182,7 +208,36 @@ export function ClaudePanel() {
 
   const stop = async () => {
     await claude.stop();
+    sessionEnded();
     setStatus("stopped");
+  };
+
+  // Demandes venues de l'éditeur (sélection, diagnostic).
+  createEffect(
+    on(askRequest, (req) => {
+      if (!req) return;
+      setAskRequest(null);
+      if (req.send && status() !== "busy" && status() !== "starting") {
+        setInput(req.text);
+        void send();
+        return;
+      }
+      setInput((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${req.text}` : req.text));
+      queueMicrotask(() => {
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+        textarea.scrollTop = textarea.scrollHeight;
+      });
+    }),
+  );
+
+  const rel = (path: string) => relativeTo(workspace(), path);
+  const permissionDetail = (p: PermissionRequest) => {
+    const i = p.input;
+    if (p.path) return rel(p.path);
+    const raw = i.command ?? i.url ?? i.pattern ?? i.plan ?? i.prompt ?? i.description ?? "";
+    const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+    return text.length > 600 ? `${text.slice(0, 597)}…` : text;
   };
 
   const sessionLabel = (s: SessionInfo) =>
@@ -207,10 +262,15 @@ export function ClaudePanel() {
           onChange={(e) => setMode(e.currentTarget.value as PermissionMode)}
           title="Mode de permissions"
         >
-          <option value="default">Demander (refus auto)</option>
+          <option value="default">Demander à chaque action</option>
           <option value="acceptEdits">Accepter les modifications</option>
           <option value="plan">Plan uniquement</option>
         </select>
+        <Show when={status() === "busy"}>
+          <button title="Interrompre la réponse en cours (la conversation continue)" onClick={() => void interrupt().catch(() => {})}>
+            Interrompre
+          </button>
+        </Show>
         <Show when={status() !== "stopped"}>
           <button onClick={stop}>Arrêter</button>
         </Show>
@@ -244,8 +304,90 @@ export function ClaudePanel() {
         </For>
       </div>
 
+      <Show when={claudeChanges.length > 0}>
+        <div class="claude-changes">
+          <div class="claude-changes-head">
+            <span>
+              Modifié par Claude ({claudeChanges.length})
+            </span>
+            <span class="spacer" />
+            <button title="Garder toutes les modifications" onClick={() => [...claudeChanges].forEach(keepChange)}>
+              Tout garder
+            </button>
+            <button
+              title="Rétablir tous les fichiers tels qu'avant Claude"
+              onClick={async () => {
+                const ok = await ask(`Annuler les modifications de Claude dans ${claudeChanges.length} fichier(s) ?`, {
+                  title: "Lumen",
+                  kind: "warning",
+                  okLabel: "Tout annuler",
+                  cancelLabel: "Garder",
+                });
+                if (!ok) return;
+                for (const p of [...claudeChanges]) await revertChange(p).catch((e) => setError(String(e)));
+              }}
+            >
+              Tout annuler
+            </button>
+          </div>
+          <For each={claudeChanges}>
+            {(path) => (
+              <div class="claude-change" title={path} onClick={() => setDiffTarget({ kind: "claude", path })}>
+                <span class="claude-change-name">{baseName(path)}</span>
+                <span class="claude-change-dir">{rel(path).split("/").slice(0, -1).join("/")}</span>
+                <span class="spacer" />
+                <button class="icon" title="Garder" onClick={(e) => (e.stopPropagation(), keepChange(path))}>
+                  ✓
+                </button>
+                <button
+                  class="icon"
+                  title="Annuler (rétablir l'original)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void revertChange(path).catch((err) => setError(String(err)));
+                  }}
+                >
+                  ↺
+                </button>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+
+      <For each={permissions}>
+        {(p) => (
+          <div class="claude-permission">
+            <div class="claude-permission-title">
+              Claude demande : <strong>{p.title}</strong>
+            </div>
+            <Show when={permissionDetail(p)}>
+              <pre class="claude-permission-detail">{permissionDetail(p)}</pre>
+            </Show>
+            <Show when={p.description}>
+              <div class="muted">{p.description}</div>
+            </Show>
+            <div class="claude-permission-actions">
+              <Show when={p.path && p.tool !== "NotebookEdit"}>
+                <button onClick={() => setDiffTarget({ kind: "proposed", path: p.path!, request: p.id })}>Voir la modification</button>
+              </Show>
+              <button class="primary" onClick={() => void decide(p.id, "allow")}>
+                Autoriser
+              </button>
+              <Show when={p.suggestions}>
+                <button title="Autoriser et ne plus demander pour ce type d'action pendant la session" onClick={() => void decide(p.id, "always")}>
+                  Toujours
+                </button>
+              </Show>
+              <button onClick={() => void decide(p.id, "deny")}>Refuser</button>
+            </div>
+          </div>
+        )}
+      </For>
+
       <footer class="claude-input">
         <textarea
+          ref={textarea}
           placeholder={workspace() ? "Demandez à Claude… (Entrée pour envoyer)" : "Ouvrez un dossier pour commencer"}
           disabled={!workspace() || status() === "busy" || status() === "starting"}
           value={input()}

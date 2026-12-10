@@ -74,12 +74,16 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Thèmes clair / sombre / système (`workbench.colorTheme`)
 - [ ] Plus tard : formateurs externes (Prettier, rustfmt…) sans serveur de langage
 
-## Lot E — Claude, en profondeur
-- [ ] Revue des modifications de Claude en diff (accepter / refuser par bloc)
-- [ ] Serveur MCP de Lumen : fichier actif, sélection, diagnostics exposés à Claude
-- [ ] Permissions interactives via `--permission-prompt-tool`
-- [ ] « Demander à Claude » sur une sélection, correction d'un diagnostic
-- [ ] Coût et contexte de la session dans la barre d'état
+## Lot E — Claude, en profondeur ✅
+- [x] Revue des modifications de Claude en diff : aperçu avant d'autoriser une écriture, puis
+      « avant Claude ↔ maintenant » avec annulation par bloc, garder / tout annuler
+- [x] Serveur MCP « lumen » hébergé par Lumen (protocole de contrôle, sans processus) :
+      `get_editor_state`, `get_diagnostics`, `read_editor_buffer`
+- [x] Permissions interactives (`--permission-prompt-tool stdio`) : autoriser, toujours (règles
+      proposées par Claude Code), refuser ; interruption du tour en cours
+- [x] « Demander à Claude » sur la sélection (Ctrl+I), « Corriger avec Claude » sur un diagnostic
+      et pour tous les problèmes du fichier
+- [x] Contexte (jetons) et coût de la session dans la barre d'état
 
 ## Lot F — Plateforme
 - [ ] Débogueur (Debug Adapter Protocol)

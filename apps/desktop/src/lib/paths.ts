@@ -8,6 +8,14 @@ export const parentOf = (p: string) => {
 
 export const baseName = (p: string) => norm(p).split("/").pop() ?? p;
 
+/** Chemin relatif au dossier `root` (séparateurs `/`), ou le chemin entier s'il est ailleurs. */
+export function relativeTo(root: string | null, path: string): string {
+  const p = norm(path);
+  if (!root) return p;
+  const r = norm(root);
+  return p.toLowerCase().startsWith(r.toLowerCase() + "/") ? p.slice(r.length + 1) : p;
+}
+
 /** Chemin relatif `rel` (lien Markdown…) résolu depuis le fichier `from`, avec les séparateurs de `from`. */
 export function resolveRelative(from: string, rel: string): string {
   const parts = parentOf(from).split("/");

@@ -63,6 +63,7 @@ pub fn run() {
             claude::claude_sessions,
             claude::claude_start,
             claude::claude_send,
+            claude::claude_control,
             claude::claude_stop,
         ])
         .build(tauri::generate_context!())

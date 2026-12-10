@@ -1,44 +1,95 @@
-// Diff côte à côte : version HEAD (gauche) et fichier sur disque (droite), en lecture seule.
+// Diff côte à côte, par-dessus l'éditeur :
+// - « head » : version HEAD (gauche) et fichier sur disque (droite), en lecture seule ;
+// - « proposed » : écriture que Claude demande l'autorisation de faire (disque ↔ proposition) ;
+// - « claude » : fichier d'avant Claude ↔ fichier actuel, chaque bloc pouvant être annulé.
 import { MergeView } from "@codemirror/merge";
 import { EditorState, type Extension } from "@codemirror/state";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView, highlightActiveLine, lineNumbers } from "@codemirror/view";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { decide, keepChange, originalOf, permissions, proposal, revertChange } from "../lib/claude";
 import { fs, git } from "../lib/ipc";
 import { loadLanguage } from "../lib/languages";
-import { baseName } from "../lib/paths";
+import { baseName, norm } from "../lib/paths";
 import { settings } from "../lib/settings";
-import { normalizeEol } from "../lib/text";
+import { detectEol, normalizeEol } from "../lib/text";
 import { editorTheme } from "../lib/theme";
-import { openFile, setError } from "../lib/workspace";
+import { openFile, reloadCleanTabs, setError, tabs } from "../lib/workspace";
 
-/** Fichier dont le diff est affiché, ou null. */
-export const [diffTarget, setDiffTarget] = createSignal<string | null>(null);
+export type DiffSpec =
+  | { kind: "head"; path: string }
+  | { kind: "claude"; path: string }
+  | { kind: "proposed"; path: string; request: string };
+
+/** Diff affiché, ou null. */
+export const [diffTarget, setDiffTarget] = createSignal<DiffSpec | null>(null);
+
+/** Diff HEAD ↔ disque d'un fichier (contrôle de code source). */
+export const showGitDiff = (path: string) => setDiffTarget({ kind: "head", path });
+
+const LABELS = {
+  head: "HEAD ↔ arbre de travail",
+  proposed: "Modification proposée par Claude",
+  claude: "Avant Claude ↔ maintenant",
+};
 
 export function DiffView() {
   let host!: HTMLDivElement;
   let view: MergeView | undefined;
+  let writeTimer = 0;
   const [stats, setStats] = createSignal("");
 
   const destroy = () => {
+    clearTimeout(writeTimer);
     view?.destroy();
     view = undefined;
   };
   onCleanup(destroy);
 
+  const close = () => setDiffTarget(null);
+
+  /** Textes de gauche et de droite selon la source, ou null s'il n'y a plus rien à montrer. */
+  async function sides(spec: DiffSpec): Promise<{ a: string | null; b: string; raw?: string } | null> {
+    if (spec.kind === "head") {
+      const [head, current] = await Promise.all([git.headText(spec.path).catch(() => null), fs.readFile(spec.path).catch(() => "")]);
+      return { a: head, b: current };
+    }
+    if (spec.kind === "proposed") {
+      const p = await proposal(spec.request);
+      return p && { a: p.before, b: p.after };
+    }
+    const original = originalOf(spec.path);
+    if (original === undefined) return null;
+    const raw = await fs.readFile(spec.path).catch(() => "");
+    return { a: original, b: raw, raw };
+  }
+
+  /** Après l'annulation d'un bloc : réécrit le fichier, avec ses fins de ligne. */
+  function scheduleWrite(path: string, eol: string) {
+    clearTimeout(writeTimer);
+    writeTimer = window.setTimeout(async () => {
+      if (!view) return;
+      const text = view.b.state.doc.toString();
+      try {
+        await fs.writeFile(path, eol === "\n" ? text : text.replace(/\n/g, eol));
+        if (text === view.a.state.doc.toString()) keepChange(path); // tout est revenu à l'origine
+        await reloadCleanTabs();
+      } catch (e) {
+        setError(String(e));
+      }
+    }, 150);
+  }
+
   createEffect(
-    on(diffTarget, async (path) => {
+    on(diffTarget, async (spec) => {
       destroy();
       setStats("");
-      if (!path) return;
+      if (!spec) return;
       try {
-        const [head, current, lang] = await Promise.all([
-          git.headText(path).catch(() => null),
-          fs.readFile(path).catch(() => ""),
-          loadLanguage(path),
-        ]);
-        if (diffTarget() !== path) return;
-        const ext: Extension[] = [
+        const [texts, lang] = await Promise.all([sides(spec), loadLanguage(spec.path)]);
+        if (diffTarget() !== spec) return;
+        if (!texts) return close();
+        const base: Extension[] = [
           lineNumbers(),
           highlightActiveLine(),
           editorTheme(),
@@ -48,48 +99,99 @@ export function DiffView() {
           EditorView.theme({ "&": { fontSize: `${settings["editor.fontSize"]}px` } }),
           lang ?? [],
         ];
+        const reviewing = spec.kind === "claude";
+        // Un onglet non enregistré serait écrasé : pas d'annulation par bloc dans ce cas.
+        const dirty = reviewing && tabs.some((t) => t.dirty && norm(t.path) === norm(spec.path));
+        const eol = detectEol(texts.raw ?? "");
+        const b: Extension[] = reviewing
+          ? [...base, EditorView.updateListener.of((u) => u.docChanged && scheduleWrite(spec.path, eol))]
+          : base;
         view = new MergeView({
-          a: { doc: normalizeEol(head ?? ""), extensions: ext },
-          b: { doc: normalizeEol(current), extensions: ext },
+          a: { doc: normalizeEol(texts.a ?? ""), extensions: base },
+          b: { doc: normalizeEol(texts.b), extensions: b },
           parent: host,
           gutter: true,
           highlightChanges: true,
           collapseUnchanged: { margin: 3, minSize: 8 },
+          ...(reviewing && !dirty ? { revertControls: "a-to-b" as const } : {}),
         });
         const n = view.chunks.length;
-        setStats(head === null ? "nouveau fichier" : `${n} bloc${n > 1 ? "s" : ""} modifié${n > 1 ? "s" : ""}`);
+        const blocks = `${n} bloc${n > 1 ? "s" : ""} modifié${n > 1 ? "s" : ""}`;
+        setStats(texts.a === null ? "nouveau fichier" : dirty ? `${blocks} · enregistrez l'onglet pour annuler par bloc` : blocks);
       } catch (e) {
         setError(String(e));
-        setDiffTarget(null);
+        close();
       }
     }),
   );
 
+  // Demande annulée par Claude (ou traitée ailleurs) : l'aperçu n'a plus d'objet.
+  createEffect(() => {
+    const spec = diffTarget();
+    if (spec?.kind === "proposed" && !permissions.some((p) => p.id === spec.request)) close();
+  });
+
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && diffTarget()) setDiffTarget(null);
+    if (e.key === "Escape" && diffTarget()) close();
   };
   window.addEventListener("keydown", onKey);
   onCleanup(() => window.removeEventListener("keydown", onKey));
 
+  const requestOf = () => {
+    const spec = diffTarget();
+    return spec?.kind === "proposed" ? spec.request : null;
+  };
+
   return (
     <div class="diff-view" classList={{ hidden: !diffTarget() }}>
       <Show when={diffTarget()}>
-        {(path) => (
+        {(spec) => (
           <header class="diff-header">
-            <span class="diff-title" title={path()}>
-              {baseName(path())} <span class="muted">HEAD ↔ arbre de travail · {stats()}</span>
+            <span class="diff-title" title={spec().path}>
+              {baseName(spec().path)} <span class="muted">{LABELS[spec().kind]} · {stats()}</span>
             </span>
             <span class="spacer" />
+            <Show when={requestOf()}>
+              {(id) => (
+                <>
+                  <button class="primary" onClick={() => void decide(id(), "allow")}>
+                    Autoriser
+                  </button>
+                  <button onClick={() => void decide(id(), "deny")}>Refuser</button>
+                </>
+              )}
+            </Show>
+            <Show when={spec().kind === "claude"}>
+              <button
+                title="Garder les modifications de Claude et les retirer de la revue"
+                onClick={() => {
+                  keepChange(spec().path);
+                  close();
+                }}
+              >
+                Garder
+              </button>
+              <button
+                title="Rétablir le fichier tel qu'il était avant Claude"
+                onClick={() => {
+                  const path = spec().path;
+                  close();
+                  void revertChange(path).catch((e) => setError(String(e)));
+                }}
+              >
+                Tout annuler
+              </button>
+            </Show>
             <button
               onClick={() => {
-                const p = path();
-                setDiffTarget(null);
+                const p = spec().path;
+                close();
                 void openFile(p);
               }}
             >
               Ouvrir le fichier
             </button>
-            <button title="Fermer (Échap)" onClick={() => setDiffTarget(null)}>
+            <button title="Fermer (Échap)" onClick={close}>
               ×
             </button>
           </header>
