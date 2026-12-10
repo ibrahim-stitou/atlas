@@ -1,8 +1,8 @@
 use tauri::Manager;
 mod claude;
+mod dap;
 mod fs;
 mod git;
-mod dap;
 mod lsp;
 mod system;
 mod terminal;
