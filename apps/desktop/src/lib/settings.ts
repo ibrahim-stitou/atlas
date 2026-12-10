@@ -60,6 +60,8 @@ export interface Settings {
   "workbench.iconTheme": IconThemeId;
   /** Zoom de toute l'interface (1 = 100 %). */
   "window.zoom": number;
+  /** Chercher une nouvelle version au démarrage (téléchargée en arrière-plan). */
+  "update.checkOnStartup": boolean;
   /** Modèle de Claude Code (alias ou identifiant) ; vide = celui choisi dans Claude Code. */
   "claude.model": string;
   "claude.effort": "" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -132,6 +134,7 @@ export const DEFAULTS: Settings = {
   "workbench.preferredLightTheme": "light",
   "workbench.iconTheme": "colored",
   "window.zoom": 1,
+  "update.checkOnStartup": true,
   "claude.model": "",
   "claude.effort": "",
   "claude.permissionMode": "default",

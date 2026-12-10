@@ -9,8 +9,8 @@
 Tout ce qu'on attend d'un IDE (LSP, terminal, Git, tests, débogage),
 dans une application native rapide, avec Claude intégré au cœur de l'éditeur.
 
-[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/lumen/releases/latest)
-[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/lumen/releases/latest)
+[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)
+[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)
 
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-natif-CE422B?logo=rust&logoColor=white)
@@ -81,12 +81,15 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 
 ## Installation
 
-Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/lumen/releases/latest)**.
+Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)**.
 
 | Système | Fichier | Configuration requise |
 |---|---|---|
 | **Windows** | `Lumen_x.y.z_x64-setup.exe` (recommandé) ou `.msi` | Windows 10 ou 11, 64 bits |
 | **macOS** | `Lumen_x.y.z_universal.dmg` | macOS 11 Big Sur ou plus récent, Apple Silicon ou Intel |
+| **Linux** | `.AppImage`, `.deb` ou `.rpm` | x86_64, WebKitGTK 4.1 (Ubuntu 22.04 ou plus récent) |
+
+Lumen se met ensuite à jour tout seul : la nouvelle version est téléchargée en arrière-plan, puis une notification propose **Redémarrer pour mettre à jour** (désactivable dans Paramètres → Fenêtre).
 
 > [!NOTE]
 > Les installeurs ne sont pas encore signés. Au premier lancement :
@@ -96,7 +99,7 @@ Téléchargez la dernière version depuis la page **[Releases](https://github.co
 ### Premiers pas
 1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude de Lumen (bouton **Compte**).
 2. Lancez Lumen et ouvrez un dossier.
-3. Installez les serveurs de langage dont vous avez besoin (pyright, intelephense, typescript-language-server, rust-analyzer…) : Lumen les trouve dans votre `PATH`.
+3. Ouvrez un fichier : si son serveur de langage manque (pyright, intelephense, typescript-language-server, rust-analyzer…), cliquez sur **Installer** dans la barre d'état.
 
 ## Vos identifiants restent chez vous
 

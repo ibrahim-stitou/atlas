@@ -1,8 +1,18 @@
 name: Release
 
-# Construit les installeurs Windows et macOS et les joint à une release GitHub en brouillon.
-# Déclenchement : pousser un tag `v*` (ex. `git tag v0.1.0 && git push origin v0.1.0`)
-# ou lancer le workflow à la main depuis l'onglet Actions.
+# Construit les installeurs Windows, macOS et Linux et les publie dans le dépôt public
+# ibrahim-stitou/lumen-releases (le code source reste privé), avec `latest.json` signé
+# que lit le programme de mise à jour intégré.
+#
+# Déclenchement : pousser un tag `v*` égal à la version de tauri.conf.json
+# (ex. `git tag v0.1.0 && git push origin v0.1.0`), ou lancer le workflow à la main.
+#
+# Secrets du dépôt :
+# - RELEASES_TOKEN : jeton GitHub à accès fin, limité au dépôt lumen-releases,
+#   permission « Contents : read and write » ;
+# - TAURI_SIGNING_PRIVATE_KEY : contenu de la clé privée de mise à jour
+#   (`pnpm tauri signer generate`), dont la clé publique est dans tauri.conf.json ;
+# - TAURI_SIGNING_PRIVATE_KEY_PASSWORD : son mot de passe (peut être vide).
 
 on:
   push:
@@ -10,10 +20,48 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  RELEASES_REPO: ibrahim-stitou/lumen-releases
 
 jobs:
+  # Release en brouillon d'abord : les trois builds y déposent leurs fichiers, puis on la
+  # publie d'un coup. Personne ne voit (ni ne reçoit en mise à jour) une release incomplète.
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version de tauri.conf.json"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - id: release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if draft=$(gh release view "$tag" --repo "$RELEASES_REPO" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != true ]; then
+              echo "::error::La release $tag est déjà publiée : augmentez la version."
+              exit 1
+            fi
+            echo "Brouillon $tag existant, réutilisé."
+          else
+            gh release create "$tag" --repo "$RELEASES_REPO" --draft --title "Lumen $tag" --notes-file .github/release-notes.md
+          fi
+          id=$(gh api "repos/$RELEASES_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -23,9 +71,17 @@ jobs:
           # Binaire universel : Mac Apple Silicon (M1…M4) et Mac Intel.
           - platform: macos-latest
             args: "--target universal-apple-darwin"
+          # Ubuntu 22.04 : glibc plus ancienne, l'AppImage tourne sur plus de distributions.
+          - platform: ubuntu-22.04
+            args: ""
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+      - name: Dépendances système Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -38,22 +94,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Signature macOS : quand un compte Apple Developer sera disponible, ajouter ici
           # APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
           # APPLE_ID, APPLE_PASSWORD et APPLE_TEAM_ID depuis les secrets du dépôt.
           # (Ne pas les déclarer vides : le bundler tenterait d'importer un certificat vide.)
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseName: "Lumen v__VERSION__"
-          releaseBody: |
-            Téléchargez l'installeur de votre système ci-dessous.
-
-            - **Windows** : `Lumen_x.y.z_x64-setup.exe` (recommandé) ou `.msi`
-            - **macOS** (Apple Silicon et Intel) : `Lumen_x.y.z_universal.dmg`
-
-            Voir le [README](https://github.com/ibrahim-stitou/lumen#installation) pour les premiers pas.
-          releaseDraft: true
-          prerelease: false
+          owner: ibrahim-stitou
+          repo: lumen-releases
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          # Windows : mise à jour par l'installeur NSIS (installation par utilisateur).
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+
+  publish:
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          ID: ${{ needs.create-release.outputs.release_id }}
+        run: gh api -X PATCH "repos/$RELEASES_REPO/releases/$ID" -F draft=false -f make_latest=true --jq .html_url

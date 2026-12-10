@@ -546,4 +546,16 @@ export const en: Record<string, string> = {
   "actif": "running",
   "arrêté": "stopped",
   "démarrage…": "starting…",
+  // Mises à jour automatiques
+  "rechercher des mises à jour": "check for updates",
+  "Mises à jour automatiques": "Automatic updates",
+  "Au démarrage, cherche une nouvelle version de Lumen et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.": "On startup, looks for a new version of Lumen and downloads it in the background; you choose when to restart to install it.",
+  "Recherche de mise à jour déjà en cours…": "Already checking for updates…",
+  "Lumen est à jour.": "Lumen is up to date.",
+  "Téléchargement de Lumen {version}…": "Downloading Lumen {version}…",
+  "Impossible de vérifier les mises à jour : {error}": "Could not check for updates: {error}",
+  "Lumen {version} est prêt à être installé.": "Lumen {version} is ready to install.",
+  "Redémarrer pour mettre à jour": "Restart to update",
+  "Plus tard": "Later",
+  "La mise à jour a échoué : {error}": "The update failed: {error}",
 };

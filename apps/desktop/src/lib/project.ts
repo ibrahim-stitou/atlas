@@ -1,4 +1,5 @@
 // Workspace ouvert : arborescence racine, surveillance disque, index de fichiers.
+import { checkOnStartup } from "./updater";
 import { startAccountTracking } from "./claudeAccount";
 import { createSignal } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -100,6 +101,7 @@ export async function startup() {
   if (problem) setError(problem);
   // Méthode de connexion de Claude : appliquée avant le premier processus, puis suivie.
   startAccountTracking();
+  checkOnStartup();
   const last = localStorage.getItem(LAST_WORKSPACE);
   if (last) await openWorkspace(last);
 }

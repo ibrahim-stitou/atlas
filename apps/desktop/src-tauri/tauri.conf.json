@@ -56,6 +56,18 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFBQkY4MjkyRjA1MzI4OEEKUldTS0tGUHdrb0svR2piY1E3NjNSNTF2VFpMc09XRG1rWDVwZkFFR21yL2xIeWxZdnZ4MVhpOE0K",
+      "endpoints": [
+        "https://github.com/ibrahim-stitou/lumen-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

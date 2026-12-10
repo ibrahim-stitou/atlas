@@ -343,6 +343,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Agrandit toute la fenêtre. Ctrl+= et Ctrl+- le changent aussi, Ctrl+0 le remet à 100 %.",
     control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
   },
+  {
+    key: "update.checkOnStartup",
+    category: "window",
+    label: "Mises à jour automatiques",
+    description: "Au démarrage, cherche une nouvelle version de Lumen et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.",
+    control: bool,
+  },
 ];
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
