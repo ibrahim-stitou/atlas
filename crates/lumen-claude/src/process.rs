@@ -20,6 +20,8 @@ pub enum ClaudeError {
     Closed,
     #[error("seuls les messages de contrôle peuvent être envoyés ainsi")]
     NotControl,
+    #[error("image refusée : formats PNG, JPEG, GIF ou WebP de 5 Mo au plus")]
+    InvalidImage,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -197,6 +199,35 @@ impl AssistKind {
     }
 }
 
+/// Image jointe à un message (base64, sans préfixe `data:`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageAttachment {
+    pub media_type: String,
+    pub data: String,
+}
+
+/// Taille maximale d'une image encodée (base64), proche de la limite de l'API.
+const MAX_IMAGE_BASE64: usize = 5 * 1024 * 1024 * 4 / 3;
+
+impl ImageAttachment {
+    fn validate(&self) -> Result<(), ClaudeError> {
+        let known = matches!(
+            self.media_type.as_str(),
+            "image/png" | "image/jpeg" | "image/gif" | "image/webp"
+        );
+        let base64 = self
+            .data
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
+        if known && base64 && !self.data.is_empty() && self.data.len() <= MAX_IMAGE_BASE64 {
+            Ok(())
+        } else {
+            Err(ClaudeError::InvalidImage)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistOptions {
@@ -312,9 +343,27 @@ impl ClaudeProcess {
 
     /// Envoie un message utilisateur sous forme d'une ligne `stream-json`.
     pub async fn send(&mut self, text: &str) -> Result<(), ClaudeError> {
+        self.send_with_images(text, &[]).await
+    }
+
+    /// Message utilisateur avec des images (captures collées dans le panneau).
+    pub async fn send_with_images(
+        &mut self,
+        text: &str,
+        images: &[ImageAttachment],
+    ) -> Result<(), ClaudeError> {
+        let mut content: Vec<Value> = Vec::with_capacity(images.len() + 1);
+        for image in images {
+            image.validate()?;
+            content.push(json!({
+                "type": "image",
+                "source": { "type": "base64", "media_type": image.media_type, "data": image.data }
+            }));
+        }
+        content.push(json!({ "type": "text", "text": text }));
         self.send_json(&json!({
             "type": "user",
-            "message": { "role": "user", "content": [{ "type": "text", "text": text }] }
+            "message": { "role": "user", "content": content }
         }))
         .await
     }
@@ -397,6 +446,22 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn validates_images() {
+        let image = |media_type: &str, data: &str| ImageAttachment {
+            media_type: media_type.into(),
+            data: data.into(),
+        };
+        assert!(image("image/png", "iVBORw0KGgo=").validate().is_ok());
+        assert!(image("image/svg+xml", "PHN2Zz4=").validate().is_err());
+        assert!(
+            image("image/png", "data:image/png;base64,xx")
+                .validate()
+                .is_err()
+        );
+        assert!(image("image/png", "").validate().is_err());
     }
 
     #[test]

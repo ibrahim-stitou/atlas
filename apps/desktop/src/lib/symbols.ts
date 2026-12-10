@@ -46,3 +46,43 @@ export function chainAt(items: any[], pos: Pos): Crumb[] {
     .sort((a, b) => (before(a.location.range.start, b.location.range.start) ? -1 : 1))
     .map((s) => crumbOf(s, s.location.range));
 }
+
+/** Symbole qui reçoit les actions Claude (code lens), lignes comptées depuis 0. */
+export interface LensTarget {
+  name: string;
+  kind: string;
+  startLine: number;
+  endLine: number;
+}
+
+/** Fonctions, méthodes, constructeurs et classes ; pas les fonctions locales. */
+const LENS_KINDS = new Set([5, 6, 9, 12]);
+/** Conteneurs dont on montre les membres (module, espace de noms, classe, interface, structure). */
+const LENS_CONTAINERS = new Set([2, 3, 5, 11, 23]);
+
+export function lensTargets(items: any[], max = 300): LensTarget[] {
+  const out: LensTarget[] = [];
+  const push = (s: any, r: Range) => {
+    if (LENS_KINDS.has(s.kind) && out.length < max)
+      out.push({ name: s.name, kind: SYMBOL_KINDS[s.kind] ?? "", startLine: r.start.line, endLine: r.end.line });
+  };
+  if (items.length && items[0].location) {
+    // SymbolInformation à plat : les fonctions contenues dans une autre fonction sont écartées.
+    const fns = items.filter((s) => s.location?.range && (s.kind === 12 || s.kind === 6));
+    const inside = (s: any) =>
+      fns.some((f) => f !== s && contains(f.location.range, s.location.range.start) && contains(f.location.range, s.location.range.end));
+    for (const s of items) if (s.location?.range && !inside(s)) push(s, s.location.range);
+  } else {
+    const walk = (level: any[]) => {
+      for (const s of level) {
+        if (!s.range) continue;
+        push(s, s.range);
+        if (LENS_CONTAINERS.has(s.kind) && s.children) walk(s.children);
+      }
+    };
+    walk(items);
+  }
+  // Un seul lens par ligne (surcharges, déclarations sur une même ligne).
+  const seen = new Set<number>();
+  return out.sort((a, b) => a.startLine - b.startLine).filter((t) => !seen.has(t.startLine) && seen.add(t.startLine));
+}

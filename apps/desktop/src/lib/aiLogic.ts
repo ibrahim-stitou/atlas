@@ -127,6 +127,41 @@ export function editPrompt(ctx: EditContext): string {
   ].join("\n");
 }
 
+export interface CommitContext {
+  staged: boolean;
+  stat: string;
+  diff: string;
+  untracked: string[];
+  recent: string[];
+}
+
+/** Taille maximale du diff envoyé pour rédiger un message de commit. */
+const MAX_COMMIT_DIFF = 40_000;
+
+/** Demande de message de commit : style des derniers commits, résumé puis diff (tronqué). */
+export function commitPrompt(ctx: CommitContext): string {
+  const diff = ctx.diff.length > MAX_COMMIT_DIFF ? `${ctx.diff.slice(0, MAX_COMMIT_DIFF)}\n[diff truncated]` : ctx.diff;
+  const parts = [
+    "Write the git commit message for the changes below.",
+    "Use the same language and style as the recent commit subjects if there are any.",
+    "Subject line of at most 72 characters; then, only if useful, a blank line and a few short bullet points.",
+    "Describe what changes and why, not the file list. Reply with only the message.",
+  ];
+  if (ctx.recent.length) parts.push("", "Recent commit subjects:", ...ctx.recent.map((s) => `- ${s}`));
+  parts.push("", ctx.staged ? "Staged changes:" : "Changes (everything will be committed):", ctx.stat.trim());
+  if (ctx.untracked.length) parts.push("", "New files:", ...ctx.untracked.slice(0, 50).map((f) => `- ${f}`));
+  if (diff.trim()) parts.push("", "Diff:", diff);
+  return parts.join("\n");
+}
+
+/** Message de commit sans clôture Markdown ni lignes vides superflues. */
+export function cleanCommitMessage(raw: string): string {
+  return stripFences(raw.trim())
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** Réponse de réécriture : sans clôtures ni balises, fin de ligne alignée sur l'original. */
 export function cleanEdit(raw: string, original: string): string {
   let text = stripFences(raw).replace(/\r\n?/g, "\n").replace(/<\/?SELECTION>/g, "");

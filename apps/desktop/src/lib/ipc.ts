@@ -150,10 +150,23 @@ export const assist = {
     listen<{ channel: string; event: ClaudeEvent }>("assist://event", (e) => cb(e.payload)),
 };
 
+/** Image jointe à un message (base64 sans préfixe `data:`). */
+export interface ImageAttachment {
+  mediaType: string;
+  data: string;
+}
+
+export type TranscriptItem =
+  | { kind: "user"; text: string }
+  | { kind: "assistant"; text: string }
+  | { kind: "tool"; name: string; detail: string };
+
 export const claude = {
   sessions: (workspace: string) => invoke<SessionInfo[]>("claude_sessions", { workspace }),
   start: (options: ClaudeOptions) => invoke<void>("claude_start", { options }),
-  send: (text: string) => invoke<void>("claude_send", { text }),
+  send: (text: string, images?: ImageAttachment[]) => invoke<void>("claude_send", { text, images }),
+  /** Messages d'une session passée, pour les réafficher à la reprise. */
+  transcript: (workspace: string, id: string) => invoke<TranscriptItem[]>("claude_transcript", { workspace, id }),
   stop: () => invoke<void>("claude_stop"),
   /** Message du protocole de contrôle (réponse d'autorisation, serveur MCP, interruption). */
   control: (message: unknown) => invoke<void>("claude_control", { message }),
@@ -178,6 +191,14 @@ export interface RepoStatus {
   files: GitFile[];
 }
 
+export interface PendingChanges {
+  staged: boolean;
+  stat: string;
+  diff: string;
+  untracked: string[];
+  recent: string[];
+}
+
 export const git = {
   status: (path: string) => invoke<RepoStatus | null>("git_status", { path }),
   headText: (path: string) => invoke<string | null>("git_head_text", { path }),
@@ -185,6 +206,8 @@ export const git = {
   unstage: (root: string, paths: string[]) => invoke<void>("git_unstage", { root, paths }),
   discard: (root: string, paths: string[]) => invoke<void>("git_discard", { root, paths }),
   commit: (root: string, message: string, amend = false) => invoke<string>("git_commit", { root, message, amend }),
+  /** Changements qui seront validés (index, sinon arbre de travail) et derniers sujets de commit. */
+  pending: (root: string) => invoke<PendingChanges>("git_pending", { root }),
   sync: (root: string, action: "push" | "pull" | "fetch") => invoke<string>("git_sync", { root, action }),
   branches: (root: string) => invoke<string[]>("git_branches", { root }),
   switchBranch: (root: string, branch: string, create = false) => invoke<void>("git_switch", { root, branch, create }),

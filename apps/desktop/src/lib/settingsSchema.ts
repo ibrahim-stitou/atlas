@@ -166,6 +166,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "number", min: 150, max: 3000, step: 50, unit: "ms" },
   },
   {
+    key: "editor.codeLens",
+    category: "claude",
+    label: "Actions Claude au-dessus du code",
+    description: "Liens « Expliquer » et « Écrire les tests » au-dessus des fonctions, méthodes et classes (d'après le serveur de langage).",
+    control: bool,
+  },
+  {
     key: "claude.completionModel",
     category: "claude",
     label: "Modèle des suggestions",

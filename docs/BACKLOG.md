@@ -46,13 +46,13 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 |---|---|---|
 | ✅ P0 | L | **Suggestions IA en ligne (texte fantôme)** : la suite proposée par Claude s'affiche en gris pendant la saisie. Tab accepte, Ctrl+→ accepte un mot, Échap refuse. Délai réglable, requête en cours annulée à la frappe suivante, contexte (fichier, début du fichier, onglets ouverts). Processus Claude Code dédié (Haiku par défaut, sans outils ni réglages), préparé à l'ouverture d'un fichier et renouvelé toutes les 12 requêtes. Mesuré : environ 1 à 1,5 s par suggestion, environ 0,00002 $ chacune grâce au cache. Indicateur et interrupteur dans la barre d'état
 | ✅ P0 | L | **Modification en ligne (Ctrl+K)** : on sélectionne du code et on écrit une consigne. Claude réécrit les lignes concernées, le diff s'affiche dans l'éditeur, on accepte ou refuse bloc par bloc, ou tout d'un coup (Ctrl+Entrée, Échap). Le modèle est celui des paramètres Claude
-| P1 | M | Mentions dans le panneau : `@fichier`, `@sélection`, `@problèmes`, `@terminal` |
-| P1 | M | Blocs de code de la réponse avec boutons Copier, Insérer au curseur, Appliquer au fichier (en diff) |
-| P1 | M | Historique des conversations du projet : recherche, renommage, reprise |
-| P1 | S | Images dans le panneau (coller une capture d'écran) |
-| P1 | S | Message de commit généré par Claude dans la vue Git |
-| P2 | M | « Expliquer ce code » et « Écrire les tests » au survol des symboles (code lens) |
-| P2 | M | Revue par Claude des changements non commités, avant le commit |
+| ✅ P1 | M | Mentions dans le panneau : `@fichier`, `@sélection`, `@problèmes`, `@terminal`, `@changements` (diff Git). Liste proposée en tapant `@` (flèches, Entrée, Tab). À l'envoi, le contenu de chaque mention est joint au message ; une mention qui ne donne rien est signalée |
+| ✅ P1 | M | Blocs de code de la réponse avec boutons Copier, Insérer au curseur, Appliquer au fichier. Appliquer passe par la revue en diff du Ctrl+K : la sélection, ou le fichier entier s'il n'y en a pas |
+| ✅ P1 | M | Historique des conversations du projet : recherche dans la palette, renommage (nom gardé par Lumen), reprise avec les messages réaffichés depuis la transcription |
+| ✅ P1 | S | Images dans le panneau : capture collée (PNG, JPEG, GIF, WebP, 5 Mo et 5 images au plus), vignettes avant l'envoi |
+| ✅ P1 | S | Message de commit généré par Claude dans la vue Git : diff de l'index (ou de tout ce qui sera validé), même langue et même style que les derniers commits. Le message s'affiche au fil de l'écriture ; un second clic arrête la rédaction |
+| ✅ P2 | M | « Expliquer » et « Écrire les tests » au-dessus des fonctions, méthodes et classes (code lens, d'après les symboles du serveur de langage), réglable dans les paramètres |
+| ✅ P2 | M | Revue par Claude des changements non commités, avant le commit : bouton dans la vue Git, diff joint au message (`@changements`), sans modifier les fichiers |
 
 ## 3. UX et UI
 

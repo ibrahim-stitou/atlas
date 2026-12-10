@@ -400,6 +400,15 @@ async function readyClient(view: EditorView) {
   return client ? { client, uri: toUri(path) } : null;
 }
 
+/** Symboles du document (arbre DocumentSymbol ou liste SymbolInformation), `null` sans serveur. */
+export async function documentSymbols(view: EditorView): Promise<any[] | null> {
+  const path = view.state.facet(docPath);
+  if (!path || !specFor(path)) return null;
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.documentSymbolProvider) return null;
+  return ready.client.request("textDocument/documentSymbol", { textDocument: { uri: ready.uri } }).catch(() => null);
+}
+
 // ── Diagnostics ─────────────────────────────────────────────────────────────
 
 interface LspDiagnostic {

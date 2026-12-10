@@ -100,9 +100,151 @@ fn read_session(path: &Path) -> Option<SessionInfo> {
     Some(info)
 }
 
+/// Élément d'une conversation passée, pour la réafficher à la reprise.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TranscriptItem {
+    User { text: String },
+    Assistant { text: String },
+    Tool { name: String, detail: String },
+}
+
+/// Nombre maximal d'éléments renvoyés (les plus récents).
+const TRANSCRIPT_LIMIT: usize = 400;
+
+/// Messages d'une session du workspace. Lecture tolérante : les lignes inconnues,
+/// les branches annexes (sous-agents) et les messages techniques sont ignorés.
+pub fn read_transcript(workspace: &Path, id: &str) -> Vec<TranscriptItem> {
+    let valid = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let Some(root) = projects_root().filter(|_| valid) else {
+        return Vec::new();
+    };
+    read_transcript_file(
+        &root
+            .join(project_dir_name(workspace))
+            .join(format!("{id}.jsonl")),
+    )
+}
+
+pub fn read_transcript_file(path: &Path) -> Vec<TranscriptItem> {
+    let Ok(file) = File::open(path) else {
+        return Vec::new();
+    };
+    let mut items: Vec<TranscriptItem> = Vec::new();
+    for line in BufReader::new(file).lines().map_while(Result::ok) {
+        if !(line.contains("\"type\":\"user\"") || line.contains("\"type\":\"assistant\"")) {
+            continue;
+        }
+        let Ok(record) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if record["isSidechain"] == true || record["isMeta"] == true {
+            continue;
+        }
+        let role = record["type"].as_str().unwrap_or_default();
+        let content = &record["message"]["content"];
+        let blocks: Vec<&serde_json::Value> = match content {
+            serde_json::Value::String(_) => vec![content],
+            serde_json::Value::Array(list) => list.iter().collect(),
+            _ => continue,
+        };
+        for block in blocks {
+            let text = block.as_str().or_else(|| {
+                (block["type"] == "text")
+                    .then(|| block["text"].as_str())
+                    .flatten()
+            });
+            match (role, text) {
+                ("user", Some(t)) if !t.trim().is_empty() && !t.starts_with('<') => {
+                    items.push(TranscriptItem::User {
+                        text: t.to_string(),
+                    });
+                }
+                ("assistant", Some(t)) if !t.trim().is_empty() => {
+                    if let Some(TranscriptItem::Assistant { text }) = items.last_mut() {
+                        text.push_str("\n\n");
+                        text.push_str(t);
+                    } else {
+                        items.push(TranscriptItem::Assistant {
+                            text: t.to_string(),
+                        });
+                    }
+                }
+                ("assistant", None) if block["type"] == "tool_use" => {
+                    let input = &block["input"];
+                    let detail = [
+                        "file_path",
+                        "path",
+                        "command",
+                        "pattern",
+                        "url",
+                        "description",
+                    ]
+                    .iter()
+                    .find_map(|k| input[k].as_str())
+                    .unwrap_or_default();
+                    items.push(TranscriptItem::Tool {
+                        name: block["name"].as_str().unwrap_or("outil").to_string(),
+                        detail: detail.chars().take(120).collect(),
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+    let skip = items.len().saturating_sub(TRANSCRIPT_LIMIT);
+    items.drain(..skip);
+    items
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_main_conversation_only() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("s.jsonl");
+        std::fs::write(
+            &path,
+            concat!(
+                r#"{"type":"session-owner","accountUuid":"x"}"#,
+                "\n",
+                r#"{"type":"user","message":{"role":"user","content":"salut"}}"#,
+                "\n",
+                r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Bonjour"}]}}"#,
+                "\n",
+                r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Je regarde."},{"type":"tool_use","name":"Read","input":{"file_path":"src/a.ts"}}]}}"#,
+                "\n",
+                r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"..."}]}}"#,
+                "\n",
+                r#"{"type":"user","isSidechain":true,"message":{"content":"sous-agent"}}"#,
+                "\n",
+                r#"{"type":"user","isMeta":true,"message":{"content":"technique"}}"#,
+                "\n",
+                r#"{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}"#,
+                "\n",
+                "pas du json\n",
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            read_transcript_file(&path),
+            vec![
+                TranscriptItem::User {
+                    text: "salut".into()
+                },
+                TranscriptItem::Assistant {
+                    text: "Bonjour\n\nJe regarde.".into()
+                },
+                TranscriptItem::Tool {
+                    name: "Read".into(),
+                    detail: "src/a.ts".into()
+                },
+            ]
+        );
+        assert!(read_transcript(Path::new("x"), "../secret").is_empty());
+    }
 
     #[test]
     fn encodes_project_dir_like_claude_code() {

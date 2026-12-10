@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canSuggestAt,
+  cleanCommitMessage,
+  commitPrompt,
   cleanCompletion,
   cleanEdit,
   completionPrompt,
@@ -95,5 +97,26 @@ describe("édition Ctrl+K", () => {
     expect(cleanEdit("```ts\nconst y = 1;\n```", "const x = 1;\n")).toBe("const y = 1;\n");
     expect(cleanEdit("const y = 1;\n\n", "const x = 1;")).toBe("const y = 1;");
     expect(cleanEdit("<SELECTION>z</SELECTION>", "x")).toBe("z");
+  });
+});
+
+describe("message de commit", () => {
+  const ctx = { staged: false, stat: " a.ts | 2 +-", diff: "-x\n+y", untracked: ["b.ts"], recent: ["Ajoute le parseur"] };
+
+  it("joint le style des derniers commits, le résumé, les nouveaux fichiers et le diff", () => {
+    const p = commitPrompt(ctx);
+    expect(p).toContain("- Ajoute le parseur");
+    expect(p).toContain("Changes (everything will be committed):\na.ts | 2 +-");
+    expect(p).toContain("New files:\n- b.ts");
+    expect(p.endsWith("Diff:\n-x\n+y")).toBe(true);
+    expect(commitPrompt({ ...ctx, staged: true, recent: [] })).not.toContain("Recent commit subjects");
+  });
+
+  it("tronque les très gros diffs", () => {
+    expect(commitPrompt({ ...ctx, diff: "x".repeat(50_000) })).toContain("[diff truncated]");
+  });
+
+  it("nettoie la réponse", () => {
+    expect(cleanCommitMessage("```\nCorrige le calcul\r\n\r\n\r\n- détail\n```\n")).toBe("Corrige le calcul\n\n- détail");
   });
 });

@@ -13,8 +13,8 @@ import { promptText } from "./ui";
 import { docPath, editorHooks, workspace } from "./workspace";
 
 type Phase =
-  | { kind: "pending"; from: number; to: number; instruction: string; received: number }
-  | { kind: "review"; instruction: string };
+  | { kind: "pending"; from: number; to: number; label: string; received: number }
+  | { kind: "review"; label: string };
 
 const setPhase = StateEffect.define<Phase | null>();
 const mergeSlot = new Compartment();
@@ -56,7 +56,7 @@ function phasePanel(view: EditorView, phase: Phase): Panel {
   label.className = "cm-ai-label";
   const instruction = document.createElement("span");
   instruction.className = "cm-ai-instruction";
-  instruction.textContent = `« ${phase.instruction} »`;
+  instruction.textContent = `« ${phase.label} »`;
   dom.append(label, instruction);
   const render = (p: Phase) => {
     if (p.kind === "pending") {
@@ -163,8 +163,42 @@ export async function inlineEdit(view: EditorView) {
   const instruction = (await promptText("Modifier avec Claude : que faut-il changer ?"))?.trim();
   view.focus();
   if (!instruction) return;
+  const { from, to } = targetRange(view.state);
+  await runEdit(view, from, to, instruction, instruction);
+}
+
+/** Taille au-delà de laquelle un fichier entier n'est pas réécrit (réponse trop longue). */
+const MAX_REWRITE = 40_000;
+
+/**
+ * « Appliquer » d'un bloc de code du panneau : Claude l'intègre à la sélection, ou au fichier
+ * entier sans sélection ; le résultat passe par la même revue en diff que Ctrl+K.
+ */
+export function applySnippet(view: EditorView, code: string, lang: string) {
+  if (view.state.field(phaseField, false)) {
+    notifyInfo("Une modification par Claude est déjà en cours dans cet éditeur.");
+    return;
+  }
+  const whole = view.state.selection.main.empty;
+  const { from, to } = whole ? { from: 0, to: view.state.doc.length } : targetRange(view.state);
+  if (to - from > MAX_REWRITE) {
+    notifyWarning("Fichier trop long pour être réécrit d'un coup : sélectionnez la partie à modifier, puis recommencez.");
+    return;
+  }
+  const instruction = [
+    "Integrate the following code into the selected code. Change only what is needed to include it",
+    "(replace the matching parts, add what is new) and keep everything else exactly as it is.",
+    `\`\`\`\`${lang}`,
+    code,
+    "````",
+  ].join("\n");
+  void runEdit(view, from, to, instruction, whole ? "Appliquer le bloc de code au fichier" : "Appliquer le bloc de code à la sélection");
+}
+
+async function runEdit(view: EditorView, from: number, to: number, instruction: string, label: string) {
+  const path = view.state.facet(docPath);
+  if (!path) return;
   const state = view.state;
-  const { from, to } = targetRange(state);
   const original = state.sliceDoc(from, to);
   const root = workspace();
   const prompt = editPrompt({
@@ -175,7 +209,7 @@ export async function inlineEdit(view: EditorView) {
     to,
     instruction,
   });
-  view.dispatch({ effects: setPhase.of({ kind: "pending", from, to, instruction, received: 0 }) });
+  view.dispatch({ effects: setPhase.of({ kind: "pending", from, to, label, received: 0 }) });
   const job = pool.run({ cwd: root ?? parentOf(path), model: settings["claude.model"] }, prompt, (text) => {
     const p = view.state.field(phaseField, false);
     if (p?.kind === "pending") view.dispatch({ effects: setPhase.of({ ...p, received: text.length }) });
@@ -197,7 +231,7 @@ export async function inlineEdit(view: EditorView) {
     }
     const before = view.state.doc;
     view.dispatch({ changes: { from: phase.from, to: phase.to, insert: text }, userEvent: "ai.edit", scrollIntoView: true });
-    view.dispatch({ effects: [setPhase.of({ kind: "review", instruction }), mergeSlot.reconfigure(reviewExtension(before))] });
+    view.dispatch({ effects: [setPhase.of({ kind: "review", label }), mergeSlot.reconfigure(reviewExtension(before))] });
   } catch (e) {
     if (view.state.field(phaseField, false)?.kind === "pending") view.dispatch({ effects: setPhase.of(null) });
     notifyError(`Modification par Claude impossible : ${e instanceof Error ? e.message : e}`);

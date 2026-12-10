@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use lumen_claude::{AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, SessionInfo};
+use lumen_claude::{
+    AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, ImageAttachment, SessionInfo,
+    TranscriptItem,
+};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
@@ -37,10 +40,25 @@ pub async fn claude_start(
 }
 
 #[tauri::command]
-pub async fn claude_send(state: State<'_, ClaudeState>, text: String) -> CmdResult<()> {
+pub async fn claude_send(
+    state: State<'_, ClaudeState>,
+    text: String,
+    images: Option<Vec<ImageAttachment>>,
+) -> CmdResult<()> {
     let mut slot = state.0.lock().await;
     let process = slot.as_mut().ok_or("Aucune conversation Claude active")?;
-    process.send(&text).await.map_err(err)
+    process
+        .send_with_images(&text, &images.unwrap_or_default())
+        .await
+        .map_err(err)
+}
+
+/// Messages d'une session passée, pour les réafficher à la reprise.
+#[tauri::command]
+pub async fn claude_transcript(workspace: PathBuf, id: String) -> Vec<TranscriptItem> {
+    blocking(move || lumen_claude::read_transcript(&workspace, &id))
+        .await
+        .unwrap_or_default()
 }
 
 /// Réponses de Lumen au protocole de contrôle (autorisations, serveur MCP) et interruptions.

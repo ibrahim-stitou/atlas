@@ -39,6 +39,9 @@ export { default as TriangleAlert } from "lucide-solid/icons/triangle-exclamatio
 export { default as X } from "lucide-solid/icons/x";
 export { default as Palette } from "lucide-solid/icons/palette";
 export { default as RotateCcw } from "lucide-solid/icons/rotate-ccw";
+export { default as History } from "lucide-solid/icons/rotate-ccw-clock";
+export { default as Pencil } from "lucide-solid/icons/pen";
+export { default as ScanSearch } from "lucide-solid/icons/scan-search";
 export { default as FileJson } from "lucide-solid/icons/file-braces";
 export { Bug, ChevronDown, ChevronRight, GitBranch, Settings };
 

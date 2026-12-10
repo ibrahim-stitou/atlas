@@ -339,6 +339,23 @@ export function editorSnapshot() {
   };
 }
 
+/** Texte d'un fichier : la version ouverte (avec ses modifications non enregistrées) ou celle du disque. */
+export async function fileText(path: string): Promise<string> {
+  const state = stateOf(path);
+  return state ? state.doc.toString() : fs.readFile(path);
+}
+
+/** Insère du texte à la place de la sélection de l'éditeur actif ; false sans éditeur. */
+export function insertAtCursor(text: string): boolean {
+  let done = false;
+  withView((v) => {
+    v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
+    v.focus();
+    done = true;
+  });
+  return done;
+}
+
 export function focusEditor() {
   view?.focus();
 }

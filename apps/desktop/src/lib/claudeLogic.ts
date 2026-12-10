@@ -78,3 +78,152 @@ export function diagnosticPrompt(rel: string, line: number, message: string, sou
   const from = source ? ` (${source})` : "";
   return `Corrige ce problème signalé dans \`${rel}\` à la ligne ${line}${from} :\n${message}\n\nModifie le fichier directement, sans changer le reste du comportement.`;
 }
+
+/** Symbole visé par un code lens ; lignes comptées depuis 1. */
+export interface LensCode {
+  rel: string;
+  name: string;
+  /** Genre de symbole (« fonction », « méthode », « classe », « constructeur »), ou vide. */
+  kind: string;
+  startLine: number;
+  endLine: number;
+  lang: string;
+  text: string;
+}
+
+/** « la fonction `f` » / « de la fonction `f` » ; « le constructeur » / « du constructeur ». */
+function symbolLabel(c: LensCode, of = false): string {
+  const name = `\`${c.name}\``;
+  if (!c.kind) return of ? `de ${name}` : name;
+  if (c.kind === "constructeur") return `${of ? "du" : "le"} constructeur ${name}`;
+  return `${of ? "de la" : "la"} ${c.kind} ${name}`;
+}
+
+const codeOf = (c: LensCode) => selectionPrompt(c.rel, c.startLine, c.endLine, c.lang, c.text).trimEnd();
+
+/** « Expliquer ce code » (code lens) : envoyé tel quel. */
+export function explainPrompt(c: LensCode): string {
+  return (
+    `Explique ${symbolLabel(c)} : son rôle, ses entrées et sorties, les effets de bord et les cas particuliers. ` +
+    `Sois concis et ne modifie aucun fichier.\n\n${codeOf(c)}`
+  );
+}
+
+/** « Écrire les tests » (code lens) : Claude suit les conventions de test du projet. */
+export function testsPrompt(c: LensCode): string {
+  return (
+    `Écris les tests ${symbolLabel(c, true)}. ` +
+    "Repère d'abord le framework et les conventions de test déjà utilisés dans le projet, puis crée ou complète le fichier de test adapté : " +
+    "cas nominaux, limites et erreurs. Ne modifie pas le code testé ; lance les tests si c'est possible." +
+    `\n\n${codeOf(c)}`
+  );
+}
+
+// ── Mentions du panneau (@fichier, @sélection, @problèmes, @terminal) ──────────
+
+export type Mention = { kind: "selection" | "problems" | "terminal" | "changes" } | { kind: "file"; path: string };
+
+/** Mentions spéciales proposées dans la liste, avec leurs variantes acceptées à l'envoi. */
+export const SPECIAL_MENTIONS = [
+  { name: "sélection", kind: "selection", detail: "Code sélectionné dans l'éditeur", aliases: ["selection"] },
+  { name: "problèmes", kind: "problems", detail: "Erreurs et avertissements du projet", aliases: ["problemes", "problems"] },
+  { name: "terminal", kind: "terminal", detail: "Dernières lignes du terminal actif", aliases: [] },
+  { name: "changements", kind: "changes", detail: "Modifications non commitées (diff Git)", aliases: ["changes", "diff"] },
+] as const;
+
+const SPECIAL_BY_NAME = new Map<string, Mention["kind"]>(
+  SPECIAL_MENTIONS.flatMap((m) => [m.name, ...m.aliases].map((n) => [n, m.kind] as const)),
+);
+
+/** Mentions présentes dans le texte, sans doublon. Un `@` collé à un mot (adresse e-mail) n'en est pas une. */
+export function findMentions(text: string): Mention[] {
+  const out: Mention[] = [];
+  const seen = new Set<string>();
+  for (const m of text.matchAll(/(^|\s)@(?:"([^"\n]+)"|([^\s"]+))/g)) {
+    const raw = m[2] ?? m[3].replace(/[.,;:!?)\]]+$/, "");
+    const kind = SPECIAL_BY_NAME.get(raw.toLowerCase());
+    const mention: Mention | null = kind
+      ? ({ kind } as Mention)
+      : /[/.]/.test(raw) && !raw.endsWith("/")
+        ? { kind: "file", path: raw }
+        : null;
+    const id = mention && (mention.kind === "file" ? `file:${mention.path}` : mention.kind);
+    if (mention && id && !seen.has(id)) {
+      seen.add(id);
+      out.push(mention);
+    }
+  }
+  return out;
+}
+
+/** Mention en cours de saisie juste avant le curseur : position du `@` et texte tapé après. */
+export function mentionQuery(before: string): { start: number; query: string } | null {
+  const m = /(^|\s)@("?[^\s"]*)$/.exec(before);
+  if (!m) return null;
+  return { start: m.index + m[1].length, query: m[2].replace(/^"/, "") };
+}
+
+/** Texte inséré pour une mention choisie dans la liste (guillemets si le chemin a des espaces). */
+export function mentionText(name: string): string {
+  return /\s/.test(name) ? `@"${name}" ` : `@${name} `;
+}
+
+export interface ContextBlock {
+  title: string;
+  body: string;
+  lang?: string;
+}
+
+const CONTEXT_MARK = "\n\n---\nContexte joint par Lumen :\n\n";
+
+/** Message envoyé : le texte tapé suivi du contexte des mentions. */
+export function withContext(text: string, blocks: ContextBlock[]): string {
+  if (!blocks.length) return text;
+  const parts = blocks.map((b) => {
+    const f = fence(b.body);
+    return `${b.title}\n${f}${b.lang ?? ""}\n${b.body}\n${f}`;
+  });
+  return `${text}${CONTEXT_MARK}${parts.join("\n\n")}`;
+}
+
+/** Texte tapé par l'utilisateur, sans le contexte joint (conversation reprise). */
+export function typedText(message: string): string {
+  const i = message.indexOf(CONTEXT_MARK);
+  return i < 0 ? message : message.slice(0, i);
+}
+
+// ── Blocs de code des réponses ─────────────────────────────────────────────────
+
+export type Segment = { kind: "text"; text: string } | { kind: "code"; lang: string; code: string; closed: boolean };
+
+/** Découpe une réponse Markdown en texte et blocs de code (un bloc non fermé est en cours de réception). */
+export function splitCodeBlocks(text: string): Segment[] {
+  const out: Segment[] = [];
+  const lines = text.split("\n");
+  let buffer: string[] = [];
+  let open: { marker: string; lang: string } | null = null;
+  const flushText = () => {
+    const t = buffer.join("\n");
+    if (t.trim()) out.push({ kind: "text", text: t.replace(/^\n+|\n+$/g, "") });
+    buffer = [];
+  };
+  for (const line of lines) {
+    if (!open) {
+      const m = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)[^`]*$/.exec(line);
+      if (m) {
+        flushText();
+        open = { marker: m[1], lang: m[2].toLowerCase() };
+      } else buffer.push(line);
+      continue;
+    }
+    const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+    if (close && close[1][0] === open.marker[0] && close[1].length >= open.marker.length) {
+      out.push({ kind: "code", lang: open.lang, code: buffer.join("\n"), closed: true });
+      buffer = [];
+      open = null;
+    } else buffer.push(line);
+  }
+  if (open) out.push({ kind: "code", lang: open.lang, code: buffer.join("\n"), closed: false });
+  else flushText();
+  return out;
+}

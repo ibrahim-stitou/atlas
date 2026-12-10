@@ -9,6 +9,7 @@ pub mod process;
 pub mod sessions;
 
 pub use process::{
-    AssistKind, AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, PermissionMode,
+    AssistKind, AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, ImageAttachment,
+    PermissionMode,
 };
-pub use sessions::{SessionInfo, list_sessions, project_dir_name};
+pub use sessions::{SessionInfo, TranscriptItem, list_sessions, project_dir_name, read_transcript};

@@ -23,6 +23,7 @@ import { openLintPanel } from "@codemirror/lint";
 import { diagnostics, formatDocument, goToDefinition, renameSymbol, showCodeActions, showReferences, showSymbols } from "./lsp";
 import { openSnippets } from "./snippets";
 import "./pathCompletion";
+import "./codeLens";
 import "./inlineSuggest";
 import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";

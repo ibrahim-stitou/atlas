@@ -7,6 +7,7 @@ import { activeTheme } from "../lib/theme";
 import { newTerminal, setTerminalHeight, setTerminalVisible, TERMINAL, terminalHeight, terminalVisible } from "../lib/ui";
 import { Sash } from "./Sash";
 import { workspace } from "../lib/workspace";
+import { registerTerminal, setCurrentTerminal } from "../lib/terminalBuffer";
 
 // Les sorties arrivent sur un seul canal d'événements ; on les aiguille par identifiant.
 // Ce qui arrive avant que la vue soit branchée est mis de côté.
@@ -71,6 +72,13 @@ function TerminalView(props: { session: Session; active: boolean }) {
     xterm.loadAddon(fit);
     xterm.open(host);
     focus = () => xterm.focus();
+    const unregister = registerTerminal(props.session.key, (maxLines) => {
+      const buffer = xterm.buffer.active;
+      const end = buffer.baseY + buffer.cursorY;
+      const lines: string[] = [];
+      for (let i = Math.max(0, end - maxLines + 1); i <= end; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
+      return lines.join("\n").replace(/\s+$/, "");
+    });
     // Taille de police et thème suivis en direct depuis les paramètres.
     const stopFont = createRoot((dispose) => {
       createEffect(
@@ -134,6 +142,7 @@ function TerminalView(props: { session: Session; active: boolean }) {
     if (props.active) xterm.focus();
 
     teardown = () => {
+      unregister();
       observer.disconnect();
       input.dispose();
       resized.dispose();
@@ -187,6 +196,8 @@ export function TerminalPanel() {
     if (active() === key) setActive(next[Math.min(i, next.length - 1)]?.key ?? null);
     if (next.length === 0) setTerminalVisible(false);
   };
+
+  createEffect(() => setCurrentTerminal(active()));
 
   // Afficher le panneau sans terminal en ouvre un ; « nouveau terminal » en ajoute un.
   createEffect(on(terminalVisible, (shown) => shown && sessions().length === 0 && add()));

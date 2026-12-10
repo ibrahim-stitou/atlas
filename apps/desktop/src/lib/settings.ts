@@ -30,6 +30,7 @@ export interface Settings {
   "editor.semanticHighlighting": boolean;
   /** Suggestions de Claude en texte fantôme pendant la saisie (Tab pour accepter). */
   "editor.inlineSuggest": boolean;
+  "editor.codeLens": boolean;
   /** Pause de frappe avant de demander une suggestion (ms). */
   "editor.inlineSuggestDelay": number;
   "files.autoSave": "off" | "afterDelay" | "onFocusChange";
@@ -83,6 +84,7 @@ export const DEFAULTS: Settings = {
   "editor.inlayHints": true,
   "editor.semanticHighlighting": true,
   "editor.inlineSuggest": true,
+  "editor.codeLens": true,
   "editor.inlineSuggestDelay": 500,
   "files.autoSave": "off",
   "files.autoSaveDelay": 1000,

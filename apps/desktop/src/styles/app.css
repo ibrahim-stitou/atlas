@@ -164,10 +164,37 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .tool-name { color: var(--accent); }
 .msg.info { font-size: 11px; opacity: 0.6; text-align: center; }
 .msg.error { color: var(--err); font-size: 12px; }
-.claude-input { border-top: 1px solid var(--border); padding: 8px; }
+.claude-input { border-top: 1px solid var(--border); padding: 8px; position: relative; }
 .claude-input textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
 .claude-input textarea:focus { outline: 1px solid var(--accent); }
 .claude-status { font-size: 11px; opacity: 0.6; }
+.claude-session { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.claude-session-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 260px; }
+.claude-session-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Réponses : blocs de code */
+.msg.assistant { display: flex; flex-direction: column; gap: 6px; white-space: normal; }
+.msg-text { white-space: pre-wrap; }
+.code-block { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.code-head { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-bottom: 1px solid var(--border); background: var(--bg-hover); font-size: 11px; }
+.code-head .spacer { flex: 1; }
+.code-lang { opacity: 0.7; font-family: var(--font-code); }
+.code-head button { font-size: 11px; padding: 1px 8px; }
+.code-block pre { margin: 0; padding: 8px; overflow-x: auto; font-family: var(--font-code); font-size: 12px; line-height: 1.45; white-space: pre; }
+
+/* Images jointes */
+.msg-images, .claude-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.msg-images img { max-width: 160px; max-height: 120px; border-radius: 4px; border: 1px solid var(--border); }
+.attachment { position: relative; }
+.attachment img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); display: block; }
+.attachment button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 16px; font-size: 12px; }
+
+/* Mentions */
+.mention-list { position: absolute; left: 8px; right: 8px; bottom: calc(100% - 4px); max-height: 240px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); z-index: 20; padding: 3px; }
+.mention-option { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+.mention-option.active { background: var(--selection, var(--bg-hover)); }
+.mention-name { font-family: var(--font-code); font-size: 12px; color: var(--fg-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mention-detail { font-size: 11px; opacity: 0.6; white-space: nowrap; }
 
 /* Barre d'état */
 .statusbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 10px; background: var(--bg-alt); border-top: 1px solid var(--border); font-size: 11px; }
@@ -215,6 +242,12 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
   border-radius: 4px; padding: 6px; font: inherit;
 }
 .scm-message:focus { outline: none; border-color: var(--accent); }
+.scm-message-box { position: relative; display: flex; flex-direction: column; }
+.scm-message-box .scm-message { padding-right: 30px; }
+.scm-ai { position: absolute; top: 4px; right: 4px; display: flex; flex-direction: column; gap: 2px; }
+.scm-ai button { padding: 3px; opacity: 0.7; }
+.scm-ai button:hover:not(:disabled) { opacity: 1; color: var(--accent); }
+.scm-ai button.busy { opacity: 1; color: var(--accent); animation: suggest-pulse 1s ease-in-out infinite; }
 .scm-commit { width: 100%; }
 .scm-group { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; text-transform: uppercase; opacity: 0.8; }
 .scm-group button { background: none; border: none; padding: 0 4px; }
@@ -441,6 +474,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .file-badge { display: inline-grid; place-items: center; min-width: 22px; height: 14px; padding: 0 3px; border-radius: 3px; flex: none; font: bold 8.5px/1 var(--font-ui); letter-spacing: 0.02em; text-transform: uppercase; color: var(--badge); background: color-mix(in srgb, var(--badge) 18%, transparent); }
 
 /* Claude dans l'éditeur : texte fantôme */
+.cm-lens { font-family: var(--font-ui); font-size: 11px; line-height: 16px; color: var(--fg); opacity: 0.55; user-select: none; white-space: nowrap; }
+.cm-lens-action { cursor: pointer; }
+.cm-lens-action:hover { color: var(--accent); opacity: 1; text-decoration: underline; }
+.cm-lens-sep { margin: 0 6px; }
+.cm-lens:hover { opacity: 0.9; }
 .cm-ghost { color: var(--fg); opacity: 0.45; font-style: italic; white-space: pre; pointer-events: none; }
 .suggest-status { display: inline-flex; align-items: center; }
 .suggest-status.off { opacity: 0.4; }

@@ -13,12 +13,21 @@ import {
   sync,
   unstage,
 } from "../lib/git";
-import type { GitFile } from "../lib/ipc";
+import { cleanCommitMessage, commitPrompt } from "../lib/aiLogic";
+import { AssistPool } from "../lib/assist";
+import { git, type GitFile } from "../lib/ipc";
+import { notifyError, notifyInfo } from "../lib/notify";
+import { settings } from "../lib/settings";
+import { askClaude } from "../lib/ui";
 import { baseName, parentOf } from "../lib/paths";
 import { openFile, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 import { showGitDiff } from "./DiffView";
+import { ScanSearch, Sparkles } from "./Icons";
 import { branchMenu } from "./StatusBar";
+
+/** Rédaction des messages de commit : processus ponctuel, gardé pour les commits suivants. */
+const writerPool = new AssistPool("write", 6);
 
 export function SourceControl() {
   const [message, setMessage] = createSignal("");
@@ -28,6 +37,37 @@ export function SourceControl() {
   const doCommit = async () => {
     if (message().trim() && (await commit(message()))) setMessage("");
   };
+
+  // Message rédigé par Claude, affiché au fil de l'écriture ; un second clic l'arrête.
+  const [writing, setWriting] = createSignal<(() => void) | null>(null);
+  const writeMessage = async () => {
+    const stopWriting = writing();
+    if (stopWriting) return stopWriting();
+    const root = repo()?.root;
+    if (!root) return;
+    try {
+      const pending = await git.pending(root);
+      if (!pending.diff.trim() && !pending.untracked.length) return notifyInfo("Aucune modification à décrire.");
+      const job = writerPool.run({ cwd: root, model: settings["claude.completionModel"] }, commitPrompt(pending), (text) =>
+        setMessage(cleanCommitMessage(text)),
+      );
+      setWriting(() => job.cancel);
+      const raw = await job.promise;
+      if (raw !== null) setMessage(cleanCommitMessage(raw));
+    } catch (e) {
+      notifyError(`Message de commit impossible : ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setWriting(null);
+    }
+  };
+
+  // Revue avant commit dans le panneau Claude : le diff est joint par la mention @changements.
+  const review = () =>
+    askClaude(
+      "Relis @changements avant le commit. Signale les bugs, oublis, problèmes de sécurité et incohérences, " +
+        "du plus grave au moins grave, avec fichier et ligne. Ne modifie aucun fichier.",
+      true,
+    );
 
   return (
     <div class="scm">
@@ -52,19 +92,40 @@ export function SourceControl() {
                 ⟳
               </button>
             </header>
-            <textarea
-              class="scm-message"
-              rows={3}
-              placeholder={`Message de commit (Ctrl+Entrée) sur « ${r().branch ?? "HEAD"} »`}
-              value={message()}
-              onInput={(e) => setMessage(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  void doCommit();
-                }
-              }}
-            />
+            <div class="scm-message-box">
+              <textarea
+                class="scm-message"
+                rows={3}
+                placeholder={`Message de commit (Ctrl+Entrée) sur « ${r().branch ?? "HEAD"} »`}
+                value={message()}
+                onInput={(e) => setMessage(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void doCommit();
+                  }
+                }}
+              />
+              <div class="scm-ai">
+                <button
+                  class="icon"
+                  classList={{ busy: !!writing() }}
+                  disabled={r().files.length === 0}
+                  title={writing() ? "Arrêter la rédaction" : "Rédiger le message de commit avec Claude"}
+                  onClick={() => void writeMessage()}
+                >
+                  <Sparkles size={13} />
+                </button>
+                <button
+                  class="icon"
+                  disabled={r().files.length === 0}
+                  title="Revue par Claude des modifications avant le commit (dans le panneau Claude)"
+                  onClick={review}
+                >
+                  <ScanSearch size={13} />
+                </button>
+              </div>
+            </div>
             <button
               class="primary scm-commit"
               disabled={!message().trim() || !!gitBusy() || r().files.length === 0}

@@ -282,10 +282,99 @@ pub fn switch(root: &Path, branch: &str, create: bool) -> Result<()> {
     run(cmd).map(|_| ())
 }
 
+/// Ce qui sera validé, pour rédiger le message de commit.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingChanges {
+    /// Vrai si l'index contient des changements (sinon, tout sera indexé au commit).
+    pub staged: bool,
+    pub stat: String,
+    pub diff: String,
+    /// Nouveaux fichiers non suivis (absents du diff).
+    pub untracked: Vec<String>,
+    /// Sujets des derniers commits, pour reprendre leur style et leur langue.
+    pub recent: Vec<String>,
+}
+
+fn output(root: &Path, args: &[&str]) -> String {
+    let mut cmd = git(root);
+    cmd.args(args);
+    run(cmd).map(text).unwrap_or_default()
+}
+
+pub fn pending_changes(root: &Path) -> Result<PendingChanges> {
+    let staged = !output(root, &["diff", "--cached", "--name-only"])
+        .trim()
+        .is_empty();
+    let (stat, diff) = if staged {
+        (
+            output(root, &["diff", "--cached", "--stat"]),
+            output(root, &["diff", "--cached", "--no-color", "-U2"]),
+        )
+    } else {
+        // Dépôt sans commit : pas de HEAD, le diff de l'arbre suffit.
+        let has_head = {
+            let mut cmd = git(root);
+            cmd.args(["rev-parse", "--verify", "-q", "HEAD"]);
+            run(cmd).is_ok()
+        };
+        let base: &[&str] = if has_head { &["HEAD"] } else { &[] };
+        (
+            output(root, &[&["diff", "--stat"][..], base].concat()),
+            output(root, &[&["diff", "--no-color", "-U2"][..], base].concat()),
+        )
+    };
+    let untracked = if staged {
+        Vec::new()
+    } else {
+        output(root, &["ls-files", "--others", "--exclude-standard"])
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    let recent = output(root, &["log", "-n", "12", "--format=%s"])
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    Ok(PendingChanges {
+        staged,
+        stat,
+        diff,
+        untracked,
+        recent,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn pending_changes_prefers_index_then_worktree() {
+        let dir = repo();
+        let root = dir.path();
+        fs::write(root.join("a.txt"), "un\n").unwrap();
+        let first = pending_changes(root).unwrap();
+        assert!(!first.staged);
+        assert_eq!(first.untracked, vec!["a.txt".to_string()]);
+        assert!(first.recent.is_empty());
+
+        stage(root, &["a.txt".into()]).unwrap();
+        commit(root, "Premier commit", false).unwrap();
+        fs::write(root.join("a.txt"), "un\ndeux\n").unwrap();
+        let worktree = pending_changes(root).unwrap();
+        assert!(!worktree.staged);
+        assert!(worktree.diff.contains("+deux"));
+        assert_eq!(worktree.recent, vec!["Premier commit".to_string()]);
+
+        fs::write(root.join("b.txt"), "b\n").unwrap();
+        stage(root, &["b.txt".into()]).unwrap();
+        let index = pending_changes(root).unwrap();
+        assert!(index.staged);
+        assert!(index.diff.contains("+b") && !index.diff.contains("+deux"));
+        assert!(index.untracked.is_empty());
+    }
 
     fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use lumen_git::RepoStatus;
+use lumen_git::{PendingChanges, RepoStatus};
 
 use crate::{CmdResult, blocking, err};
 
@@ -63,6 +63,14 @@ pub async fn git_branches(root: PathBuf) -> CmdResult<Vec<String>> {
 #[tauri::command]
 pub async fn git_switch(root: PathBuf, branch: String, create: bool) -> CmdResult<()> {
     blocking(move || lumen_git::switch(&root, &branch, create))
+        .await?
+        .map_err(err)
+}
+
+/// Changements qui seront validés, pour rédiger le message de commit.
+#[tauri::command]
+pub async fn git_pending(root: PathBuf) -> CmdResult<PendingChanges> {
+    blocking(move || lumen_git::pending_changes(&root))
         .await?
         .map_err(err)
 }

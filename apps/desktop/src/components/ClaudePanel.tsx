@@ -16,14 +16,118 @@ import {
   sessionEnded,
   type PermissionRequest,
 } from "../lib/claude";
-import { claude, type ClaudeEvent, type PermissionMode, type SessionInfo, type StreamMessage } from "../lib/ipc";
+import { mentionQuery, mentionText, splitCodeBlocks, typedText, withContext } from "../lib/claudeLogic";
+import { applySnippet } from "../lib/inlineEdit";
+import {
+  claude,
+  type ClaudeEvent,
+  type ImageAttachment,
+  type PermissionMode,
+  type SessionInfo,
+  type StreamMessage,
+  type TranscriptItem,
+} from "../lib/ipc";
+import { type MentionOption, mentionOptions, resolveMentions } from "../lib/mentions";
+import { notifyInfo, notifyWarning } from "../lib/notify";
 import { baseName, relativeTo } from "../lib/paths";
-import { askRequest, setAskRequest } from "../lib/ui";
-import { reloadCleanTabs, setError, workspace } from "../lib/workspace";
+import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
+import { insertAtCursor, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
 import { setDiffTarget } from "./DiffView";
+import { History, Pencil } from "./Icons";
+
+/** Image collée, en attente d'envoi. */
+interface PastedImage extends ImageAttachment {
+  url: string;
+}
+
+const MAX_IMAGES = 5;
+/** Taille maximale d'une image encodée en base64 (environ 5 Mo d'image). */
+const MAX_IMAGE_BASE64 = Math.floor((5 * 1024 * 1024 * 4) / 3);
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+// Noms donnés aux conversations dans Lumen (Claude Code n'a pas de champ prévu pour ça).
+const NAMES_KEY = "lumen.sessionNames";
+const sessionNames = (): Record<string, string> => JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}");
+function renameSession(id: string, name: string) {
+  const names = sessionNames();
+  if (name) names[id] = name;
+  else delete names[id];
+  localStorage.setItem(NAMES_KEY, JSON.stringify(names));
+}
+
+function readImage(file: File): Promise<PastedImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve({ url, mediaType: file.type, data: url.slice(url.indexOf(",") + 1) });
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Réponse de Claude : texte, et blocs de code avec Copier / Insérer / Appliquer. */
+function AssistantText(props: { text: string }) {
+  const [copied, setCopied] = createSignal(-1);
+  const withEditor = (run: (v: import("@codemirror/view").EditorView) => void) => {
+    let found = false;
+    withView((v) => {
+      found = true;
+      run(v);
+    });
+    if (!found) notifyInfo("Ouvrez un fichier dans l'éditeur d'abord.");
+  };
+  return (
+    <div class="msg assistant">
+      <For each={splitCodeBlocks(props.text)}>
+        {(segment, i) =>
+          segment.kind === "text" ? (
+            <div class="msg-text">{segment.text}</div>
+          ) : (
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">{segment.lang || "code"}</span>
+                <span class="spacer" />
+                <button
+                  title="Copier le code"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(segment.code).then(() => {
+                      setCopied(i());
+                      setTimeout(() => setCopied(-1), 1200);
+                    })
+                  }
+                >
+                  {copied() === i() ? "Copié" : "Copier"}
+                </button>
+                <button
+                  title="Insérer à la place de la sélection de l'éditeur"
+                  onClick={() => insertAtCursor(segment.code) || notifyInfo("Ouvrez un fichier dans l'éditeur d'abord.")}
+                >
+                  Insérer
+                </button>
+                <Show when={segment.closed}>
+                  <button
+                    title="Claude intègre ce code au fichier ouvert (ou à la sélection) ; vous revoyez le diff dans l'éditeur"
+                    onClick={() => withEditor((v) => applySnippet(v, segment.code, segment.lang))}
+                  >
+                    Appliquer
+                  </button>
+                </Show>
+              </div>
+              <pre>
+                <code>{segment.code}</code>
+              </pre>
+            </div>
+          )
+        }
+      </For>
+    </div>
+  );
+}
 
 type Item =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; images?: string[] }
   | { kind: "assistant"; text: string }
   | { kind: "tool"; id: string; name: string; detail: string; status: "running" | "ok" | "error" }
   | { kind: "info"; text: string }
@@ -57,6 +161,11 @@ export function ClaudePanel() {
   const [resume, setResume] = createSignal<string>("");
   const [mode, setMode] = createSignal<PermissionMode>(settings["claude.permissionMode"]);
   const [input, setInput] = createSignal("");
+  const [images, setImages] = createSignal<PastedImage[]>([]);
+  const [mention, setMention] = createSignal<{ start: number; query: string; options: MentionOption[]; index: number } | null>(null);
+  // Session de la conversation en cours (message d'initialisation), pour la renommer ou la poursuivre.
+  const [currentSession, setCurrentSession] = createSignal("");
+  const [names, setNames] = createSignal(sessionNames());
   let scroller!: HTMLDivElement;
   let textarea!: HTMLTextAreaElement;
 
@@ -78,6 +187,8 @@ export function ClaudePanel() {
     setStatus("stopped");
     setItems([]);
     setResume("");
+    setCurrentSession("");
+    setImages([]);
     void refreshSessions();
   }));
 
@@ -85,7 +196,10 @@ export function ClaudePanel() {
     const main = m.parent_tool_use_id == null;
     switch (m.type) {
       case "system":
-        if (m.subtype === "init") setStatus((s) => (s === "starting" ? "idle" : s));
+        if (m.subtype === "init") {
+          setStatus((s) => (s === "starting" ? "idle" : s));
+          if (m.session_id) setCurrentSession(m.session_id);
+        }
         else if (m.subtype === "api_retry") push({ kind: "info", text: "Nouvelle tentative de l'API…" });
         break;
       case "stream_event": {
@@ -156,6 +270,8 @@ export function ClaudePanel() {
       else {
         sessionEnded();
         setStatus("stopped");
+        // Le prochain message poursuit la conversation affichée.
+        if (currentSession()) setResume(currentSession());
         void refreshSessions();
       }
     });
@@ -196,13 +312,22 @@ export function ClaudePanel() {
 
   const send = async () => {
     const text = input().trim();
-    if (!text || status() === "busy") return;
+    const pasted = images();
+    if ((!text && !pasted.length) || status() === "busy") return;
+    const { blocks, missing } = await resolveMentions(text);
+    if (missing.length) notifyWarning(`Mentions sans contenu : ${missing.join(", ")}`);
     if (status() === "stopped" && !(await start())) return;
     setInput("");
-    push({ kind: "user", text });
+    setImages([]);
+    setMention(null);
+    const shown = blocks.length ? `${text}\n\n(contexte joint : ${blocks.length} élément${blocks.length > 1 ? "s" : ""})` : text;
+    push({ kind: "user", text: shown, images: pasted.map((i) => i.url) });
     setStatus("busy");
     try {
-      await claude.send(text);
+      await claude.send(
+        withContext(text || "Voici une image.", blocks),
+        pasted.map(({ mediaType, data }) => ({ mediaType, data })),
+      );
     } catch (e) {
       setStatus("stopped");
       push({ kind: "error", text: String(e) });
@@ -213,6 +338,109 @@ export function ClaudePanel() {
     await claude.stop();
     sessionEnded();
     setStatus("stopped");
+  };
+
+  // ── Historique : recherche (palette), reprise avec les messages passés, renommage ──
+
+  const lastPrompt = (s: SessionInfo) => (s.lastPrompt ? typedText(s.lastPrompt).trim() : null);
+  const sessionName = (s: SessionInfo) => names()[s.id] ?? s.title ?? lastPrompt(s) ?? s.id.slice(0, 8);
+  const shownSession = () => resume() || currentSession();
+  const shownName = () => {
+    const id = shownSession();
+    if (!id) return "Nouvelle conversation";
+    const s = sessions().find((x) => x.id === id);
+    return names()[id] ?? (s ? sessionName(s) : "Conversation en cours");
+  };
+
+  const fromTranscript = (t: TranscriptItem): Item =>
+    t.kind === "tool"
+      ? { kind: "tool", id: "", name: t.name, detail: toolDetail({ path: t.detail }, workspace()), status: "ok" }
+      : t.kind === "user"
+        ? { kind: "user", text: typedText(t.text) }
+        : t;
+
+  const openSession = async (id: string) => {
+    setResume(id);
+    setCurrentSession(id);
+    setItems([]);
+    const dir = workspace();
+    if (!id || !dir) return;
+    const list = await claude.transcript(dir, id).catch(() => [] as TranscriptItem[]);
+    setItems(list.map(fromTranscript));
+    push({ kind: "info", text: "Conversation reprise : votre prochain message la poursuit." });
+  };
+
+  const showHistory = async () => {
+    await refreshSessions();
+    openPick({
+      placeholder: "Rechercher une conversation de ce dossier",
+      current: shownSession() || "new",
+      items: [
+        { id: "new", label: "Nouvelle conversation" },
+        ...sessions().map((s) => ({
+          id: s.id,
+          label: sessionName(s),
+          detail: `${new Date(s.updatedAt).toLocaleString()}${lastPrompt(s) && lastPrompt(s) !== sessionName(s) ? ` · ${lastPrompt(s)}` : ""}`,
+        })),
+      ],
+      onAccept: (id) => void openSession(id === "new" ? "" : id),
+    });
+  };
+
+  const rename = async () => {
+    const id = shownSession();
+    if (!id) return;
+    const name = await promptText("Nom de la conversation (vide : titre de Claude)", names()[id] ?? shownName());
+    if (name === null) return;
+    renameSession(id, name.trim());
+    setNames(sessionNames());
+  };
+
+  // ── Mentions : liste proposée après un @ ──
+
+  const updateMention = () => {
+    const before = textarea.value.slice(0, textarea.selectionStart);
+    const q = mentionQuery(before);
+    if (!q) return setMention(null);
+    void mentionOptions(q.query).then((options) => {
+      const now = mentionQuery(textarea.value.slice(0, textarea.selectionStart));
+      if (now?.start === q.start && now.query === q.query) setMention(options.length ? { ...q, options, index: 0 } : null);
+    });
+  };
+
+  const chooseMention = (option: MentionOption) => {
+    const m = mention();
+    if (!m) return;
+    const caret = textarea.selectionStart;
+    const value = input();
+    const inserted = mentionText(option.name);
+    setInput(value.slice(0, m.start) + inserted + value.slice(caret));
+    setMention(null);
+    queueMicrotask(() => {
+      textarea.focus();
+      textarea.selectionStart = textarea.selectionEnd = m.start + inserted.length;
+    });
+  };
+
+  const onPaste = async (e: ClipboardEvent) => {
+    const files = [...(e.clipboardData?.items ?? [])]
+      .filter((i) => i.kind === "file" && IMAGE_TYPES.includes(i.type))
+      .map((i) => i.getAsFile())
+      .filter((f): f is File => !!f);
+    if (!files.length) return;
+    e.preventDefault();
+    for (const file of files) {
+      if (images().length >= MAX_IMAGES) {
+        notifyWarning(`${MAX_IMAGES} images au plus par message.`);
+        break;
+      }
+      const image = await readImage(file).catch(() => null);
+      if (!image || image.data.length > MAX_IMAGE_BASE64) {
+        notifyWarning("Image ignorée : 5 Mo au plus (PNG, JPEG, GIF ou WebP).");
+        continue;
+      }
+      setImages((list) => [...list, image]);
+    }
   };
 
   // Demandes venues de l'éditeur (sélection, diagnostic).
@@ -243,22 +471,26 @@ export function ClaudePanel() {
     return text.length > 600 ? `${text.slice(0, 597)}…` : text;
   };
 
-  const sessionLabel = (s: SessionInfo) =>
-    `${s.title ?? s.lastPrompt ?? s.id.slice(0, 8)} — ${new Date(s.updatedAt).toLocaleString()}`;
-
   return (
     <aside class="claude">
       <header class="claude-header">
         <strong>Claude</strong>
-        <select
-          value={resume()}
-          disabled={status() !== "stopped"}
-          onChange={(e) => setResume(e.currentTarget.value)}
-          title="Reprendre une session Claude Code de ce dossier"
-        >
-          <option value="">Nouvelle conversation</option>
-          <For each={sessions()}>{(s) => <option value={s.id}>{sessionLabel(s)}</option>}</For>
-        </select>
+        <div class="claude-session">
+          <button
+            class="claude-session-pick"
+            disabled={status() !== "stopped" || !workspace()}
+            onClick={() => void showHistory()}
+            title={status() === "stopped" ? "Historique des conversations de ce dossier : rechercher, reprendre" : "Arrêtez la conversation pour en changer"}
+          >
+            <History size={13} />
+            <span>{shownName()}</span>
+          </button>
+          <Show when={shownSession()}>
+            <button class="icon" title="Renommer la conversation" onClick={() => void rename()}>
+              <Pencil size={12} />
+            </button>
+          </Show>
+        </div>
         <select
           value={mode()}
           disabled={status() !== "stopped"}
@@ -289,10 +521,19 @@ export function ClaudePanel() {
         <For each={items}>
           {(item) => (
             <Switch>
-              <Match when={item.kind === "user" && item}>{(it) => <div class="msg user">{it().text}</div>}</Match>
-              <Match when={item.kind === "assistant" && item}>
-                {(it) => <div class="msg assistant">{it().text}</div>}
+              <Match when={item.kind === "user" && item}>
+                {(it) => (
+                  <div class="msg user">
+                    <Show when={it().images?.length}>
+                      <div class="msg-images">
+                        <For each={it().images}>{(url) => <img src={url} alt="Image jointe" />}</For>
+                      </div>
+                    </Show>
+                    {it().text}
+                  </div>
+                )}
               </Match>
+              <Match when={item.kind === "assistant" && item}>{(it) => <AssistantText text={it().text} />}</Match>
               <Match when={item.kind === "tool" && item}>
                 {(it) => (
                   <div class={`msg tool ${it().status}`}>
@@ -389,13 +630,77 @@ export function ClaudePanel() {
       </For>
 
       <footer class="claude-input">
+        <Show when={mention()}>
+          {(m) => (
+            <div class="mention-list" role="listbox">
+              <For each={m().options}>
+                {(option, i) => (
+                  <div
+                    class="mention-option"
+                    classList={{ active: i() === m().index }}
+                    role="option"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      chooseMention(option);
+                    }}
+                  >
+                    <span class="mention-name">@{option.name}</span>
+                    <span class="mention-detail">{option.detail}</span>
+                  </div>
+                )}
+              </For>
+            </div>
+          )}
+        </Show>
+        <Show when={images().length}>
+          <div class="claude-attachments">
+            <For each={images()}>
+              {(image, i) => (
+                <div class="attachment">
+                  <img src={image.url} alt="Image collée" />
+                  <button title="Retirer l'image" onClick={() => setImages((list) => list.filter((_, j) => j !== i()))}>
+                    ×
+                  </button>
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
         <textarea
           ref={textarea}
-          placeholder={workspace() ? "Demandez à Claude… (Entrée pour envoyer)" : "Ouvrez un dossier pour commencer"}
+          placeholder={
+            workspace() ? "Demandez à Claude… @ pour joindre un fichier, la sélection, les problèmes ou le terminal" : "Ouvrez un dossier pour commencer"
+          }
           disabled={!workspace() || status() === "busy" || status() === "starting"}
           value={input()}
-          onInput={(e) => setInput(e.currentTarget.value)}
+          onInput={(e) => {
+            setInput(e.currentTarget.value);
+            updateMention();
+          }}
+          onClick={updateMention}
+          onBlur={() => setMention(null)}
+          onPaste={(e) => void onPaste(e)}
           onKeyDown={(e) => {
+            const m = mention();
+            if (m) {
+              const n = m.options.length;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setMention({ ...m, index: (m.index + (e.key === "ArrowDown" ? 1 : n - 1)) % n });
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                chooseMention(m.options[m.index]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setMention(null);
+                return;
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send();
