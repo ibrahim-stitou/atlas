@@ -8,7 +8,9 @@ import { Bell, Sparkles } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { problemCounts, serverInfo } from "../lib/lsp";
-import { stats } from "../lib/claude";
+import { contextPercent, quota, setSessionSheetOpen, stats } from "../lib/claude";
+import { authStatus, methodText } from "../lib/claudeAccount";
+import { t } from "../lib/i18n";
 import { formatTokens } from "../lib/claudeLogic";
 import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
@@ -83,14 +85,42 @@ export function StatusBar() {
       <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>
         ⊗ {problemCounts().errors} ⚠ {problemCounts().warnings}
       </button>
+      <Show when={authStatus()}>
+        {(a) => (
+          <button
+            class="status-item claude-account"
+            classList={{ warn: !a().installed || !a().loggedIn }}
+            title={
+              !a().installed
+                ? t("Claude Code n'est pas installé")
+                : a().loggedIn
+                  ? [t("Claude Code connecté"), methodText(a()), a().email && a().orgName?.includes(a().email!) ? null : a().orgName, a().email].filter(Boolean).join(" · ")
+                  : t("Claude Code n'est pas connecté : cliquez pour vous connecter")
+            }
+            onClick={() => setClaudeVisible(true)}
+          >
+            ✻ {!a().installed ? t("Claude absent") : a().loggedIn ? methodText(a()) : t("Claude non connecté")}
+          </button>
+        )}
+      </Show>
       <Show when={stats()}>
         {(s) => (
           <button
             class="status-item claude-stats"
-            title={`Claude${s().model ? ` (${s().model})` : ""} : ${s().context.toLocaleString()} jetons dans le contexte · coût cumulé estimé par Claude Code : ${s().cost.toFixed(4)} $`}
-            onClick={() => setClaudeVisible(true)}
+            classList={{ high: contextPercent(s()) >= (settings["claude.contextAlert"] || 101) }}
+            title={t("Contexte : {used} / {total} jetons ({p} %) · coût de la session : {cost} $ · cliquez pour la fiche Session", {
+              used: s().context.toLocaleString(),
+              total: s().contextWindow.toLocaleString(),
+              p: contextPercent(s()),
+              cost: s().cost.toFixed(4),
+            })}
+            onClick={() => setSessionSheetOpen(true)}
           >
-            ✻ {formatTokens(s().context)} · {s().cost.toFixed(2)} $
+            <span class="ctx-gauge">
+              <span style={{ width: `${contextPercent(s())}%` }} />
+            </span>
+            {formatTokens(s().context)}/{formatTokens(s().contextWindow)} · {s().cost.toFixed(2)} $
+            <Show when={quota()?.fiveHour}>{(w) => <span class="quota-chip"> · 5 h {w().percent} %</span>}</Show>
           </button>
         )}
       </Show>

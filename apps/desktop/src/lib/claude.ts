@@ -7,6 +7,22 @@ import { createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { claude, fs, type StreamMessage } from "./ipc";
 import { contextTokens, editTarget, proposedAfter, type Usage } from "./claudeLogic";
+import {
+  addUsage,
+  contextWindowOf,
+  crossed,
+  monthSpend,
+  parseHistory,
+  percentOf,
+  readModelUsage,
+  readRateLimit,
+  type ModelUsage,
+  type Quota,
+  type UsageRecord,
+} from "./claudeUsage";
+import { t } from "./i18n";
+import { notifyError, notifyWarning } from "./notify";
+import { settings } from "./settings";
 import { diagnostics } from "./lsp";
 import { norm, relativeTo } from "./paths";
 import { normalizeEol } from "./text";
@@ -147,22 +163,131 @@ export function forgetChanges() {
 
 export interface SessionStats {
   model?: string;
+  /** Tokens du contexte au dernier tour. */
   context: number;
+  contextWindow: number;
   cost: number;
+  /** Tokens et coût cumulés par modèle (sous-agents compris). */
+  models: Record<string, ModelUsage>;
+  sessionId?: string;
+  cwd?: string;
+  version?: string;
+  permissionMode?: string;
+  apiKeySource?: string;
+  tools: string[];
+  mcpServers: { name: string; status: string }[];
+  turns: number;
+  durationMs: number;
+  apiMs: number;
+  /** « compacting » pendant une compaction. */
+  activity?: string;
 }
 export const [stats, setStats] = createSignal<SessionStats | null>(null);
+/** Quota de l'abonnement : survit aux sessions (il est propre au compte). */
+export const [quota, setQuota] = createSignal<Quota | null>(null);
 
-/** Suit les messages du flux : modèle, taille du contexte, coût cumulé. */
+const HISTORY_KEY = "lumen.claude.usage";
+export const [usageHistory, setUsageHistory] = createSignal<UsageRecord[]>(parseHistory(localStorage.getItem(HISTORY_KEY)));
+
+function recordUsage(delta: Record<string, ModelUsage>) {
+  const before = monthSpend(usageHistory());
+  const next = addUsage(usageHistory(), delta, workspace() ?? "?");
+  setUsageHistory(next);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  const budget = settings["claude.monthlyBudget"];
+  if (crossed(before, monthSpend(next), budget)) notifyWarning(t("Budget mensuel de Claude dépassé : {spent} $ sur {budget} $.", { spent: monthSpend(next).toFixed(2), budget }));
+}
+
+export function clearUsageHistory() {
+  setUsageHistory([]);
+  localStorage.removeItem(HISTORY_KEY);
+}
+
+const emptyStats = (): SessionStats => ({ context: 0, contextWindow: 200_000, cost: 0, models: {}, tools: [], mcpServers: [], turns: 0, durationMs: 0, apiMs: 0 });
+
+/** Pourcentage du contexte utilisé. */
+export const contextPercent = (s: SessionStats) => percentOf(s.context, s.contextWindow);
+
+function setContext(context: number) {
+  const prev = stats();
+  const next = { ...(prev ?? emptyStats()), context };
+  setStats(next);
+  const threshold = settings["claude.contextAlert"];
+  if (prev && crossed(contextPercent(prev), contextPercent(next), threshold))
+    notifyWarning(t("Contexte de Claude rempli à {n} % : compactez la conversation pour continuer sereinement.", { n: contextPercent(next) }), [
+      { label: t("Compacter"), run: () => requestSessionAction({ kind: "compact" }) },
+    ]);
+}
+
+function observeQuota(info: unknown) {
+  const next = readRateLimit(info);
+  if (!next) return;
+  const prev = quota();
+  setQuota(next);
+  const threshold = settings["claude.quotaAlert"];
+  for (const [key, label] of [["fiveHour", "fenêtre de 5 h"], ["sevenDay", "semaine"]] as const) {
+    const w = next[key];
+    if (w && crossed(prev?.[key]?.percent ?? 0, w.percent, threshold))
+      notifyWarning(t("Quota de Claude ({window}) utilisé à {n} %.", { window: t(label), n: w.percent }));
+  }
+  if (next.status === "rejected" && prev?.status !== "rejected") notifyError(t("Quota de Claude atteint : les requêtes sont refusées jusqu'à la réinitialisation."));
+}
+
+/** Suit les messages du flux : modèle, contexte, tokens et coût, quota, compaction. */
 export function observe(m: StreamMessage) {
   const any = m as any;
-  if (m.type === "system" && m.subtype === "init") setStats((s) => ({ context: 0, cost: 0, ...s, model: any.model }));
-  else if (m.type === "assistant" && m.parent_tool_use_id == null && any.message?.usage) {
+  if (m.type === "system" && m.subtype === "init") {
+    setStats((s) => ({
+      ...(s ?? emptyStats()),
+      model: any.model,
+      sessionId: any.session_id,
+      cwd: any.cwd,
+      version: any.claude_code_version,
+      permissionMode: any.permissionMode,
+      apiKeySource: any.apiKeySource,
+      tools: Array.isArray(any.tools) ? any.tools : [],
+      mcpServers: Array.isArray(any.mcp_servers) ? any.mcp_servers : [],
+      contextWindow: contextWindowOf(any.model, s?.models ?? {}),
+    }));
+  } else if (m.type === "system" && m.subtype === "status") {
+    setStats((s) => s && { ...s, activity: any.status ?? undefined });
+  } else if (m.type === "system" && m.subtype === "compact_boundary") {
+    const post = any.compact_metadata?.post_tokens;
+    if (typeof post === "number") setContext(post);
+  } else if (m.type === "rate_limit_event") {
+    observeQuota(any.rate_limit_info);
+  } else if (m.type === "assistant" && m.parent_tool_use_id == null && any.message?.usage) {
     const context = contextTokens(any.message.usage as Usage);
-    if (context > 0) setStats((s) => ({ cost: 0, ...s, context }));
-  } else if (m.type === "result" && typeof m.total_cost_usd === "number") {
-    setStats((s) => ({ context: 0, ...s, cost: m.total_cost_usd! }));
+    if (context > 0) setContext(context);
+  } else if (m.type === "result") {
+    const models = readModelUsage(any.modelUsage);
+    setStats((s) => {
+      const base = s ?? emptyStats();
+      return {
+        ...base,
+        cost: typeof m.total_cost_usd === "number" ? m.total_cost_usd : base.cost,
+        models: Object.keys(models).length ? models : base.models,
+        contextWindow: contextWindowOf(base.model, Object.keys(models).length ? models : base.models),
+        turns: base.turns + (typeof any.num_turns === "number" ? any.num_turns : 0),
+        durationMs: base.durationMs + num(any.duration_ms),
+        apiMs: base.apiMs + num(any.duration_api_ms),
+        activity: undefined,
+      };
+    });
+    // Delta depuis le résultat précédent (une commande locale comme /compact peut en avoir un).
+    recordUsage(readModelUsage(any.model_usage_since_last_result));
   }
 }
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+// ── Actions sur la session (fiche Session, barre d'état, alertes) → panneau Claude ──
+
+export type SessionAction = { kind: "compact"; instruction?: string } | { kind: "restart" } | { kind: "reset" };
+export const [sessionAction, setSessionAction] = createSignal<SessionAction | null>(null);
+export const requestSessionAction = (action: SessionAction) => setSessionAction(action);
+/** Fiche « Session » ouverte. */
+export const [sessionSheetOpen, setSessionSheetOpen] = createSignal(false);
 
 // ── Protocole de contrôle ───────────────────────────────────────────────────
 

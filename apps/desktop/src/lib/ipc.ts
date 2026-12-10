@@ -187,12 +187,56 @@ export type TranscriptItem =
   | { kind: "assistant"; text: string }
   | { kind: "tool"; name: string; detail: string };
 
+/** État de connexion de Claude Code (`claude auth status`). */
+export interface AuthStatus {
+  installed: boolean;
+  loggedIn: boolean;
+  authMethod: string | null;
+  apiProvider: string | null;
+  apiKeySource: string | null;
+  email: string | null;
+  orgName: string | null;
+  subscriptionType: string | null;
+  loginExpiresAt: string | null;
+  error: string | null;
+}
+
+export type AuthProvider = "subscription" | "apiKey" | "token" | "bedrock" | "vertex" | "foundry";
+export type SecretKind = "apiKey" | "oauthToken" | "bedrockToken" | "foundryKey";
+
+export interface AuthConfig {
+  provider: AuthProvider;
+  region: string;
+  project: string;
+  resource: string;
+}
+
+export interface TestReport {
+  ok: boolean;
+  durationMs: number;
+  model: string | null;
+  message: string;
+}
+
+export const claudeAuth = {
+  status: () => invoke<AuthStatus>("claude_auth_status"),
+  configure: (config: AuthConfig) => invoke<void>("claude_auth_configure", { config }),
+  binary: () => invoke<string | null>("claude_binary"),
+  logout: () => invoke<void>("claude_auth_logout"),
+  test: () => invoke<TestReport>("claude_auth_test"),
+  /** Range le secret dans le coffre du système : il ne revient jamais vers l'interface. */
+  setSecret: (secret: SecretKind, value: string) => invoke<void>("claude_secret_set", { secret, value }),
+  clearSecret: (secret: SecretKind) => invoke<void>("claude_secret_clear", { secret }),
+  hasSecret: (secret: SecretKind) => invoke<boolean>("claude_secret_has", { secret }),
+};
+
 export const claude = {
   sessions: (workspace: string) => invoke<SessionInfo[]>("claude_sessions", { workspace }),
   start: (options: ClaudeOptions) => invoke<void>("claude_start", { options }),
   send: (text: string, images?: ImageAttachment[]) => invoke<void>("claude_send", { text, images }),
   /** Messages d'une session passée, pour les réafficher à la reprise. */
   transcript: (workspace: string, id: string) => invoke<TranscriptItem[]>("claude_transcript", { workspace, id }),
+  transcriptPath: (workspace: string, id: string) => invoke<string | null>("claude_transcript_path", { workspace, id }),
   stop: () => invoke<void>("claude_stop"),
   /** Message du protocole de contrôle (réponse d'autorisation, serveur MCP, interruption). */
   control: (message: unknown) => invoke<void>("claude_control", { message }),

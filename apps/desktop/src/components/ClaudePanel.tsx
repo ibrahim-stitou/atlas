@@ -13,9 +13,15 @@ import {
   observe,
   permissions,
   revertChange,
+  sessionAction,
   sessionEnded,
+  setSessionAction,
+  setSessionSheetOpen,
+  setStats,
   type PermissionRequest,
 } from "../lib/claude";
+import { authStatus, refreshAuth } from "../lib/claudeAccount";
+import { ClaudeConnect } from "./ClaudeConnect";
 import { mentionQuery, mentionText, splitCodeBlocks, typedText, withContext } from "../lib/claudeLogic";
 import { applySnippet } from "../lib/inlineEdit";
 import {
@@ -34,6 +40,7 @@ import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
 import { insertAtCursor, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
 import { setDiffTarget } from "./DiffView";
 import { History, Pencil } from "./Icons";
+import { t } from "../lib/i18n";
 
 /** Image collée, en attente d'envoi. */
 interface PastedImage extends ImageAttachment {
@@ -166,6 +173,12 @@ export function ClaudePanel() {
   // Session de la conversation en cours (message d'initialisation), pour la renommer ou la poursuivre.
   const [currentSession, setCurrentSession] = createSignal("");
   const [names, setNames] = createSignal(sessionNames());
+  // Écran de connexion ouvert à la demande (il s'affiche seul si Claude Code n'est pas prêt).
+  const [accountOpen, setAccountOpen] = createSignal(false);
+  const needsLogin = () => {
+    const a = authStatus();
+    return !!a && (!a.installed || !a.loggedIn);
+  };
   let scroller!: HTMLDivElement;
   let textarea!: HTMLTextAreaElement;
 
@@ -201,6 +214,16 @@ export function ClaudePanel() {
           if (m.session_id) setCurrentSession(m.session_id);
         }
         else if (m.subtype === "api_retry") push({ kind: "info", text: "Nouvelle tentative de l'API…" });
+        else if (m.subtype === "status" && (m as any).status === "compacting") push({ kind: "info", text: t("Compaction de la conversation…") });
+        else if (m.subtype === "compact_boundary") {
+          const meta = (m as any).compact_metadata ?? {};
+          push({
+            kind: "info",
+            text: typeof meta.pre_tokens === "number" && typeof meta.post_tokens === "number"
+              ? t("Conversation compactée : {pre} → {post} jetons.", { pre: meta.pre_tokens.toLocaleString(), post: meta.post_tokens.toLocaleString() })
+              : t("Conversation compactée."),
+          });
+        }
         break;
       case "stream_event": {
         if (!main || !m.event) break;
@@ -339,6 +362,57 @@ export function ClaudePanel() {
     sessionEnded();
     setStatus("stopped");
   };
+
+  // ── Actions de session : compacter, redémarrer en reprenant, repartir de zéro ──
+
+  const compact = async (instruction?: string) => {
+    if (status() === "busy" || status() === "starting") return notifyWarning(t("Attendez la fin de la réponse en cours pour compacter."));
+    if (!shownSession()) return notifyInfo(t("Rien à compacter : la conversation est vide."));
+    if (status() === "stopped" && !(await start())) return;
+    setStatus("busy");
+    try {
+      await claude.send(instruction ? `/compact ${instruction}` : "/compact");
+    } catch (e) {
+      setStatus("stopped");
+      push({ kind: "error", text: String(e) });
+    }
+  };
+
+  const restart = async () => {
+    const id = currentSession() || resume();
+    await stop();
+    setResume(id);
+    if (!(await start())) return;
+    // Claude Code n'envoie son message d'initialisation qu'au premier message : prêt dès maintenant.
+    setStatus((st) => (st === "starting" ? "idle" : st));
+    push({ kind: "info", text: t("Claude Code redémarré : la conversation continue.") });
+  };
+
+  const reset = async () => {
+    if (status() === "busy") {
+      const ok = await ask(t("Une réponse est en cours. L'arrêter et repartir d'une nouvelle session ?"), {
+        title: "Lumen", kind: "warning", okLabel: t("Nouvelle session"), cancelLabel: t("Annuler"),
+      });
+      if (!ok) return;
+    }
+    await stop();
+    // Contexte et autorisations « toujours » vivent dans le processus : ils partent avec lui.
+    setItems([]);
+    setResume("");
+    setCurrentSession("");
+    setStats(null);
+    void refreshSessions();
+  };
+
+  createEffect(
+    on(sessionAction, (action) => {
+      if (!action) return;
+      setSessionAction(null);
+      if (action.kind === "compact") void compact(action.instruction);
+      else if (action.kind === "restart") void restart();
+      else void reset();
+    }),
+  );
 
   // ── Historique : recherche (palette), reprise avec les messages passés, renommage ──
 
@@ -509,7 +583,23 @@ export function ClaudePanel() {
         <Show when={status() !== "stopped"}>
           <button onClick={stop}>Arrêter</button>
         </Show>
+        <button title={t("Fiche Session : contexte, consommation, quota (compacter, redémarrer)")} onClick={() => setSessionSheetOpen(true)}>
+          {t("Session")}
+        </button>
+        <button
+          title={t("Connexion de Claude Code : méthode, compte, test")}
+          classList={{ on: accountOpen() || needsLogin() }}
+          onClick={() => {
+            setAccountOpen((v) => !v);
+            void refreshAuth();
+          }}
+        >
+          {t("Compte")}
+        </button>
       </header>
+      <Show when={accountOpen() || needsLogin()}>
+        <ClaudeConnect onClose={() => setAccountOpen(false)} />
+      </Show>
 
       <div class="claude-messages" ref={scroller}>
         <Show when={items.length === 0}>

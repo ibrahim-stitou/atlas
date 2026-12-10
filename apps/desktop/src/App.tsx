@@ -27,6 +27,7 @@ import { DebugView } from "./components/DebugView";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { DebugToolbar } from "./components/DebugToolbar";
+import { SessionSheet } from "./components/SessionSheet";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { installShortcuts } from "./lib/commands";
 import { startCreate } from "./lib/explorer";
@@ -146,6 +147,7 @@ export function App() {
       <CommandPalette />
       <ContextMenu />
       <InputBox />
+      <SessionSheet />
       <Toasts />
       <NotificationCenter />
     </div>

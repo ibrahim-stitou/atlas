@@ -305,6 +305,7 @@ impl ClaudeProcess {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        crate::auth::apply_env(&mut cmd);
 
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take();

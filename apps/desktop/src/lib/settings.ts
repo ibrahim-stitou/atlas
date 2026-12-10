@@ -1,7 +1,7 @@
 // Paramètres utilisateur : un fichier settings.json (avec commentaires) dans le dossier
 // de configuration du système, ouvrable dans l'éditeur et appliqué à l'enregistrement.
 import { createStore, reconcile } from "solid-js/store";
-import { fs } from "./ipc";
+import { fs, type AuthProvider } from "./ipc";
 import { ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME, themeById } from "./themes";
 
 export type PermissionModeSetting = "default" | "acceptEdits" | "plan";
@@ -66,6 +66,18 @@ export interface Settings {
   "claude.permissionMode": PermissionModeSetting;
   /** Modèle des suggestions en ligne : rapide de préférence. */
   "claude.completionModel": string;
+  /** Méthode de connexion de Claude Code (les secrets vont dans le coffre du système). */
+  "claude.provider": AuthProvider;
+  /** Région AWS (Bedrock) ou Google Cloud (Vertex). */
+  "claude.cloudRegion": string;
+  "claude.vertexProject": string;
+  "claude.foundryResource": string;
+  /** Alerte quand le contexte dépasse ce pourcentage (0 = jamais). */
+  "claude.contextAlert": number;
+  /** Alerte quand le quota de l'abonnement dépasse ce pourcentage (0 = jamais). */
+  "claude.quotaAlert": number;
+  /** Budget mensuel en dollars pour une clé API (0 = aucun). */
+  "claude.monthlyBudget": number;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
 }
@@ -122,6 +134,13 @@ export const DEFAULTS: Settings = {
   "claude.model": "",
   "claude.permissionMode": "default",
   "claude.completionModel": "haiku",
+  "claude.provider": "subscription",
+  "claude.cloudRegion": "",
+  "claude.vertexProject": "",
+  "claude.foundryResource": "",
+  "claude.contextAlert": 80,
+  "claude.quotaAlert": 90,
+  "claude.monthlyBudget": 0,
   "lsp.servers": {},
 };
 
@@ -172,13 +191,16 @@ function sanitizeServers(raw: unknown): Record<string, UserServer> {
   return out;
 }
 
+/** Réglages numériques où 0 veut dire « désactivé ». */
+const ZERO_ALLOWED = new Set<keyof Settings>(["claude.contextAlert", "claude.quotaAlert", "claude.monthlyBudget"]);
+
 export function sanitize(raw: unknown): Settings {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out: Settings = { ...DEFAULTS };
   for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
     const value = input[key];
     if (value === undefined || typeof value !== typeof DEFAULTS[key]) continue;
-    if (typeof value === "number" && !(Number.isFinite(value) && value > 0)) continue;
+    if (typeof value === "number" && !(Number.isFinite(value) && (value > 0 || (value === 0 && ZERO_ALLOWED.has(key))))) continue;
     (out as unknown as Record<string, unknown>)[key] = value;
   }
   if (!["off", "afterDelay", "onFocusChange"].includes(out["files.autoSave"])) out["files.autoSave"] = "off";
@@ -200,6 +222,14 @@ export function sanitize(raw: unknown): Settings {
     out[key] = out[key].trim();
     if (!/^[\w.[\]-]*$/.test(out[key])) out[key] = DEFAULTS[key];
   }
+  if (!["subscription", "apiKey", "token", "bedrock", "vertex", "foundry"].includes(out["claude.provider"])) out["claude.provider"] = "subscription";
+  for (const key of ["claude.cloudRegion", "claude.vertexProject", "claude.foundryResource"] as const) {
+    out[key] = typeof out[key] === "string" ? out[key].trim() : "";
+    if (!/^[\w.:-]*$/.test(out[key])) out[key] = "";
+  }
+  out["claude.contextAlert"] = Math.min(Math.max(Math.round(out["claude.contextAlert"]), 0), 99);
+  out["claude.quotaAlert"] = Math.min(Math.max(Math.round(out["claude.quotaAlert"]), 0), 100);
+  out["claude.monthlyBudget"] = Math.max(out["claude.monthlyBudget"], 0);
   out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
   out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);

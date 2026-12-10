@@ -115,15 +115,21 @@ const TRANSCRIPT_LIMIT: usize = 400;
 /// Messages d'une session du workspace. Lecture tolérante : les lignes inconnues,
 /// les branches annexes (sous-agents) et les messages techniques sont ignorés.
 pub fn read_transcript(workspace: &Path, id: &str) -> Vec<TranscriptItem> {
-    let valid = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    let Some(root) = projects_root().filter(|_| valid) else {
-        return Vec::new();
-    };
-    read_transcript_file(
-        &root
-            .join(project_dir_name(workspace))
-            .join(format!("{id}.jsonl")),
-    )
+    transcript_path(workspace, id)
+        .map(|path| read_transcript_file(&path))
+        .unwrap_or_default()
+}
+
+/// Fichier de transcription d'une session (s'il existe).
+pub fn transcript_path(workspace: &Path, id: &str) -> Option<PathBuf> {
+    let valid = !id.is_empty()
+        && id.len() <= 128
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    let path = projects_root()
+        .filter(|_| valid)?
+        .join(project_dir_name(workspace))
+        .join(format!("{id}.jsonl"));
+    path.is_file().then_some(path)
 }
 
 pub fn read_transcript_file(path: &Path) -> Vec<TranscriptItem> {

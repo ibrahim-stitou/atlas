@@ -43,6 +43,8 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - Panneau de conversation avec mentions `@fichier`, `@sélection`, `@problèmes`, `@terminal`, `@changements`
 - **Revue des modifications en diff** : accepter ou refuser chaque changement proposé
 - Reprise de vos sessions Claude Code, historique des conversations du projet
+- **Consommation visible** : jauge de contexte, tokens et coût par modèle, quota de l'abonnement (5 h et semaine), compaction en un clic, historique avec export CSV
+- **Connexion au choix** : compte Claude (Pro, Max, Team), clé API Console, jeton longue durée, Amazon Bedrock, Google Vertex AI, Microsoft Foundry
 - Message de commit généré, revue des changements avant commit, « Expliquer » et « Écrire les tests » au-dessus des fonctions
 
 ### 🧠 Intelligence du code (LSP)
@@ -92,15 +94,17 @@ Téléchargez la dernière version depuis la page **[Releases](https://github.co
 > - **macOS** : ouvrez *Réglages système → Confidentialité et sécurité* et cliquez sur *Ouvrir quand même*.
 
 ### Premiers pas
-1. Installez et connectez [Claude Code](https://code.claude.com) (`claude`, puis `/login`).
+1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude de Lumen (bouton **Compte**).
 2. Lancez Lumen et ouvrez un dossier.
 3. Installez les serveurs de langage dont vous avez besoin (pyright, intelephense, typescript-language-server, rust-analyzer…) : Lumen les trouve dans votre `PATH`.
 
 ## Vos identifiants restent chez vous
 
-Lumen **ne manipule jamais vos identifiants Claude**. Il pilote le CLI `claude` que vous avez installé
-et connecté vous-même, ou utilise une clé API de la Console (`ANTHROPIC_API_KEY`).
-Rien n'est stocké par Lumen. Détails dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
+Lumen **ne fait pas l'authentification lui-même** : il pilote le CLI `claude` que vous avez installé.
+La connexion à un compte Claude se fait par Claude Code, dans votre navigateur. Une clé API Console,
+un jeton longue durée ou une clé de fournisseur cloud saisis dans Lumen vont dans le **coffre du système**
+(Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service) : jamais dans `settings.json`
+ni dans les journaux, et seulement transmis au processus `claude` en variable d'environnement. Détails dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
 
 ## Développement
 

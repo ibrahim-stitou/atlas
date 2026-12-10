@@ -44,12 +44,21 @@ La barre d'état affiche la mémoire du processus Lumen en continu : on mesure, 
 La documentation de l'Agent SDK précise : *« Unless previously approved, Anthropic does not allow
 third party developers to offer claude.ai login or rate limits for their products »*.
 
-Lumen respecte donc ces règles :
+Ce que fait Lumen (module `lumen-claude::auth`, sections 15 et 16 du backlog) :
 
-- Lumen **ne propose pas** d'écran de connexion claude.ai et ne lit jamais de jetons.
-- Lumen lance le binaire `claude` de l'utilisateur, connecté par lui-même (`/login`),
-  ou bien transmet une clé API de la Console (`ANTHROPIC_API_KEY`), gérée par l'utilisateur.
-- Un « Se connecter avec Claude » intégré nécessiterait l'accord préalable d'Anthropic.
+- L'état vient de `claude auth status --json` ; la connexion à un compte se fait par **Claude Code
+  lui-même** : Lumen ouvre un terminal qui exécute `claude auth login` (ou `setup-token`), comme si
+  l'utilisateur le tapait. Lumen ne voit ni ne stocke les jetons de cette connexion.
+- Clé API Console, jeton `setup-token` collé par l'utilisateur, clés Bedrock / Foundry : rangés dans
+  le coffre du système (crate `keyring`), jamais renvoyés à l'interface, transmis au seul processus
+  `claude` en variable d'environnement (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
+  `AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_FOUNDRY_API_KEY`).
+- Le quota de l'abonnement affiché est celui que Claude Code publie dans son flux (`rate_limit_event`).
+
+**À valider avant une diffusion publique** : le bouton de connexion au compte Claude et le stockage
+d'un jeton `setup-token` touchent à la règle citée ci-dessus. Sans accord d'Anthropic, la voie sûre
+est de s'en tenir à la clé API Console et aux fournisseurs cloud, et de laisser l'utilisateur se
+connecter dans Claude Code lui-même.
 
 ### Protocole
 

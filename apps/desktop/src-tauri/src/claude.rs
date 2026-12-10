@@ -61,6 +61,15 @@ pub async fn claude_transcript(workspace: PathBuf, id: String) -> Vec<Transcript
         .unwrap_or_default()
 }
 
+/// Fichier de transcription d'une session, pour l'ouvrir depuis la fiche Session.
+#[tauri::command]
+pub async fn claude_transcript_path(workspace: PathBuf, id: String) -> Option<PathBuf> {
+    blocking(move || lumen_claude::transcript_path(&workspace, &id))
+        .await
+        .ok()
+        .flatten()
+}
+
 /// Réponses de Lumen au protocole de contrôle (autorisations, serveur MCP) et interruptions.
 #[tauri::command]
 pub async fn claude_control(
@@ -190,4 +199,54 @@ pub async fn assist_stop(state: State<'_, AssistState>, channel: String) -> CmdR
         process.stop().await;
     }
     Ok(())
+}
+
+// ── Connexion ───────────────────────────────────────────────────────────────
+
+/// État de connexion de Claude Code (non installé, non connecté, connecté et comment).
+#[tauri::command]
+pub async fn claude_auth_status() -> lumen_claude::AuthStatus {
+    lumen_claude::auth::status().await
+}
+
+/// Méthode de connexion choisie dans les paramètres ; s'applique aux prochains processus.
+#[tauri::command]
+pub async fn claude_auth_configure(config: lumen_claude::AuthConfig) -> CmdResult<()> {
+    blocking(move || lumen_claude::auth::configure(&config)).await
+}
+
+/// Chemin du CLI `claude`, pour lancer `claude auth login` dans un terminal de Lumen.
+#[tauri::command]
+pub fn claude_binary() -> Option<PathBuf> {
+    lumen_claude::process::resolve_binary()
+}
+
+#[tauri::command]
+pub async fn claude_auth_logout() -> CmdResult<()> {
+    lumen_claude::auth::logout().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn claude_auth_test() -> lumen_claude::TestReport {
+    lumen_claude::auth::test_connection().await
+}
+
+/// Range un secret dans le coffre du système ; la valeur ne revient jamais vers l'interface.
+#[tauri::command]
+pub async fn claude_secret_set(secret: lumen_claude::Secret, value: String) -> CmdResult<()> {
+    blocking(move || lumen_claude::auth::set_secret(secret, &value))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn claude_secret_clear(secret: lumen_claude::Secret) -> CmdResult<()> {
+    blocking(move || lumen_claude::auth::clear_secret(secret))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn claude_secret_has(secret: lumen_claude::Secret) -> CmdResult<bool> {
+    blocking(move || lumen_claude::auth::has_secret(secret)).await
 }

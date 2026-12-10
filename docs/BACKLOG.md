@@ -134,7 +134,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Node/TypeScript (js-debug) et Rust (CodeLLDB) |
 | ✅ P1 | M | Points d'arrêt conditionnels, logpoints, arrêt sur exception |
 | ✅ P1 | M | Expressions surveillées (watch), valeur au survol, modification d'une variable |
-| P1 | S | ✅ Barre de débogage flottante au-dessus de l'éditeur, barre d'état colorée pendant le débogage |
+| ✅ P1 | S | Barre de débogage flottante au-dessus de l'éditeur, barre d'état colorée pendant le débogage |
 | P2 | M | Odoo : configuration prête à l'emploi (`odoo-bin` avec debugpy) |
 
 ## 9. Langages et formatage
@@ -216,29 +216,29 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | S | Détecter l'état de connexion de Claude Code au démarrage (non installé, non connecté, connecté) et afficher la méthode utilisée (`apiKeySource` du message d'initialisation) |
-| P0 | M | Écran de connexion dans le panneau Claude quand rien n'est configuré, avec le choix de la méthode et un bouton « Tester la connexion » |
-| P0 | M | Compte Claude (Pro, Max, Team, Enterprise) : connexion OAuth de Claude Code lancée depuis Lumen, navigateur ouvert, retour automatique une fois connecté |
-| P0 | M | Clé API de la Console Anthropic : saisie masquée, rangée dans le coffre du système (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service), jamais dans `settings.json` ni dans les journaux ; passée au processus Claude en variable d'environnement |
-| P1 | S | Jeton longue durée (`claude setup-token`) pour les machines sans navigateur |
-| P1 | M | Fournisseurs cloud : Amazon Bedrock, Google Vertex AI, Microsoft Foundry (région, projet, identifiants), avec les variables d'environnement de Claude Code |
-| P1 | S | Compte affiché dans le panneau et la barre d'état (méthode, organisation, abonnement) ; déconnexion et changement de compte |
+| ✅ P0 | S | Détecter l'état de connexion de Claude Code au démarrage (non installé, non connecté, connecté) et afficher la méthode utilisée (`apiKeySource` du message d'initialisation) |
+| ✅ P0 | M | Écran de connexion dans le panneau Claude quand rien n'est configuré, avec le choix de la méthode et un bouton « Tester la connexion » |
+| ✅ P0 | M | Compte Claude (Pro, Max, Team, Enterprise) : connexion OAuth de Claude Code lancée depuis Lumen, navigateur ouvert, retour automatique une fois connecté |
+| ✅ P0 | M | Clé API de la Console Anthropic : saisie masquée, rangée dans le coffre du système (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service), jamais dans `settings.json` ni dans les journaux ; passée au processus Claude en variable d'environnement |
+| ✅ P1 | S | Jeton longue durée (`claude setup-token`) pour les machines sans navigateur |
+| ✅ P1 | M | Fournisseurs cloud : Amazon Bedrock, Google Vertex AI, Microsoft Foundry (région, projet, identifiants), avec les variables d'environnement de Claude Code |
+| ✅ P1 | S | Compte affiché dans le panneau et la barre d'état (méthode, organisation, abonnement) ; déconnexion et changement de compte |
 | P2 | M | Méthode de connexion par projet (ex. clé API d'un client pour un projet, abonnement personnel ailleurs) |
 
 ## 16. Claude : consommation et session
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | S | Vérifier ce que Claude Code expose : `usage` et `modelUsage` du message `result`, événements de limite d'usage en stream-json, sortie de `/usage`, `/cost` et `/context`. Le reste de la section en dépend |
-| P0 | M | Tokens consommés par la session : entrée, sortie, cache lu et écrit, par modèle, et coût en dollars ; mis à jour à chaque tour |
-| P0 | M | Jauge de contexte : tokens utilisés sur la fenêtre du modèle (200 k ou 1 M), seuil de compaction automatique, alerte à 80 % |
-| P0 | M | Tokens restants : pour un abonnement, quota de la fenêtre de 5 h et de la semaine (pourcentage, heure de réinitialisation) ; pour une clé API, budget fixé par l'utilisateur moins la dépense suivie par Lumen |
-| P0 | S | Réinitialiser la session : arrêter le processus, vider le contexte et les autorisations accordées pour la session, repartir sur une nouvelle session ; confirmation si un tour est en cours |
-| P1 | M | Fiche « Session » : identifiant (copiable), modèle, mode d'autorisation, dossier, version de Claude Code, outils et serveurs MCP actifs, nombre de tours, durée totale et temps d'API, lien vers la transcription |
-| P1 | S | Compacter la conversation (`/compact`, consigne facultative) depuis le panneau et depuis la jauge de contexte |
-| P1 | S | Redémarrer Claude Code quand il ne répond plus, en reprenant la même session |
-| P1 | M | Historique de consommation local : par jour, par projet et par modèle, avec un graphique et un export CSV |
-| P1 | S | Alertes : quota presque atteint, budget dépassé, contexte presque plein ; seuils réglables |
+| ✅ P0 | S | Vérifier ce que Claude Code expose : `usage` et `modelUsage` du message `result`, événements de limite d'usage en stream-json, sortie de `/usage`, `/cost` et `/context`. Le reste de la section en dépend |
+| ✅ P0 | M | Tokens consommés par la session : entrée, sortie, cache lu et écrit, par modèle, et coût en dollars ; mis à jour à chaque tour |
+| ✅ P0 | M | Jauge de contexte : tokens utilisés sur la fenêtre du modèle (200 k ou 1 M), seuil de compaction automatique, alerte à 80 % |
+| ✅ P0 | M | Tokens restants : pour un abonnement, quota de la fenêtre de 5 h et de la semaine (pourcentage, heure de réinitialisation) ; pour une clé API, budget fixé par l'utilisateur moins la dépense suivie par Lumen |
+| ✅ P0 | S | Réinitialiser la session : arrêter le processus, vider le contexte et les autorisations accordées pour la session, repartir sur une nouvelle session ; confirmation si un tour est en cours |
+| ✅ P1 | M | Fiche « Session » : identifiant (copiable), modèle, mode d'autorisation, dossier, version de Claude Code, outils et serveurs MCP actifs, nombre de tours, durée totale et temps d'API, lien vers la transcription |
+| ✅ P1 | S | Compacter la conversation (`/compact`, consigne facultative) depuis le panneau et depuis la jauge de contexte |
+| ✅ P1 | S | Redémarrer Claude Code quand il ne répond plus, en reprenant la même session |
+| ✅ P1 | M | Historique de consommation local : par jour, par projet et par modèle, avec un graphique et un export CSV |
+| ✅ P1 | S | Alertes : quota presque atteint, budget dépassé, contexte presque plein ; seuils réglables |
 | P2 | M | Organisations : dépense réelle via l'Admin API Anthropic (clé d'administration à part) |
 
 ## 17. Claude avancé
