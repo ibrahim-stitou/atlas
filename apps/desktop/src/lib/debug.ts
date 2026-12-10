@@ -99,6 +99,8 @@ class Session {
 }
 
 const sessions = new Map<number, Session>();
+/** Adaptateurs restés d'une page précédente (WebView rechargée) : arrêtés avant d'en lancer d'autres. */
+const previousAdaptersStopped = invoke("dap_stop_all").catch(() => {});
 let session: Session | null = null;
 let threadId: number | null = null;
 
@@ -190,6 +192,7 @@ export async function startDebugging() {
   setDebugStatus("starting");
   showSidebar("debug");
   try {
+    await previousAdaptersStopped;
     const id = await invoke<number>("dap_start", { command, args: adapter.args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);

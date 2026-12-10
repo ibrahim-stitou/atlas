@@ -6,6 +6,7 @@ import { baseName, norm, parentOf, resolveRelative } from "./paths";
 import { chainAt } from "./symbols";
 import { applyEdit, contextTokens, diagnosticPrompt, editTarget, formatTokens, proposedAfter, selectionPrompt } from "./claudeLogic";
 import { adapterFor, dapError, toggleLine } from "./debugLogic";
+import { lspSnippetToCodeMirror } from "./completionLogic";
 import { DEFAULTS, parseJsonc, sanitize, setJsoncValue } from "./settings";
 import { detectEol, normalizeEol } from "./text";
 
@@ -210,5 +211,27 @@ describe("Débogueur", () => {
   it("formate les erreurs DAP", () => {
     expect(dapError({ body: { error: { format: "Fichier {f} introuvable", variables: { f: "a.py" } } } })).toBe("Fichier a.py introuvable");
     expect(dapError({ message: "échec" })).toBe("échec");
+  });
+});
+
+describe("Snippets LSP → CodeMirror", () => {
+  const cm = lspSnippetToCodeMirror;
+  it("convertit tabulations, défauts, choix et position finale", () => {
+    expect(cm("foo($1, ${2:b})$0")).toBe("foo(${1}, ${2:b})${0}");
+    expect(cm("${1|public,private|} function")).toBe("${1:public} function");
+    expect(cm("log(${1})")).toBe("log(${1})");
+  });
+
+  it("échappe les accolades littérales et les caractères échappés", () => {
+    expect(cm("if (${1:x}) {\n\t$0\n}")).toBe("if (${1:x}) \\{\n\t${0}\n\\}");
+    expect(cm("\\$var = ${1:1};")).toBe("$var = ${1:1};");
+    expect(cm("a\\}b")).toBe("a\\}b");
+  });
+
+  it("aplatit les défauts imbriqués ou illisibles pour CodeMirror", () => {
+    expect(cm("${1:foo(${2:bar})}")).toBe("${1:foo(bar)}");
+    expect(cm("${1:{ a }}")).toBe("\\{ a \\}");
+    expect(cm("x${TM_FILENAME}y$TM_LINE_INDEX${VAR:def}")).toBe("xydef");
+    expect(cm("prix $ 5")).toBe("prix $ 5");
   });
 });

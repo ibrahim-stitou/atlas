@@ -88,3 +88,9 @@ pub fn lsp_send(servers: State<'_, LspServers>, id: u32, message: String) -> Cmd
 pub fn lsp_stop(servers: State<'_, LspServers>, id: u32) {
     servers.open.lock().unwrap().remove(&id);
 }
+
+/// Arrête les serveurs lancés par une page précédente (WebView rechargée).
+#[tauri::command]
+pub fn lsp_stop_all(servers: State<'_, LspServers>) {
+    servers.stop_all();
+}

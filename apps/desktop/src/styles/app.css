@@ -233,6 +233,7 @@ mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-rad
 /* LSP : survol, état du serveur, diagnostics */
 .cm-tooltip.cm-tooltip-hover { max-width: 560px; max-height: 320px; overflow: auto; }
 .cm-lsp-hover { padding: 4px 8px; font-size: 12px; }
+.cm-completionInfo .cm-lsp-completion-info { padding: 0; max-width: 420px; max-height: 300px; overflow: auto; }
 .cm-lsp-hover p { margin: 4px 0; white-space: pre-wrap; }
 .cm-lsp-hover pre { margin: 4px 0; padding: 4px 6px; background: var(--bg); border-radius: 3px; white-space: pre-wrap; font-family: var(--font-code); }
 .lsp-status { font-size: 11px; }

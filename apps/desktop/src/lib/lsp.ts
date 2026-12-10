@@ -1,6 +1,7 @@
 // Client LSP : un serveur de langage par langage et par workspace, branché sur CodeMirror
 // (complétion, diagnostics, survol, aller à la définition, formatage).
-import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
+import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, showTooltip, type Tooltip, ViewPlugin } from "@codemirror/view";
@@ -18,6 +19,9 @@ import { fromUri, toUri } from "./uri";
 import { chainAt, type Crumb, SYMBOL_KINDS } from "./symbols";
 import { activePath, docPath, eachView, editorHooks, isPrimaryView, openFile, setError, withView, workspace } from "./workspace";
 
+/** Serveurs restés d'une page précédente (WebView rechargée) : arrêtés avant d'en lancer d'autres. */
+const previousServersStopped = invoke("lsp_stop_all").catch(() => {});
+
 interface ServerSpec {
   name: string;
   commands: string[];
@@ -27,6 +31,8 @@ interface ServerSpec {
   install: string;
   /** Options d'initialisation propres au serveur. */
   initializationOptions?: (root: string) => Promise<unknown>;
+  /** Réglages envoyés par `workspace/didChangeConfiguration` après l'initialisation. */
+  settings?: unknown;
 }
 
 const SERVERS: ServerSpec[] = [
@@ -39,8 +45,12 @@ const SERVERS: ServerSpec[] = [
     // Sans TypeScript dans le projet, le serveur refuse de démarrer : on lui donne celui installé globalement.
     initializationOptions: async (root) => {
       const path = await invoke<string | null>("lsp_tsserver", { root });
-      return path ? { tsserver: { path } } : undefined;
+      // Imports automatiques des modules et snippets proposés par tsserver.
+      const preferences = { includeCompletionsWithSnippetText: true, includeCompletionsForModuleExports: true };
+      return path ? { tsserver: { path }, preferences } : { preferences };
     },
+    // Fonctions complétées avec leurs parenthèses et paramètres : « max($1) ».
+    settings: { completions: { completeFunctionCalls: true } },
   },
   { name: "rust-analyzer", commands: ["rust-analyzer"], args: [], languages: { rs: "rust" }, install: "rustup component add rust-analyzer" },
   { name: "Pyright", commands: ["pyright-langserver", "basedpyright-langserver"], args: ["--stdio"], languages: { py: "python", pyi: "python" }, install: "npm i -g pyright" },
@@ -131,7 +141,16 @@ class Client {
         general: { positionEncodings: ["utf-16"] },
         textDocument: {
           synchronization: { didSave: true },
-          completion: { completionItem: { snippetSupport: false, documentationFormat: ["markdown", "plaintext"] } },
+          completion: {
+            completionItem: {
+              snippetSupport: true,
+              documentationFormat: ["markdown", "plaintext"],
+              insertReplaceSupport: true,
+              labelDetailsSupport: true,
+              resolveSupport: { properties: ["documentation", "detail", "additionalTextEdits"] },
+            },
+            contextSupport: true,
+          },
           hover: { contentFormat: ["markdown", "plaintext"] },
           definition: { linkSupport: true },
           formatting: {},
@@ -159,6 +178,7 @@ class Client {
     });
     this.capabilities = result?.capabilities ?? {};
     this.notify("initialized", {});
+    if (spec.settings) this.notify("workspace/didChangeConfiguration", { settings: spec.settings });
   }
 
   request(method: string, params: unknown): Promise<any> {
@@ -248,6 +268,7 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
         setLspStatus(spec.name, "missing");
         return null;
       }
+      await previousServersStopped;
       const id = await invoke<number>("lsp_start", { command, args: spec.args, root });
       const c = (started = new Client(id, spec, root));
       byId.set(id, c);
@@ -415,6 +436,52 @@ const KINDS: Record<number, string> = {
 
 const docText = (doc: any): string | undefined => (typeof doc === "string" ? doc : doc?.value) || undefined;
 
+type LspClient = NonNullable<Awaited<ReturnType<typeof readyClient>>>["client"];
+
+/** Complète un élément (documentation, imports, snippet d'appel) quand le serveur le permet ; un seul appel par élément. */
+function resolver(client: LspClient, item: any) {
+  let pending: Promise<any> | undefined;
+  const state = {
+    /** Élément résolu, s'il est déjà arrivé (la documentation affichée l'a demandé). */
+    value: undefined as any,
+    get: (): Promise<any> =>
+      (pending ??= (
+        client.capabilities.completionProvider?.resolveProvider
+          ? client.request("completionItem/resolve", item).then((r: any) => r ?? item, () => item)
+          : Promise.resolve(item)
+      ).then((r: any) => (state.value = r))),
+  };
+  return state;
+}
+
+/** Applique des TextEdit LSP calculés sur `doc` (imports automatiques…), en une transaction. */
+function applyAdditionalEdits(view: EditorView, doc: Text, edits: any[] | undefined) {
+  if (!edits?.length) return;
+  const changes = view.state.changes(
+    edits.map((e) => ({ from: toOffset(doc, e.range.start), to: toOffset(doc, e.range.end), insert: e.newText })),
+  );
+  view.dispatch({ changes, userEvent: "input.complete" });
+}
+
+function completionInfo(resolve: () => Promise<any>) {
+  return async () => {
+    const item = await resolve();
+    const doc = docText(item.documentation);
+    if (!doc && !item.detail) return null;
+    const md = [item.detail && "```\n" + item.detail + "\n```", doc].filter(Boolean).join("\n\n");
+    const el = renderMarkdown(md);
+    el.classList.add("cm-lsp-completion-info");
+    return el;
+  };
+}
+
+/** Les lettres de `typed` apparaissent-elles dans `text`, dans l'ordre ? */
+function fuzzyIncludes(text: string, typed: string): boolean {
+  let i = 0;
+  for (const c of text) if (c === typed[i]) i++;
+  return i >= typed.length;
+}
+
 async function completion(ctx: CompletionContext): Promise<CompletionResult | null> {
   const view = (ctx as { view?: EditorView }).view;
   if (!view) return null;
@@ -422,10 +489,11 @@ async function completion(ctx: CompletionContext): Promise<CompletionResult | nu
   const before = ctx.state.sliceDoc(ctx.pos - 1, ctx.pos);
   const ready = await readyClient(view);
   if (!ready?.client.capabilities.completionProvider) return null;
-  const triggers: string[] = ready.client.capabilities.completionProvider.triggerCharacters ?? [];
+  const client = ready.client;
+  const triggers: string[] = client.capabilities.completionProvider.triggerCharacters ?? [];
   const triggered = triggers.includes(before);
   if (!ctx.explicit && !triggered && (!word || word.from === word.to)) return null;
-  const result = await ready.client
+  const result = await client
     .request("textDocument/completion", {
       textDocument: { uri: ready.uri },
       position: toPosition(ctx.state.doc, ctx.pos),
@@ -433,19 +501,51 @@ async function completion(ctx: CompletionContext): Promise<CompletionResult | nu
     })
     .catch(() => null);
   if (!result || ctx.aborted) return null;
-  const items: any[] = (Array.isArray(result) ? result : (result.items ?? [])).slice(0, 1000);
-  items.sort((a, b) => (a.sortText ?? a.label).localeCompare(b.sortText ?? b.label));
+  const requestDoc = ctx.state.doc;
+  // Les serveurs renvoient parfois des milliers d'éléments (globaux du DOM, puis imports automatiques
+  // en fin de liste) : on ne garde que ceux qui contiennent les lettres tapées, dans l'ordre, puis on trie.
+  const typed = (word?.text ?? "").toLowerCase();
+  const items: any[] = (Array.isArray(result) ? result : (result.items ?? []))
+    .filter((it: any) => fuzzyIncludes((it.filterText ?? it.label).toLowerCase(), typed))
+    .sort((a: any, b: any) => (a.sortText ?? a.label).localeCompare(b.sortText ?? b.label))
+    .slice(0, 2000);
   return {
     from: word?.from ?? ctx.pos,
-    options: items.map((item, i) => ({
-      label: item.label,
-      detail: item.detail ?? item.labelDetails?.description,
-      info: docText(item.documentation),
-      type: KINDS[item.kind],
-      apply: item.textEdit?.newText ?? item.insertText ?? item.label,
-      boost: 99 - Math.floor((i * 198) / Math.max(items.length, 1)),
-    })),
-    validFor: /^[\w$]*$/,
+    options: items.map((item, i): Completion => {
+      const resolve = resolver(client, item);
+      return {
+        label: item.label,
+        detail: item.labelDetails?.detail ?? item.detail ?? item.labelDetails?.description,
+        info: completionInfo(resolve.get),
+        type: KINDS[item.kind],
+        boost: 99 - Math.floor((i * 198) / Math.max(items.length, 1)),
+        apply: (v, completion, from, to) => {
+          // L'élément résolu peut porter le snippet d'appel (« foo($1) ») ou les imports.
+          const it = resolve.value ?? item;
+          const edit = it.textEdit;
+          const range = edit?.range ?? edit?.replace;
+          const text: string = edit?.newText ?? it.insertText ?? it.label;
+          const isSnippet = it.insertTextFormat === 2;
+          // La plage du serveur vaut pour le document de la requête : on garde son début
+          // (avant le curseur) et la partie qu'elle couvre après le curseur.
+          const start = range ? Math.min(toOffset(requestDoc, range.start), from) : from;
+          const end = range ? to + Math.max(0, toOffset(requestDoc, range.end) - ctx.pos) : to;
+          if (isSnippet) snippet(lspSnippetToCodeMirror(text))(v, completion, start, Math.min(end, v.state.doc.length));
+          else
+            v.dispatch({
+              changes: { from: start, to: Math.min(end, v.state.doc.length), insert: text },
+              selection: { anchor: start + text.length },
+              userEvent: "input.complete",
+            });
+          // Imports automatiques : modifications annexes (souvent connues seulement après résolution).
+          const docBefore = v.state.doc;
+          if (it.additionalTextEdits || resolve.value) applyAdditionalEdits(v, requestDoc, it.additionalTextEdits);
+          else void resolve.get().then((r) => v.state.doc === docBefore && applyAdditionalEdits(v, requestDoc, r.additionalTextEdits));
+        },
+      };
+    }),
+    // Liste incomplète (imports automatiques de tsserver…) : on redemande à chaque frappe.
+    validFor: result.isIncomplete ? undefined : /^[\w$]*$/,
   };
 }
 
@@ -849,7 +949,8 @@ editorHooks.extensions.push(
         if (!u.docChanged || !path) return;
         scheduleChange(path, () => u.view.state.doc.toString());
         // Aide à la signature sur « ( » et « , » (ou les déclencheurs du serveur) tapés.
-        if (!u.transactions.some((tr) => tr.isUserEvent("input.type"))) return;
+        // Aussi après une complétion qui ouvre une parenthèse : « foo( » de « foo($1) ».
+        if (!u.transactions.some((tr) => tr.isUserEvent("input.type") || tr.isUserEvent("input.complete"))) return;
         const head = u.state.selection.main.head;
         const typed = u.state.sliceDoc(head - 1, head);
         if (typed === ")") {

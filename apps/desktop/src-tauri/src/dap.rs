@@ -68,3 +68,9 @@ pub fn dap_send(sessions: State<'_, DapSessions>, id: u32, message: String) -> C
 pub fn dap_stop(sessions: State<'_, DapSessions>, id: u32) {
     sessions.open.lock().unwrap().remove(&id);
 }
+
+/// Arrête les adaptateurs lancés par une page précédente (WebView rechargée).
+#[tauri::command]
+pub fn dap_stop_all(sessions: State<'_, DapSessions>) {
+    sessions.stop_all();
+}
