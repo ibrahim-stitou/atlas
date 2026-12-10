@@ -60,24 +60,31 @@ export async function detectTasks(root: string): Promise<Task[]> {
 let lastTask: Task | null = null;
 const MAX_OUTPUT = 2_000_000;
 
-export async function runTask(task: Task) {
+/** Lance une tâche dans un terminal ; résout avec son code de sortie. */
+export async function runTask(task: Task): Promise<number | null> {
   const root = workspace();
-  if (!root) return notifyInfo("Ouvrez un dossier avant de lancer une tâche.");
+  if (!root) {
+    notifyInfo("Ouvrez un dossier avant de lancer une tâche.");
+    return null;
+  }
   lastTask = task;
   // WSL exécuterait la commande sous Linux, loin des outils Windows du projet.
   let profile = await defaultProfile();
   if (profile?.id === "wsl") profile = (await loadProfiles()).find((p) => p.id !== "wsl") ?? profile;
   const cwd = task.cwd ? absoluteFrom(root, task.cwd) : root;
   let output = "";
-  openTerminal({
+  return new Promise((resolve) => openTerminal({
     title: `${task.source} : ${task.label}`,
     cwd,
     shell: profile ? { program: profile.program, args: commandArgs(profile.id, task.command) } : undefined,
     onOutput: (data) => {
       if (output.length < MAX_OUTPUT) output += data;
     },
-    onExit: (code) => finish(task, cwd, output, code),
-  });
+    onExit: (code) => {
+      finish(task, cwd, output, code);
+      resolve(code);
+    },
+  }));
 }
 
 function finish(task: Task, cwd: string, output: string, code: number | null) {

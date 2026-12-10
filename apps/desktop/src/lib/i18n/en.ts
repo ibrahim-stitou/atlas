@@ -184,6 +184,12 @@ export const en: Record<string, string> = {
   "Saut de ligne final": "Insert final newline",
   "Serveurs de langage": "Language servers",
   "Adaptateur PHP (Xdebug)": "PHP adapter (Xdebug)",
+  "Adaptateur Node.js (js-debug)": "Node.js adapter (js-debug)",
+  "Chemin de src/dapDebugServer.js de js-debug-dap. Vide : ~/.lumen/adapters/js-debug, puis les extensions de VS Code.":
+    "Path to src/dapDebugServer.js from js-debug-dap. Empty: ~/.lumen/adapters/js-debug, then VS Code extensions.",
+  "Adaptateur Rust (CodeLLDB)": "Rust adapter (CodeLLDB)",
+  "Chemin de adapter/codelldb de l'extension CodeLLDB. Vide : recherche dans les extensions de VS Code, Cursor et VSCodium.":
+    "Path to adapter/codelldb from the CodeLLDB extension. Empty: searched in VS Code, Cursor and VSCodium extensions.",
   "Chemin de out/phpDebug.js de l'extension PHP Debug. Vide : recherche dans les extensions de VS Code, Cursor et VSCodium.":
     "Path to out/phpDebug.js from the PHP Debug extension. Empty: searched in VS Code, Cursor and VSCodium extensions.",
   "Serveurs supplémentaires": "Additional servers",

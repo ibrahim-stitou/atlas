@@ -206,7 +206,7 @@ describe("Débogueur", () => {
 
   it("choisit l'adaptateur d'après l'extension et prépare launch", () => {
     expect(adapterFor("C:\p\main.PY")?.type).toBe("python");
-    expect(adapterFor("a.rs")).toBeUndefined();
+    expect(adapterFor("a.cob")).toBeUndefined();
     expect(adapterFor("/p/main.py")!.launch("/p/main.py", "/p")).toMatchObject({ request: "launch", program: "/p/main.py", cwd: "/p" });
   });
 

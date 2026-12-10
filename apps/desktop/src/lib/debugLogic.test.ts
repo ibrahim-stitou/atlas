@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapterFor, adapterForType, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
+import { adapterFor, adapterForType, cargoBinary, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
 import { parseJsonc } from "./taskLogic";
 
 describe("launch.json", () => {
@@ -42,7 +42,7 @@ describe("launch.json", () => {
   it("associe un type à son adaptateur", () => {
     expect(adapterForType("debugpy")?.type).toBe("python");
     expect(adapterForType("python")?.type).toBe("python");
-    expect(adapterForType("node")).toBeUndefined();
+    expect(adapterForType("cobol")).toBeUndefined();
   });
 
   it("trouve la version la plus récente d'une extension", () => {
@@ -51,5 +51,15 @@ describe("launch.json", () => {
     expect(latestExtension(names, "absente")).toBeUndefined();
     expect(adapterForType("php")?.extension?.file).toBe("out/phpDebug.js");
     expect(adapterFor("/srv/app/index.PHP")?.type).toBe("php");
+  });
+
+  it("lit le binaire d'un Cargo.toml et reconnaît Node et Rust", () => {
+    expect(cargoBinary('[package]\nname = "demo-app" # nom\nversion = "0.1.0"\n')).toBe("demo-app");
+    expect(cargoBinary('[package]\r\nname = "lib"\r\n[[bin]]\r\nname = "outil"\r\npath = "src/main.rs"\r\n')).toBe("outil");
+    expect(cargoBinary('[workspace]\nmembers = ["a"]\n')).toBeUndefined();
+    expect(adapterFor("/p/src/main.rs")?.build).toBe("cargo");
+    expect(adapterFor("/p/index.ts")?.type).toBe("pwa-node");
+    expect(adapterForType("node")?.extension?.bridge).toBe("jsdebug");
+    for (const lang of ["node", "rust"] as const) expect(parseLaunchJson(launchTemplate(lang), parseJsonc).length).toBeGreaterThan(0);
   });
 });

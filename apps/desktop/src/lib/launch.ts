@@ -1,7 +1,7 @@
 // Configurations de lancement : .lumen/launch.json et .vscode/launch.json (format VS Code).
 import { createSignal } from "solid-js";
 import { type CustomLaunch, startDebugging } from "./debug";
-import { type LaunchConfig, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
+import { type LaunchConfig, launchTemplate, type TemplateLanguage, parseLaunchJson, substituteVars } from "./debugLogic";
 import { fs } from "./ipc";
 import { notifyInfo } from "./notify";
 import { parseJsonc } from "./taskLogic";
@@ -66,8 +66,18 @@ export async function openLaunchJson() {
   await fs.createDir(root, ".vscode").catch(() => {});
   const path = `${root}${s}.vscode${s}launch.json`;
   const names = await fs.listDir(root).then((es) => es.map((e) => e.name.toLowerCase()), () => [] as string[]);
-  const php = names.includes("composer.json") || names.includes("artisan") || /\.php$/i.test(activePath() ?? "");
-  await fs.writeFile(path, launchTemplate(php ? "php" : "python"));
+  const ext = activePath()?.split(".").pop()?.toLowerCase() ?? "";
+  const language: TemplateLanguage =
+    ext === "php" || names.includes("composer.json") || names.includes("artisan")
+      ? "php"
+      : ext === "rs" || names.includes("cargo.toml")
+        ? "rust"
+        : ext === "py" || names.includes("pyproject.toml") || names.includes("requirements.txt")
+          ? "python"
+          : /^[mc]?[jt]s$/.test(ext) || names.includes("package.json")
+            ? "node"
+            : "python";
+  await fs.writeFile(path, launchTemplate(language));
   await loadLaunchConfigs();
   await openFile(path);
 }

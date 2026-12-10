@@ -47,6 +47,10 @@ export interface Settings {
   "lsp.enabled": boolean;
   /** Chemin de phpDebug.js (extension PHP Debug) ; vide = recherche dans les extensions de VS Code. */
   "debug.php.adapterPath": string;
+  /** Chemin de src/dapDebugServer.js (js-debug) ; vide = ~/.lumen/adapters/js-debug. */
+  "debug.node.adapterPath": string;
+  /** Chemin de adapter/codelldb (CodeLLDB) ; vide = recherche dans les extensions de VS Code. */
+  "debug.rust.adapterPath": string;
   /** Identifiant d'un thème de themes.ts, ou "system". */
   /** Langue de l'interface (i18n.ts). */
   "workbench.language": "fr" | "en";
@@ -107,6 +111,8 @@ export const DEFAULTS: Settings = {
   "terminal.defaultProfile": "",
   "lsp.enabled": true,
   "debug.php.adapterPath": "",
+  "debug.node.adapterPath": "",
+  "debug.rust.adapterPath": "",
   "workbench.language": "fr",
   "workbench.colorTheme": "dark",
   "workbench.preferredDarkTheme": "dark",

@@ -8,7 +8,8 @@ import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, ViewPlugin } from "@codemirror/view";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
-import { type Adapter, adapterFor, adapterForType, connectTarget, dapError, latestExtension, TCP_BRIDGE, toggleLine } from "./debugLogic";
+import { type Adapter, adapterFor, adapterForType, cargoBinary, connectTarget, dapError, latestExtension, NODE_BRIDGE, TCP_BRIDGE, toggleLine } from "./debugLogic";
+import { runTask } from "./tasks";
 import { setSettingsView, showSidebar } from "./ui";
 import { homeDir, join } from "@tauri-apps/api/path";
 import { fs } from "./ipc";
@@ -69,6 +70,10 @@ class Session {
   private seq = 0;
   readonly pending = new Map<number, Waiter>();
   onInitialized?: () => void;
+  /** Session parente (js-debug lance chaque programme dans une session enfant). */
+  parent?: Session;
+  /** Connexion d'une session enfant (requête inverse startDebugging). */
+  child?: { command: string; args: string[]; cwd: string; type: string };
   constructor(readonly id: number) {}
 
   request(command: string, args: unknown = {}): Promise<any> {
@@ -84,14 +89,14 @@ class Session {
   }
 
   /** Réponse à une requête de l'adaptateur (runInTerminal… non pris en charge). */
-  refuse(request: { seq: number; command: string }) {
+  refuse(request: { seq: number; command: string }, success = false) {
     const message = JSON.stringify({
       seq: ++this.seq,
       type: "response",
       request_seq: request.seq,
       command: request.command,
-      success: false,
-      message: "non pris en charge par Lumen",
+      success,
+      ...(success ? {} : { message: "non pris en charge par Lumen" }),
     });
     void invoke("dap_send", { id: this.id, message }).catch(() => {});
   }
@@ -124,7 +129,13 @@ void listen<number>("dap://exit", (e) => {
   }
   s.rejectAll("adaptateur arrêté");
   sessions.delete(s.id);
-  if (s === session) ended();
+  if (s === session) {
+    ended();
+    for (let p = s.parent; p; p = p.parent) {
+      sessions.delete(p.id);
+      void invoke("dap_stop", { id: p.id });
+    }
+  }
 });
 
 function handle(s: Session, m: any) {
@@ -134,7 +145,10 @@ function handle(s: Session, m: any) {
     if (m.success) w?.resolve(m.body ?? {});
     else w?.reject(new Error(dapError(m)));
   } else if (m.type === "request") {
-    s.refuse(m);
+    if (m.command === "startDebugging" && s.child) {
+      s.refuse(m, true);
+      void startChild(s, m.arguments ?? {});
+    } else s.refuse(m);
   } else if (m.type === "event" && s === session) {
     onEvent(s, m.event, m.body ?? {});
   }
@@ -195,16 +209,52 @@ async function findExtensionScript(ext: NonNullable<Adapter["extension"]>): Prom
   const configured = settings[ext.setting].trim();
   if (configured) return invoke<string | null>("lsp_find", { names: [configured] });
   const home = await homeDir();
-  for (const dir of [".vscode", ".cursor", ".vscode-oss", ".windsurf", ".vscode-insiders"]) {
-    const root = await join(home, dir, "extensions");
+  for (const dir of [[".lumen", "adapters"], ...[".vscode", ".cursor", ".vscode-oss", ".windsurf", ".vscode-insiders"].map((d) => [d, "extensions"])]) {
+    const root = await join(home, ...dir);
     const names = await fs.listDir(root).then((es) => es.map((e) => e.name), () => [] as string[]);
-    const found = latestExtension(names, ext.id);
-    if (found) {
-      const script = await invoke<string | null>("lsp_find", { names: [await join(root, found, ...ext.file.split("/"))] });
+    // Dossier versionné d'extension (id-1.2.3), ou décompressé sous son nom (~/.lumen/adapters/js-debug).
+    for (const found of [latestExtension(names, ext.id), names.find((n) => n.toLowerCase() === ext.id)]) {
+      if (!found) continue;
+      const file = await join(root, found, ...ext.file.split("/"));
+      const script = await invoke<string | null>("lsp_find", { names: [file, `${file}.exe`] });
       if (script) return script;
     }
   }
   return null;
+}
+
+/** Arguments du processus adaptateur : relais éventuel vers un adaptateur serveur. */
+function adapterArgs(adapter: Adapter, script: string | null, port: number): string[] {
+  const bridge = adapter.extension?.bridge;
+  if (!script) return adapter.args;
+  if (bridge === "jsdebug") return ["-e", NODE_BRIDGE, "jsdebug", script, String(port)];
+  if (bridge === "listen") return ["-e", NODE_BRIDGE, "listen", script, ...(adapter.extension?.serverArgs ?? [])];
+  return [script, ...adapter.args];
+}
+
+/** Lance `cargo <args>` dans un terminal ; false si la compilation échoue. */
+async function cargo(args: string[], cwd: string): Promise<boolean> {
+  const code = await runTask({ label: args.join(" "), source: "cargo", command: `cargo ${args.join(" ")}`, cwd });
+  if (code !== 0) notifyWarning("La compilation a échoué : débogage annulé.");
+  return code === 0;
+}
+
+/** Compile le crate du fichier `file` et renvoie le chemin de son binaire de débogage. */
+async function buildRust(file: string, root: string): Promise<string | null> {
+  const s = root.includes("\\") ? "\\" : "/";
+  let dir = file.slice(0, file.lastIndexOf(s));
+  let toml: string | null = null;
+  while (dir.length >= root.length) {
+    toml = await fs.readFile(`${dir}${s}Cargo.toml`).catch(() => null);
+    if (toml !== null && cargoBinary(toml)) break;
+    toml = null;
+    dir = dir.slice(0, dir.lastIndexOf(s));
+  }
+  const bin = toml && cargoBinary(toml);
+  if (!bin) return void notifyWarning("Aucun Cargo.toml avec un binaire au-dessus de ce fichier."), null;
+  if (!(await cargo(["build", "--bin", bin], dir))) return null;
+  const exe = s === "\\" ? `${bin}.exe` : bin;
+  return invoke<string | null>("lsp_find", { names: [`${dir}${s}target${s}debug${s}${exe}`, `${root}${s}target${s}debug${s}${exe}`] });
 }
 
 /** Débogue le fichier actif, ou `custom` (configuration de launch.json, test…). */
@@ -221,8 +271,8 @@ export async function startDebugging(custom?: CustomLaunch) {
   const command = await invoke<string | null>("lsp_find", { names: adapter.commands });
   const script = adapter.extension ? await findExtensionScript(adapter.extension) : null;
   if (adapter.extension && (!command || !script)) {
-    return void notifyError(!command ? "Node.js est introuvable dans le PATH : il exécute l'adaptateur PHP Debug." : adapter.install, [
-      { label: "Ouvrir les réglages", run: () => setSettingsView({ query: "Xdebug" }) },
+    return void notifyError(!command ? "Node.js est introuvable dans le PATH : il exécute l'adaptateur de débogage." : adapter.install, [
+      { label: "Ouvrir les réglages", run: () => setSettingsView({ query: "Adaptateur" }) },
     ]);
   }
   if (!command) {
@@ -236,24 +286,29 @@ export async function startDebugging(custom?: CustomLaunch) {
     await previousAdaptersStopped;
     const body = custom?.launch(root);
     // Attacher à `debugpy --listen` : le client DAP se connecte directement au port, via un pont.
-    const target = custom?.request === "attach" && body ? connectTarget(body) : null;
-    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : script ? [script, ...adapter.args] : adapter.args;
+    const target = adapter.type === "python" && custom?.request === "attach" && body ? connectTarget(body) : null;
+    // Rust : compile d'abord ; le programme lancé est le binaire.
+    let launchProgram = program;
+    if (adapter.build === "cargo" && body) {
+      const c = body.cargo as { args?: unknown } | undefined;
+      delete body.cargo;
+      if (Array.isArray(c?.args) && !(await cargo(c.args.map(String), root))) return void ended();
+      if (typeof body.program === "string" && root.includes("\\") && !/\.\w+$/.test(body.program)) body.program += ".exe";
+    } else if (adapter.build === "cargo") {
+      const bin = await buildRust(program, root);
+      if (!bin) return void ended();
+      launchProgram = bin;
+    }
+    const port = 20000 + Math.floor(Math.random() * 30000);
+    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapterArgs(adapter, script, port);
     const id = await invoke<number>("dap_start", { command, args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);
     const initialized = new Promise<void>((resolve) => (s.onInitialized = resolve));
-    await s.request("initialize", {
-      clientID: "lumen",
-      clientName: "Lumen",
-      adapterID: adapter.type,
-      locale: "fr",
-      linesStartAt1: true,
-      columnsStartAt1: true,
-      pathFormat: "path",
-      supportsVariableType: true,
-    });
+    await s.request("initialize", INITIALIZE(adapter.type));
     const base = custom?.request === "attach" ? { type: adapter.type, request: "attach" } : { ...adapter.launch(program, root), program: undefined };
-    const launched = s.request(custom?.request ?? "launch", body ? { ...base, ...body } : adapter.launch(program, root));
+    if (adapter.extension?.bridge === "jsdebug") s.child = { command, args: ["-e", NODE_BRIDGE, "connect", String(port)], cwd: root, type: adapter.type };
+    const launched = s.request(custom?.request ?? "launch", body ? { ...base, ...body } : adapter.launch(launchProgram, root));
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
     await s.request("configurationDone");
@@ -268,15 +323,52 @@ export async function startDebugging(custom?: CustomLaunch) {
   }
 }
 
-/** Arrête le programme débogué et l'adaptateur. */
+const INITIALIZE = (adapterID: string) => ({
+  clientID: "lumen",
+  clientName: "Lumen",
+  adapterID,
+  locale: "fr",
+  linesStartAt1: true,
+  columnsStartAt1: true,
+  pathFormat: "path",
+  supportsVariableType: true,
+  supportsStartDebuggingRequest: true,
+});
+
+/** Session enfant demandée par l'adaptateur : elle devient la session affichée. */
+async function startChild(parent: Session, req: { configuration?: Record<string, unknown>; request?: string }) {
+  const spec = parent.child!;
+  try {
+    const id = await invoke<number>("dap_start", { command: spec.command, args: spec.args, cwd: spec.cwd });
+    const c = new Session(id);
+    c.parent = parent;
+    c.child = spec;
+    sessions.set(id, c);
+    session = c;
+    const initialized = new Promise<void>((resolve) => (c.onInitialized = resolve));
+    await c.request("initialize", INITIALIZE(spec.type));
+    const launched = c.request(req.request ?? "launch", req.configuration ?? {});
+    await Promise.race([initialized, launched]);
+    for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
+    await c.request("configurationDone");
+    await launched;
+  } catch (e) {
+    pushOutput("stderr", `${e instanceof Error ? e.message : e}\n`);
+  }
+}
+
+/** Arrête le programme débogué et l'adaptateur (et les sessions parentes). */
 export async function stopDebugging() {
   const s = session;
   if (!s) return;
   ended();
-  await Promise.race([s.request("disconnect", { terminateDebuggee: true }), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-  sessions.delete(s.id);
-  s.rejectAll("session terminée");
-  void invoke("dap_stop", { id: s.id });
+  for (let cur: Session | undefined = s; cur; cur = cur.parent) {
+    const x = cur;
+    await Promise.race([x.request("disconnect", { terminateDebuggee: true }), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+    sessions.delete(x.id);
+    x.rejectAll("session terminée");
+    void invoke("dap_stop", { id: x.id });
+  }
 }
 
 function step(command: string) {
