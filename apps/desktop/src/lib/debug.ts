@@ -295,20 +295,26 @@ async function cargo(args: string[], cwd: string): Promise<boolean> {
 
 /** Compile le crate du fichier `file` et renvoie le chemin de son binaire de débogage. */
 async function buildRust(file: string, root: string): Promise<string | null> {
-  const s = root.includes("\\") ? "\\" : "/";
-  let dir = file.slice(0, file.lastIndexOf(s));
+  // Séparateurs mêlés possibles (dossier ouvert avec « / », chemins enfants en « \ ») : on travaille
+  // en « / », accepté aussi par Windows, et on rend le séparateur du dossier pour cargo et le binaire.
+  const windows = /^[a-z]:/i.test(root) || root.includes("\\");
+  const s = windows ? "\\" : "/";
+  const top = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  let dir = file.replace(/\\/g, "/");
+  dir = dir.slice(0, dir.lastIndexOf("/"));
   let toml: string | null = null;
-  while (dir.length >= root.length) {
-    toml = await fs.readFile(`${dir}${s}Cargo.toml`).catch(() => null);
+  while (dir.length >= top.length) {
+    toml = await fs.readFile(`${dir}/Cargo.toml`).catch(() => null);
     if (toml !== null && cargoBinary(toml)) break;
     toml = null;
-    dir = dir.slice(0, dir.lastIndexOf(s));
+    dir = dir.slice(0, dir.lastIndexOf("/"));
   }
   const bin = toml && cargoBinary(toml);
   if (!bin) return void notifyWarning("Aucun Cargo.toml avec un binaire au-dessus de ce fichier."), null;
-  if (!(await cargo(["build", "--bin", bin], dir))) return null;
-  const exe = s === "\\" ? `${bin}.exe` : bin;
-  return invoke<string | null>("lsp_find", { names: [`${dir}${s}target${s}debug${s}${exe}`, `${root}${s}target${s}debug${s}${exe}`] });
+  const native = (p: string) => p.replace(/\//g, s);
+  if (!(await cargo(["build", "--bin", bin], native(dir)))) return null;
+  const exe = windows ? `${bin}.exe` : bin;
+  return invoke<string | null>("lsp_find", { names: [native(`${dir}/target/debug/${exe}`), native(`${top}/target/debug/${exe}`)] });
 }
 
 /** Débogue le fichier actif, ou `custom` (configuration de launch.json, test…). */
@@ -342,7 +348,6 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
   setOutput(reconcile([]));
   setDebugStatus("starting");
   showSidebar("debug");
-  showPanel("debug");
   try {
     await previousAdaptersStopped;
     const body = custom?.launch(root);
@@ -360,6 +365,8 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
       if (!bin) return void ended();
       launchProgram = bin;
     }
+    // Après une éventuelle compilation (affichée dans le terminal) : la console de la session.
+    showPanel("debug");
     const port = 20000 + Math.floor(Math.random() * 30000);
     const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapterArgs(adapter, script, port);
     const id = await invoke<number>("dap_start", { command, args, cwd: root });
@@ -369,7 +376,11 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
     noteCapabilities(await s.request("initialize", INITIALIZE(adapter.type)));
     const base = custom?.request === "attach" ? { type: adapter.type, request: "attach" } : { ...adapter.launch(program, root), program: undefined };
     if (adapter.extension?.bridge === "jsdebug") s.child = { command, args: ["-e", NODE_BRIDGE, "connect", String(port)], cwd: root, type: adapter.type };
-    const launched = s.request(custom?.request ?? "launch", body ? { ...base, ...body } : adapter.launch(launchProgram, root));
+    const request: Record<string, unknown> = body ? { ...base, ...body } : adapter.launch(launchProgram, root);
+    // CodeLLDB lit sa console comme des commandes LLDB (« x » = lire la mémoire) : on évalue des
+    // expressions, comme les autres débogueurs ; une commande LLDB reste possible avec « ` ».
+    if (adapter.type === "lldb") request._adapterSettings ??= { consoleMode: "evaluate" };
+    const launched = s.request(custom?.request ?? "launch", request);
     await Promise.race([initialized, launched]);
     for (const path of Object.keys(breakpoints)) await sendBreakpoints(path).catch(() => {});
     await sendExceptionFilters(s).catch(() => {});

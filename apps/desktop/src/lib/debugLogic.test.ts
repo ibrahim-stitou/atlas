@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapterFor, adapterForType, cargoBinary, hoverExpression, latestExtension, launchTemplate, parseLaunchJson, substituteVars } from "./debugLogic";
+import { adapterFor, adapterForType, cargoBinary, hoverExpression, latestExtension, launchTemplate, NODE_BRIDGE, parseLaunchJson, substituteVars } from "./debugLogic";
 import { parseJsonc } from "./taskLogic";
 
 describe("launch.json", () => {
@@ -70,5 +70,12 @@ describe("launch.json", () => {
     expect(hoverExpression("    return total", 6)).toBeNull();
     expect(hoverExpression("x = 42", 5)).toBeNull();
     expect(hoverExpression("a + b", 2)).toBeNull();
+  });
+});
+
+describe("relais Node des adaptateurs", () => {
+  it("est un script JavaScript valide", () => {
+    // Un saut de ligne réel dans une chaîne a déjà cassé le relais : node quittait aussitôt.
+    expect(() => new Function("require", "process", NODE_BRIDGE)).not.toThrow();
   });
 });

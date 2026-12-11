@@ -91,7 +91,8 @@ const RUST: Adapter = {
   install: "Installez l'extension « CodeLLDB » (vadimcn.vscode-lldb) dans VS Code, ou indiquez le chemin de adapter/codelldb dans le réglage « Adaptateur Rust (CodeLLDB) ». Node.js sert de relais.",
   extension: { id: "vadimcn.vscode-lldb", file: "adapter/codelldb", setting: "debug.rust.adapterPath", bridge: "listen", serverArgs: ["--connect", "{port}"] },
   build: "cargo",
-  launch: (program, cwd) => ({ type: "lldb", request: "launch", name: "Lumen", program, cwd, args: [], sourceLanguages: ["rust"] }),
+  // terminal « console » : la sortie du programme va dans la console de débogage.
+  launch: (program, cwd) => ({ type: "lldb", request: "launch", name: "Lumen", program, cwd, args: [], sourceLanguages: ["rust"], terminal: "console" }),
 };
 
 for (const ext of ["js", "mjs", "cjs", "ts", "mts", "cts"]) ADAPTERS[ext] = NODE;
@@ -101,26 +102,46 @@ ADAPTERS.rs = RUST;
 export const NODE_BRIDGE = String.raw`const net = require("net");
 const { spawn } = require("child_process");
 const [mode, ...rest] = process.argv.slice(1);
+// Messages de l'adaptateur recopiés un à un, pour pouvoir glisser entre eux la sortie du programme.
 const pipe = (s) => {
   process.stdin.pipe(s);
-  s.pipe(process.stdout);
+  let pending = Buffer.alloc(0);
+  s.on("data", (d) => {
+    pending = Buffer.concat([pending, d]);
+    for (;;) {
+      const head = pending.indexOf("\r\n\r\n");
+      if (head < 0) return;
+      const m = /Content-Length:\s*(\d+)/i.exec(pending.subarray(0, head).toString());
+      const end = head + 4 + Number(m ? m[1] : 0);
+      if (pending.length < end) return;
+      process.stdout.write(pending.subarray(0, end));
+      pending = pending.subarray(end);
+    }
+  });
   s.on("close", () => process.exit(0));
   s.on("error", () => process.exit(1));
+};
+// Sortie de l'adaptateur (et du programme, que CodeLLDB laisse hériter de la sienne sous Windows)
+// envoyée à la console de débogage sous forme d'événements « output ».
+const output = (category) => (text) => {
+  const body = Buffer.from(JSON.stringify({ seq: 0, type: "event", event: "output", body: { category, output: text } }));
+  process.stdout.write(Buffer.concat([Buffer.from("Content-Length: " + body.length + "\r\n\r\n"), body]));
 };
 process.stdin.on("end", () => process.exit(0));
 if (mode === "listen") {
   const srv = net.createServer((s) => { srv.close(); pipe(s); });
   srv.listen(0, "127.0.0.1", () => {
     const port = String(srv.address().port);
-    const child = spawn(rest[0], rest.slice(1).map((a) => (a === "{port}" ? port : a)), { stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
+    const child = spawn(rest[0], rest.slice(1).map((a) => (a === "{port}" ? port : a)), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    child.stdout.setEncoding("utf8").on("data", output("stdout"));
+    child.stderr.setEncoding("utf8").on("data", output("stderr"));
     child.on("error", () => process.exit(1));
     child.on("exit", (c) => process.exit(c == null ? 1 : c));
   });
 } else {
   const port = Number(mode === "jsdebug" ? rest[1] : rest[0]);
   if (mode === "jsdebug") {
-    console.log = console.info = console.debug = (...a) => process.stderr.write(a.join(" ") + "
-");
+    console.log = console.info = console.debug = (...a) => process.stderr.write(a.join(" ") + "\n");
     process.argv = [process.argv[0], rest[0], String(port), "127.0.0.1"];
     require(rest[0]);
   }
