@@ -355,6 +355,7 @@ export const commands: Command[] = [
   { id: "view.output", title: "Affichage : sortie", run: () => showPanel("output") },
   { id: "view.zen", title: "Affichage : mode zen", keys: "Ctrl+Alt+Z", matches: (e) => ctrlAlt(e, "KeyZ"), run: () => void toggleZen() },
   { id: "view.fullscreen", title: "Affichage : plein écran", keys: "F11", matches: (e) => fkey(e, "F11"), run: () => void toggleFullscreen() },
+  { id: "view.ports", title: "Affichage : ports ouverts", run: () => showPanel("ports") },
   { id: "view.todos", title: "Affichage : TODO, FIXME et HACK du projet", run: () => showPanel("todo") },
   { id: "view.debugConsole", title: "Affichage : console de débogage", keys: "Ctrl+Shift+Y", matches: (e) => key(e, "y", true), run: () => showPanel("debug") },
   { id: "view.terminalTab", title: "Affichage : terminal", run: () => showPanel("terminal") },

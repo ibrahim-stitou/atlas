@@ -158,8 +158,17 @@ export interface MemoryUsage {
   processes: number;
 }
 
+export interface ListeningPort {
+  port: number;
+  address: string;
+  pid: number;
+  process: string;
+}
+
 export const system = {
   memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
+  /** Ports TCP en écoute des processus lancés depuis Lumen. */
+  listeningPorts: () => invoke<ListeningPort[]>("listening_ports"),
 };
 
 export interface Shell {

@@ -947,3 +947,16 @@ button.link:hover { text-decoration: underline; }
 .help-keys { justify-self: end; }
 .help-filter { width: 100%; margin-bottom: 6px; }
 .help-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Onglet Ports */
+.ports-view { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px; }
+.ports-empty { margin: 8px 0; }
+.ports-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.ports-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--border); }
+.ports-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ports-table tr:hover td { background: var(--bg-hover); }
+.ports-port { font-family: var(--font-code); font-weight: 600; }
+.ports-table a { color: var(--accent); text-decoration: none; }
+.ports-table a:hover { text-decoration: underline; }
+.ports-actions { text-align: right; }
+.ports-actions button { margin-left: 6px; }

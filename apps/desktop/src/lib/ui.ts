@@ -9,7 +9,7 @@ export const [claudeVisible, setClaudeVisible] = createSignal(true);
 /** Panneau du bas (terminal, problèmes, sortie, console de débogage) visible. */
 export const [terminalVisible, setTerminalVisible] = createSignal(false);
 
-export type PanelTab = "terminal" | "problems" | "output" | "debug" | "todo";
+export type PanelTab = "terminal" | "problems" | "output" | "debug" | "todo" | "ports";
 /** Onglet du panneau du bas ; Ctrl+J rouvre le dernier affiché. */
 export const [panelTab, setPanelTab] = createSignal<PanelTab>("terminal");
 

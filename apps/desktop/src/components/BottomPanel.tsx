@@ -6,6 +6,7 @@ import { Sash } from "./Sash";
 import { TerminalPanel } from "./TerminalPanel";
 import { ProblemsView } from "./ProblemsView";
 import { todoCount, TodoView } from "./TodoView";
+import { ports, PortsView } from "./PortsView";
 import { evaluate, debugStatus, output } from "../lib/debug";
 import { t } from "../lib/i18n";
 import { problemCounts } from "../lib/lsp";
@@ -18,6 +19,7 @@ const TABS: { id: PanelTab; label: string; keys?: string }[] = [
   { id: "output", label: "Sortie" },
   { id: "debug", label: "Console de débogage", keys: "Ctrl+Shift+Y" },
   { id: "todo", label: "TODO" },
+  { id: "ports", label: "Ports" },
 ];
 
 export function BottomPanel() {
@@ -40,6 +42,9 @@ export function BottomPanel() {
               <Show when={tab.id === "problems" && problemCounts().errors + problemCounts().warnings > 0}>
                 <span class="panel-badge">{problemCounts().errors + problemCounts().warnings}</span>
               </Show>
+              <Show when={tab.id === "ports" && ports().length > 0}>
+                <span class="panel-badge">{ports().length}</span>
+              </Show>
               <Show when={tab.id === "todo" && todoCount() > 0}>
                 <span class="panel-badge muted">{todoCount()}</span>
               </Show>
@@ -59,6 +64,9 @@ export function BottomPanel() {
       </div>
       <div class="panel-body" style={{ display: show("output") }}>
         <OutputView />
+      </div>
+      <div class="panel-body" style={{ display: show("ports") }}>
+        <PortsView />
       </div>
       <div class="panel-body" style={{ display: show("todo") }}>
         <TodoView />

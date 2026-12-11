@@ -143,6 +143,7 @@ pub fn run() {
             terminal::term_kill,
             terminal::term_profiles,
             system::memory_usage,
+            system::listening_ports,
             claude::claude_sessions,
             claude::claude_start,
             claude::claude_send,
