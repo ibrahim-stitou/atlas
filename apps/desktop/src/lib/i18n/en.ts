@@ -561,6 +561,9 @@ export const en: Record<string, string> = {
   "Ouvrir un dossier…": "Open folder…",
   "Le dossier {dir} n'existe plus : retiré des projets récents.": "Folder {dir} no longer exists: removed from recent projects.",
   "ouvrir un projet récent…": "open recent project…",
+  "Onglets ouverts": "Open tabs",
+  "onglet utilisé juste avant": "previously used tab",
+  "Onglets": "Tabs",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

@@ -31,6 +31,8 @@ import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
 import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
+import { installTabSwitcher } from "./lib/tabSwitcher";
+import { TabSwitcher } from "./components/TabSwitcher";
 import { startCreate } from "./lib/explorer";
 import { pickFolder, rootEntries, startup } from "./lib/project";
 import {
@@ -64,6 +66,7 @@ export function App() {
   onMount(() => {
     onCleanup(mountEditor(editorHost));
     onCleanup(installShortcuts());
+    onCleanup(installTabSwitcher());
     void startup();
 
     // Fermeture de la fenêtre : proposer d'enregistrer les modifications en cours.
@@ -156,6 +159,7 @@ export function App() {
         <ClaudePanel />
       </div>
       <StatusBar />
+      <TabSwitcher />
       <CommandPalette />
       <ContextMenu />
       <InputBox />

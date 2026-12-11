@@ -67,6 +67,7 @@ import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { checkForUpdates, showAbout } from "./updater";
 import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder, showRecent } from "./project";
+import { switchToPrevious } from "./tabSwitcher";
 import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
 import { DEFAULTS, settings, updateSetting } from "./settings";
@@ -178,6 +179,7 @@ function pickIconTheme() {
 
 export const commands: Command[] = [
   { id: "file.open", title: "Fichier : ouvrir un dossier…", keys: "Ctrl+O", matches: (e) => key(e, "o"), run: () => void pickFolder() },
+  { id: "tabs.previous", title: "Onglets : onglet utilisé juste avant", keys: "Ctrl+Tab", run: () => switchToPrevious() },
   { id: "file.recent", title: "Fichier : ouvrir un projet récent…", keys: "Ctrl+R", matches: (e) => key(e, "r"), run: () => void showRecent() },
   { id: "file.quickOpen", title: "Fichier : ouverture rapide", keys: "Ctrl+P", matches: (e) => key(e, "p"), run: () => setPalette("") },
   { id: "file.save", title: "Fichier : enregistrer", keys: "Ctrl+S", matches: (e) => key(e, "s"), run: () => void saveActive() },

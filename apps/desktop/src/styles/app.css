@@ -882,3 +882,14 @@ button.link:hover { text-decoration: underline; }
 .dot.wait, .dot.warn { background: var(--warn); }
 .dot.off { background: var(--border); }
 .mcp-sheet h4 { margin: 14px 0 4px; font-size: 12px; }
+
+/* Ctrl+Tab : liste des onglets dans l'ordre d'utilisation. */
+.tab-switcher {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60;
+  min-width: 360px; max-width: 70vw; max-height: 60vh; overflow: auto; padding: 4px;
+  background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.tab-switcher-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
+.tab-switcher-item.active { background: var(--bg-hover); color: var(--fg-strong); }
+.tab-switcher-item .dir { opacity: 0.5; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
