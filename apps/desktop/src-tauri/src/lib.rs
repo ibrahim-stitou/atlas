@@ -21,6 +21,36 @@ pub(crate) async fn blocking<T: Send + 'static>(
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Fenêtre principale, décrite dans `tauri.conf.json` (`"create": false`) et créée ici pour
+/// pouvoir ajouter des arguments à WebView2.
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned()
+        .expect("fenêtre « main » absente de tauri.conf.json");
+    #[allow(unused_mut)]
+    let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+    // Tests de bout en bout (build de développement, Windows) : `LUMEN_CDP_PORT` ouvre le protocole
+    // de débogage de Chrome. La variable WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ne suffit pas : les
+    // WebView2 récents lui préfèrent les arguments passés par Tauri. On reprend donc ceux par défaut
+    // de Tauri et on ajoute le port.
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(port) = std::env::var("LUMEN_CDP_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+    {
+        builder = builder.additional_browser_args(&format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+        ));
+    }
+    builder.build()?;
+    Ok(())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -130,6 +160,10 @@ pub fn run() {
             claude::assist_stop,
             claude::assist_reset,
         ])
+        .setup(|app| {
+            create_main_window(app)?;
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("échec du démarrage de Lumen")
         .run(|app, event| {

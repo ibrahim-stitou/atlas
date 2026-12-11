@@ -85,6 +85,9 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
         child = spawn(process.env.LUMEN_EXE ?? join(ROOT, "target/debug/lumen-desktop.exe"), [], {
           env: {
             ...process.env,
+            // Lu par Lumen (create_main_window, lib.rs), qui ouvre le port CDP de WebView2 ; la
+            // variable WebView2 reste pour les WebView2 qui l'honorent encore.
+            LUMEN_CDP_PORT: String(PORT),
             WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
             WEBVIEW2_USER_DATA_FOLDER: profile,
             // Paramètres et historique local jetables (voir lumen_dir dans fs.rs).
