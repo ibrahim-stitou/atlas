@@ -1,5 +1,6 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
+import { redo, undo } from "@codemirror/commands";
 import { notifyError, notifyInfo, toggleDoNotDisturb, unmuteAll } from "./notify";
 import { t } from "./i18n";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
@@ -303,6 +304,10 @@ export const commands: Command[] = [
   },
   { id: "app.checkForUpdates", title: "Lumen : rechercher des mises à jour", run: () => void checkForUpdates() },
   { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
+  { id: "app.quit", title: "Lumen : quitter", keys: "Alt+F4", run: () => void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close()) },
+  // Raccourcis gérés par l'éditeur ; commandes pour les menus et la palette.
+  { id: "edit.undo", title: "Édition : annuler", keys: "Ctrl+Z", run: () => withView((v) => (undo(v), v.focus())) },
+  { id: "edit.redo", title: "Édition : rétablir", keys: "Ctrl+Y", run: () => withView((v) => (redo(v), v.focus())) },
   { id: "project.stats", title: "Projet : statistiques (lignes par langage, gros fichiers, fichiers modifiés)", run: () => workspace() && setStatsOpen(true) },
   { id: "help.keys", title: "Aide : raccourcis clavier", keys: "F1", matches: (e) => e.key === "F1" && !e.ctrlKey && !e.altKey && !e.shiftKey, run: () => setHelpSheet("keys") },
   { id: "help.perf", title: "Aide : mesures de performance", run: () => void showPerfReport() },

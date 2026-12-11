@@ -293,6 +293,14 @@ mod history_tests {
     }
 }
 
+/// Fichier de paramètres utilisateur, sans le créer (lu avant l'ouverture de la fenêtre).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn user_settings_file() -> Option<PathBuf> {
+    lumen_dir(dirs::config_dir(), "")
+        .ok()
+        .map(|d| d.join("settings.json"))
+}
+
 /// Dossier de Lumen dans `base` ; `LUMEN_USER_DIR` le remplace (tests de bout en bout :
 /// paramètres et historique jetables, sans toucher à ceux de l'utilisateur).
 fn lumen_dir(base: Option<PathBuf>, missing: &str) -> CmdResult<PathBuf> {

@@ -14,6 +14,7 @@ export interface Settings {
   "editor.lineHeight": number;
   "editor.fontLigatures": boolean;
   "workbench.density": "normal" | "compact";
+  "window.titleBarStyle": "custom" | "native";
   /** Éléments masqués de la barre d'état (identifiants de STATUS_ITEMS). */
   "workbench.statusBar.hidden": string[];
   "editor.tabSize": number;
@@ -108,6 +109,7 @@ export const DEFAULTS: Settings = {
   "editor.lineHeight": 1.5,
   "editor.fontLigatures": false,
   "workbench.density": "normal",
+  "window.titleBarStyle": "custom",
   "workbench.statusBar.hidden": [],
   "editor.tabSize": 2,
   "editor.wordWrap": false,
@@ -256,6 +258,7 @@ export function sanitize(raw: unknown): Settings {
   out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
   if (out["workbench.density"] !== "compact") out["workbench.density"] = "normal";
+  if (out["window.titleBarStyle"] !== "native") out["window.titleBarStyle"] = "custom";
   out["workbench.statusBar.hidden"] = Array.isArray(out["workbench.statusBar.hidden"])
     ? out["workbench.statusBar.hidden"].filter((id): id is string => typeof id === "string")
     : [];

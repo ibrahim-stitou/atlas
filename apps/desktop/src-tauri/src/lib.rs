@@ -48,8 +48,37 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
         ));
     }
+    // Barre de titre de Lumen (menus) sous Windows : fenêtre sans cadre dès sa création, pour
+    // éviter l'apparition puis la disparition du cadre natif.
+    #[cfg(windows)]
+    {
+        let style = fs::user_settings_file()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| title_bar_style(&t));
+        if style.as_deref() != Some("native") {
+            builder = builder.decorations(false);
+        }
+    }
     builder.build()?;
     Ok(())
+}
+
+/// Valeur de `window.titleBarStyle` dans les paramètres (JSON avec commentaires), sans tout analyser.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn title_bar_style(settings: &str) -> Option<String> {
+    const KEY: &str = "\"window.titleBarStyle\"";
+    settings
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .find_map(|l| {
+            let rest = &l[l.find(KEY)? + KEY.len()..];
+            let rest = rest
+                .trim_start()
+                .strip_prefix(':')?
+                .trim_start()
+                .strip_prefix('"')?;
+            Some(rest[..rest.find('"')?].to_string())
+        })
 }
 
 pub fn run() {
@@ -184,4 +213,17 @@ pub fn run() {
                 app.state::<claude::AssistState>().stop_all();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lit_le_style_de_barre_de_titre() {
+        let s = "{
+  // \"window.titleBarStyle\": \"custom\",
+  \"window.titleBarStyle\" : \"native\",
+}";
+        assert_eq!(super::title_bar_style(s).as_deref(), Some("native"));
+        assert_eq!(super::title_bar_style("{}"), None);
+    }
 }

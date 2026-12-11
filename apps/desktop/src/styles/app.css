@@ -43,6 +43,43 @@ button:hover { border-color: var(--accent); }
   height: 100%;
 }
 
+/* Barre de titre de Lumen (Windows, fenêtre sans cadre) au-dessus de la grille. */
+.window-frame { display: flex; flex-direction: column; height: 100%; }
+.window-frame > .app { flex: 1; min-height: 0; height: auto; }
+.titlebar {
+  display: flex; align-items: center; height: 30px; flex: none; user-select: none;
+  background: var(--bg-alt); border-bottom: 1px solid var(--border); position: relative; z-index: 30;
+}
+.titlebar-logo { width: 38px; display: flex; justify-content: center; align-items: center; height: 100%; }
+.titlebar-menus { display: flex; height: 100%; }
+.titlebar-menu-slot { position: relative; height: 100%; }
+.titlebar-menu {
+  height: 100%; padding: 0 8px; border: none; border-radius: 0; background: none; color: var(--fg); font-size: 12.5px;
+}
+.titlebar-menu:hover, .titlebar-menu.open { background: var(--bg-hover); color: var(--fg-strong); }
+.titlebar-mnemonic { text-decoration: underline; text-underline-offset: 2px; }
+.titlebar-dropdown {
+  position: absolute; top: 100%; left: 0; min-width: 260px; padding: 4px; max-height: calc(100vh - 40px); overflow-y: auto;
+  background: var(--bg-alt); border: 1px solid var(--border); border-radius: 0 0 6px 6px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.titlebar-dropdown { width: max-content; max-width: 460px; }
+.titlebar-dropdown .context-item { white-space: nowrap; gap: 32px; }
+.titlebar-dropdown .context-item.focused { background: var(--bg-hover); color: var(--fg-strong); }
+.titlebar-dropdown .context-item kbd { font-size: 11.5px; }
+.titlebar-title {
+  flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 12px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 12px;
+}
+.titlebar-controls { display: flex; height: 100%; }
+.titlebar-control {
+  width: 46px; height: 100%; border: none; border-radius: 0; background: none; color: var(--fg);
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.titlebar-control:hover { background: var(--bg-hover); }
+.titlebar-control.close:hover { background: #e81123; color: #fff; }
+.titlebar-control svg { shape-rendering: crispEdges; }
+.window-frame:has(> .app.zen) > .titlebar { display: none; }
+
 /* Mode zen : l'éditeur seul (barre d'activité et barre d'état masquées). */
 .app.zen { grid-template-rows: 1fr 0; }
 .app.zen > .activity-bar,

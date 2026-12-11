@@ -369,6 +369,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
   },
   {
+    key: "window.titleBarStyle",
+    category: "window",
+    label: "Barre de titre",
+    description: "Windows : « Lumen » affiche les menus (Fichier, Édition, Affichage…) dans la barre de titre ; « Système » garde le cadre de Windows (menus alors dans la palette, Ctrl+Maj+P).",
+    control: { type: "enum", options: [{ value: "custom", label: "Lumen, avec menus" }, { value: "native", label: "Système" }] },
+  },
+  {
     key: "update.checkOnStartup",
     category: "window",
     label: "Mises à jour automatiques",

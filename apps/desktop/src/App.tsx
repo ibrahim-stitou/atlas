@@ -31,6 +31,7 @@ import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
 import { ProjectStats } from "./components/ProjectStats";
 import { HelpSheet } from "./components/HelpSheet";
+import { customTitleBar, TitleBar } from "./components/TitleBar";
 import { markUiReady } from "./lib/perf";
 import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
@@ -66,6 +67,12 @@ export function App() {
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => {});
   });
 
+  // Cadre de Windows retiré pour la barre de Lumen, rétabli avec le réglage « Système ».
+  createEffect(() => {
+    const custom = customTitleBar();
+    if (/win/i.test(navigator.platform)) void getCurrentWindow().setDecorations(!custom).catch(() => {});
+  });
+
   onMount(() => {
     onCleanup(mountEditor(editorHost));
     onCleanup(installShortcuts());
@@ -84,95 +91,100 @@ export function App() {
     `${zen() ? "0px" : "48px"} ${sidebarVisible() ? `${sidebarWidth()}px ` : ""}minmax(0, 1fr)${claudeVisible() ? ` ${claudeWidth()}px` : ""}`;
 
   return (
-    <div class="app" classList={{ zen: zen() }} style={{ "grid-template-columns": columns() }}>
-      <ActivityBar />
-      {/* Panneaux masqués en CSS, pas démontés : on garde conversation, résultats et dossiers dépliés. */}
-      <nav class="sidebar" classList={{ hidden: !sidebarVisible() }}>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
-            <header class="sidebar-header">
-              <span title={workspace() ?? ""}>{workspace()?.split(/[\\/]/).pop() ?? "Explorateur"}</span>
-              <div class="sidebar-actions">
-                <Show when={workspace()}>
-                  <button class="icon-button" onClick={() => startCreate("file", workspace()!)} title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">
-                    <FilePlus size={16} />
+    <div class="window-frame">
+      <Show when={customTitleBar()}>
+        <TitleBar />
+      </Show>
+      <div class="app" classList={{ zen: zen() }} style={{ "grid-template-columns": columns() }}>
+        <ActivityBar />
+        {/* Panneaux masqués en CSS, pas démontés : on garde conversation, résultats et dossiers dépliés. */}
+        <nav class="sidebar" classList={{ hidden: !sidebarVisible() }}>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
+              <header class="sidebar-header">
+                <span title={workspace() ?? ""}>{workspace()?.split(/[\\/]/).pop() ?? "Explorateur"}</span>
+                <div class="sidebar-actions">
+                  <Show when={workspace()}>
+                    <button class="icon-button" onClick={() => startCreate("file", workspace()!)} title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">
+                      <FilePlus size={16} />
+                    </button>
+                    <button class="icon-button" onClick={() => startCreate("dir", workspace()!)} title="Nouveau dossier" aria-label="Nouveau dossier">
+                      <FolderPlus size={16} />
+                    </button>
+                  </Show>
+                  <button class="icon-button" onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)" aria-label="Ouvrir un dossier">
+                    <FolderInput size={16} />
                   </button>
-                  <button class="icon-button" onClick={() => startCreate("dir", workspace()!)} title="Nouveau dossier" aria-label="Nouveau dossier">
-                    <FolderPlus size={16} />
-                  </button>
-                </Show>
-                <button class="icon-button" onClick={pickFolder} title="Ouvrir un dossier (Ctrl+O)" aria-label="Ouvrir un dossier">
-                  <FolderInput size={16} />
-                </button>
+                </div>
+              </header>
+              <Explorer root={rootEntries()} />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "search" }}>
+              <SearchView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "git" }}>
+              <SourceControl />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "debug" }}>
+              <DebugView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "outline" }}>
+              <OutlineView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "tests" }}>
+              <TestsView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
+              <Show when={hierarchy()} fallback={<ReferencesView />}>
+                <HierarchyView />
+              </Show>
+            </div>
+            <Sash panel={SIDEBAR} edge="right" size={sidebarWidth} setSize={setSidebarWidth} />
+        </nav>
+
+        <main class="main">
+          <Tabs />
+          <Breadcrumbs />
+          <div class="editor-area">
+            <DebugToolbar />
+            <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
+            <SecondaryPane />
+            <DiffView />
+            <GitLogView />
+            <PullRequestsView />
+            <MergeEditor />
+            <SettingsView />
+            <Show when={tabs.length === 0}>
+              <div class="welcome">
+                <h1>Lumen</h1>
+                <p>
+                  <kbd>Ctrl+O</kbd> ouvrir un dossier · <kbd>Ctrl+P</kbd> ouvrir un fichier
+                </p>
+                <p>
+                  <kbd>Ctrl+Shift+P</kbd> commandes · <kbd>Ctrl+Shift+F</kbd> rechercher · <kbd>Ctrl+J</kbd> terminal
+                </p>
+                <button onClick={() => setPalette(">")}>Toutes les commandes</button>
               </div>
-            </header>
-            <Explorer root={rootEntries()} />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "search" }}>
-            <SearchView />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "git" }}>
-            <SourceControl />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "debug" }}>
-            <DebugView />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "outline" }}>
-            <OutlineView />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "tests" }}>
-            <TestsView />
-          </div>
-          <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
-            <Show when={hierarchy()} fallback={<ReferencesView />}>
-              <HierarchyView />
             </Show>
           </div>
-          <Sash panel={SIDEBAR} edge="right" size={sidebarWidth} setSize={setSidebarWidth} />
-      </nav>
+          <BottomPanel />
+        </main>
 
-      <main class="main">
-        <Tabs />
-        <Breadcrumbs />
-        <div class="editor-area">
-          <DebugToolbar />
-          <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
-          <SecondaryPane />
-          <DiffView />
-          <GitLogView />
-          <PullRequestsView />
-          <MergeEditor />
-          <SettingsView />
-          <Show when={tabs.length === 0}>
-            <div class="welcome">
-              <h1>Lumen</h1>
-              <p>
-                <kbd>Ctrl+O</kbd> ouvrir un dossier · <kbd>Ctrl+P</kbd> ouvrir un fichier
-              </p>
-              <p>
-                <kbd>Ctrl+Shift+P</kbd> commandes · <kbd>Ctrl+Shift+F</kbd> rechercher · <kbd>Ctrl+J</kbd> terminal
-              </p>
-              <button onClick={() => setPalette(">")}>Toutes les commandes</button>
-            </div>
-          </Show>
+        <div class="claude-slot" classList={{ hidden: !claudeVisible() }}>
+          <Sash panel={CLAUDE} edge="left" size={claudeWidth} setSize={setClaudeWidth} />
+          <ClaudePanel />
         </div>
-        <BottomPanel />
-      </main>
-
-      <div class="claude-slot" classList={{ hidden: !claudeVisible() }}>
-        <Sash panel={CLAUDE} edge="left" size={claudeWidth} setSize={setClaudeWidth} />
-        <ClaudePanel />
+        <StatusBar />
+        <TabSwitcher />
+        <CommandPalette />
+        <ContextMenu />
+        <InputBox />
+        <SessionSheet />
+        <ProjectStats />
+        <HelpSheet />
+        <McpSheet />
+        <Toasts />
+        <NotificationCenter />
       </div>
-      <StatusBar />
-      <TabSwitcher />
-      <CommandPalette />
-      <ContextMenu />
-      <InputBox />
-      <SessionSheet />
-      <ProjectStats />
-      <HelpSheet />
-      <McpSheet />
-      <Toasts />
-      <NotificationCenter />
     </div>
   );
 }
