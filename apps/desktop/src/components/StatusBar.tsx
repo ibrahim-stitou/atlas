@@ -1,10 +1,10 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { toggleCenter, unread } from "../lib/notify";
+import { doNotDisturb, toggleCenter, unread } from "../lib/notify";
 import { zoomReset } from "../lib/zoom";
 import { debugStatus, debugTarget } from "../lib/debug";
 
 const DEBUG_LABELS: Record<string, string> = { starting: "démarrage", running: "en cours", stopped: "en pause", inactive: "" };
-import { Bell, Sparkles } from "./Icons";
+import { Bell, BellOff, Sparkles } from "./Icons";
 import { listBranches, repo, switchBranch } from "../lib/git";
 import { system, type MemoryUsage } from "../lib/ipc";
 import { installServer, problemCounts, serverInfo } from "../lib/lsp";
@@ -223,11 +223,13 @@ export function StatusBar() {
       <button
         class="status-bell"
         classList={{ unread: unread() > 0 }}
-        title="Notifications"
+        title={doNotDisturb() ? t("Notifications (Ne pas déranger)") : "Notifications"}
         aria-label={`Notifications${unread() ? ` (${unread()} nouvelles)` : ""}`}
         onClick={toggleCenter}
       >
-        <Bell size={13} />
+        <Show when={doNotDisturb()} fallback={<Bell size={13} />}>
+          <BellOff size={13} />
+        </Show>
         <Show when={unread()}>{unread()}</Show>
       </button>
     </footer>

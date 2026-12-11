@@ -1,6 +1,6 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
-import { notifyError, notifyInfo } from "./notify";
+import { notifyError, notifyInfo, toggleDoNotDisturb, unmuteAll } from "./notify";
 import { t } from "./i18n";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget, showGitDiff } from "../components/DiffView";
@@ -302,6 +302,8 @@ export const commands: Command[] = [
   { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
   { id: "project.stats", title: "Projet : statistiques (lignes par langage, gros fichiers, fichiers modifiés)", run: () => workspace() && setStatsOpen(true) },
   { id: "file.toggleReadOnly", title: "Fichier : verrouiller ou déverrouiller (lecture seule)", run: () => withActive(toggleReadOnly) },
+  { id: "notifications.doNotDisturb", title: "Notifications : ne pas déranger (activer ou désactiver)", run: toggleDoNotDisturb },
+  { id: "notifications.unmute", title: "Notifications : réafficher les messages masqués", run: unmuteAll },
   { id: "app.reportIssue", title: "Lumen : signaler un problème", run: () => void reportIssue() },
   { id: "view.zoomIn", title: "Affichage : zoom avant", keys: "Ctrl+=", matches: (e) => ctrl(e) && ["=", "+"].includes(e.key), run: zoomIn },
   { id: "view.zoomOut", title: "Affichage : zoom arrière", keys: "Ctrl+-", matches: (e) => ctrl(e) && ["-", "_"].includes(e.key), run: zoomOut },

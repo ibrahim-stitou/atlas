@@ -5,12 +5,18 @@ import {
   clearHistory,
   dismiss,
   history,
+  doNotDisturb,
   holdToast,
+  mutedCount,
+  muteNotice,
   type Notice,
   type NoticeKind,
   setCenterOpen,
   toasts,
+  toggleDoNotDisturb,
+  unmuteAll,
 } from "../lib/notify";
+import { t } from "../lib/i18n";
 import { CircleX, Info, TriangleAlert, X } from "./Icons";
 
 const KIND_ICON: Record<NoticeKind, () => JSX.Element> = {
@@ -19,7 +25,7 @@ const KIND_ICON: Record<NoticeKind, () => JSX.Element> = {
   info: () => <Info size={16} class="notice-icon info" />,
 };
 
-function NoticeBody(props: { notice: Notice; onAction?: () => void }) {
+function NoticeBody(props: { notice: Notice; onAction?: () => void; canMute?: boolean }) {
   return (
     <>
       <div class="notice-line">
@@ -29,7 +35,7 @@ function NoticeBody(props: { notice: Notice; onAction?: () => void }) {
           <span class="notice-count">×{props.notice.count}</span>
         </Show>
       </div>
-      <Show when={props.notice.actions.length}>
+      <Show when={props.notice.actions.length || (props.canMute && props.notice.muteKey)}>
         <div class="notice-actions">
           <For each={props.notice.actions}>
             {(action) => (
@@ -43,6 +49,11 @@ function NoticeBody(props: { notice: Notice; onAction?: () => void }) {
               </button>
             )}
           </For>
+          <Show when={props.canMute && props.notice.muteKey}>
+            <button class="notice-mute" title={t("Ce message ne sera plus affiché (Notifications : réafficher les messages masqués)")} onClick={() => muteNotice(props.notice)}>
+              {t("Ne plus afficher")}
+            </button>
+          </Show>
         </div>
       </Show>
     </>
@@ -63,7 +74,7 @@ export function Toasts() {
             <button class="toast-close" aria-label="Fermer" onClick={() => dismiss(notice.id)}>
               <X size={14} />
             </button>
-            <NoticeBody notice={notice} onAction={() => dismiss(notice.id)} />
+            <NoticeBody notice={notice} onAction={() => dismiss(notice.id)} canMute />
           </div>
         )}
       </For>
@@ -79,6 +90,14 @@ export function NotificationCenter() {
       <section class="notice-center" aria-label="Notifications">
         <header>
           <strong>Notifications</strong>
+          <button classList={{ on: doNotDisturb() }} title={t("Avertissements et informations sans bulle ; les erreurs restent affichées")} onClick={toggleDoNotDisturb}>
+            {t("Ne pas déranger")}
+          </button>
+          <Show when={mutedCount()}>
+            <button title={t("Réafficher les messages masqués par « Ne plus afficher »")} onClick={unmuteAll}>
+              {t("{n} masqué(s)", { n: String(mutedCount()) })}
+            </button>
+          </Show>
           <button onClick={clearHistory} disabled={!history().length}>
             Tout effacer
           </button>

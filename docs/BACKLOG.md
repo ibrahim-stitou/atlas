@@ -195,7 +195,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | S | Aide intégrée : fiche des raccourcis (Ctrl+K Ctrl+S en lecture), visite guidée au premier lancement, notes de version après une mise à jour |
 | P2 | M | Plusieurs fenêtres : détacher un onglet ou le panneau Claude dans sa propre fenêtre |
 | P2 | S | Densité réglable (compacte, normale), hauteur de ligne et ligatures de l'éditeur |
-| P2 | S | Notifications : « Ne plus afficher », mode Ne pas déranger, regroupement des messages répétés |
+| ✅ P2 | S | Notifications : « Ne plus afficher », mode Ne pas déranger, regroupement des messages répétés |
 
 ## 14. Outils d'un IDE mature
 

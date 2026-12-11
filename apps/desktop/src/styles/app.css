@@ -458,6 +458,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .notice-center { position: fixed; right: 14px; bottom: 34px; z-index: 61; width: min(440px, calc(100vw - 28px)); max-height: 60vh; display: flex; flex-direction: column; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px #0006; }
 .notice-center header { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 34px 8px 12px; border-bottom: 1px solid var(--border); }
 .notice-center header strong { margin-right: auto; }
+.notice-center header button.on { border-color: var(--accent); color: var(--fg-strong); }
+.notice-actions .notice-mute { margin-right: auto; background: none; border-color: transparent; opacity: 0.75; }
+.notice-actions .notice-mute:hover { opacity: 1; text-decoration: underline; }
 .notice-list { overflow: auto; padding: 4px 0; }
 .notice-item { padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .notice-item:last-child { border-bottom: none; }

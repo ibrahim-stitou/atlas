@@ -25,6 +25,7 @@ import { settings } from "../lib/settings";
 import type { IconThemeId } from "../lib/themes";
 
 export { default as Bell } from "lucide-solid/icons/bell";
+export { default as BellOff } from "lucide-solid/icons/bell-off";
 export { default as CircleAlert } from "lucide-solid/icons/circle-exclamation-point";
 export { default as CircleX } from "lucide-solid/icons/circle-x";
 export { default as FilePlus } from "lucide-solid/icons/file-plus";
