@@ -18,6 +18,8 @@ pub enum OpError {
     },
     #[error("corbeille : {0}")]
     Trash(String),
+    #[error("impossible de déplacer « {0} » dans lui-même")]
+    IntoItself(String),
 }
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> OpError + '_ {
@@ -91,6 +93,27 @@ pub fn rename(from: &Path, new_name: &str) -> Result<PathBuf, OpError> {
     Ok(to)
 }
 
+/// Déplace un fichier ou dossier dans le dossier `dir`, sous le même nom.
+pub fn move_into(from: &Path, dir: &Path) -> Result<PathBuf, OpError> {
+    let name = from
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let to = dir.join(&name);
+    if from.parent() == Some(dir) {
+        return Ok(from.to_path_buf());
+    }
+    let canon = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    if canon(dir).starts_with(canon(from)) {
+        return Err(OpError::IntoItself(name));
+    }
+    if to.exists() {
+        return Err(OpError::Exists(name));
+    }
+    fs::rename(from, &to).map_err(io(from))?;
+    Ok(to)
+}
+
 /// Envoie le fichier ou dossier à la corbeille du système.
 pub fn trash(path: &Path) -> Result<(), OpError> {
     trash::delete(path).map_err(|e| OpError::Trash(e.to_string()))
@@ -99,6 +122,28 @@ pub fn trash(path: &Path) -> Result<(), OpError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deplace_dans_un_dossier() {
+        let root = std::env::temp_dir().join(format!("lumen-move-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("a/sous")).unwrap();
+        fs::create_dir_all(root.join("b")).unwrap();
+        fs::write(root.join("f.txt"), "x").unwrap();
+        let to = move_into(&root.join("f.txt"), &root.join("b")).unwrap();
+        assert_eq!(to, root.join("b").join("f.txt"));
+        assert!(to.exists() && !root.join("f.txt").exists());
+        assert!(matches!(
+            move_into(&root.join("a"), &root.join("a/sous")),
+            Err(OpError::IntoItself(_))
+        ));
+        fs::write(root.join("f.txt"), "y").unwrap();
+        assert!(matches!(
+            move_into(&root.join("f.txt"), &root.join("b")),
+            Err(OpError::Exists(_))
+        ));
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn rejects_invalid_names() {

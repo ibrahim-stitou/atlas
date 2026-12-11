@@ -1,4 +1,5 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
+import { revealInExplorer, setFilterOpen } from "./explorer";
 import { openSearchPanel } from "@codemirror/search";
 import { redo, undo } from "@codemirror/commands";
 import { notifyError, notifyInfo, toggleDoNotDisturb, unmuteAll } from "./notify";
@@ -506,6 +507,8 @@ export const commands: Command[] = [
     title: "Git : créer une branche…",
     run: () => void promptText("Nom de la nouvelle branche (créée depuis la position actuelle)").then((name) => void (name && switchBranch(name, true))),
   },
+  { id: "explorer.revealActive", title: "Explorateur : montrer le fichier actif", run: () => withActive((p) => revealInExplorer(p)) },
+  { id: "explorer.filter", title: "Explorateur : filtrer les fichiers", run: () => { revealInExplorer("", true); setFilterOpen(true); } },
   { id: "git.clone", title: "Git : cloner un dépôt…", run: () => void cloneRepository() },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },

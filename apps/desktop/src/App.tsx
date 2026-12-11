@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ActivityBar } from "./components/ActivityBar";
 import { ClaudePanel } from "./components/ClaudePanel";
@@ -40,7 +40,7 @@ import { applyKeybindings, installShortcuts } from "./lib/commands";
 import { settings } from "./lib/settings";
 import { installTabSwitcher } from "./lib/tabSwitcher";
 import { TabSwitcher } from "./components/TabSwitcher";
-import { startCreate } from "./lib/explorer";
+import { revealInExplorer, startCreate } from "./lib/explorer";
 import { pickFolder, rootEntries, startup } from "./lib/project";
 import {
   CLAUDE,
@@ -61,6 +61,8 @@ export function App() {
   let editorHost!: HTMLDivElement;
 
   // Titre de la fenêtre (barre des tâches, Alt+Tab) : fichier actif, projet, modifications.
+  // L'explorateur suit le fichier actif.
+  createEffect(on(activePath, (p) => p && settings["explorer.autoReveal"] && revealInExplorer(p, false)));
   // Raccourcis personnalisés : relus à chaque modification des paramètres.
   createEffect(() => applyKeybindings({ ...settings["keyboard.shortcuts"] }));
   createEffect(() => {

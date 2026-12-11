@@ -383,6 +383,20 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
   },
   {
+    key: "explorer.compactFolders",
+    category: "files",
+    label: "Dossiers compacts",
+    description: "Un dossier qui ne contient qu'un dossier s'affiche avec lui sur une seule ligne (« src/lib »).",
+    control: bool,
+  },
+  {
+    key: "explorer.autoReveal",
+    category: "files",
+    label: "Suivre le fichier actif",
+    description: "L'explorateur déplie les dossiers et montre le fichier de l'onglet actif.",
+    control: bool,
+  },
+  {
     key: "workbench.editor.previewTabs",
     category: "window",
     label: "Onglet d'aperçu",

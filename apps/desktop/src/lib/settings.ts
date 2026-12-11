@@ -99,6 +99,8 @@ export interface Settings {
   /** Raccourcis choisis par l'utilisateur, par identifiant de commande (« » = retiré). */
   "keyboard.shortcuts": Record<string, string>;
   "workbench.editor.previewTabs": boolean;
+  "explorer.compactFolders": boolean;
+  "explorer.autoReveal": boolean;
 }
 
 export interface UserServer {
@@ -176,6 +178,8 @@ export const DEFAULTS: Settings = {
   "lsp.servers": {},
   "keyboard.shortcuts": {},
   "workbench.editor.previewTabs": true,
+  "explorer.compactFolders": true,
+  "explorer.autoReveal": true,
 };
 
 export const [settings, setSettings] = createStore<Settings>({ ...DEFAULTS });

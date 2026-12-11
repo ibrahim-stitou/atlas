@@ -72,7 +72,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P1 | L | Paramètres dans une interface (recherche, catégories, réinitialisation), pas seulement en JSON ; tous les réglages appliqués en direct |
 | ✅ P1 | M | Éditeur de raccourcis clavier |
 | ✅ P1 | M | Onglets : glisser-déposer, épingler, aperçu au simple clic (italique), défilement, fermer à droite |
-| P1 | M | Explorateur : glisser-déposer, multi-sélection, dossiers compacts, révéler le fichier actif, filtre, décorations Git et problèmes |
+| ✅ P1 | M | Explorateur : glisser-déposer, multi-sélection, dossiers compacts, révéler le fichier actif, filtre, décorations Git et problèmes |
 | P1 | M | Palette : commandes récentes en tête, catégories ; Ctrl+P avec aperçu du fichier ; `:ligne`, `@symbole`, `#symbole du projet` |
 | ✅ P1 | S | Éditeur : minimap, défilement collant (sticky scroll), guides d'indentation, couleurs des paires de parenthèses, espaces visibles |
 | ✅ P1 | M | Thèmes supplémentaires (contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized), sélecteur avec aperçu en direct |

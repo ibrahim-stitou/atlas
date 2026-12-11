@@ -142,6 +142,7 @@ export const fs = {
   createFile: (dir: string, name: string) => invoke<string>("create_file", { dir, name }),
   createDir: (dir: string, name: string) => invoke<string>("create_dir", { dir, name }),
   rename: (path: string, name: string) => invoke<string>("rename_path", { path, name }),
+  move: (path: string, dir: string) => invoke<string>("move_path", { path, dir }),
   /** Vers la corbeille du système, jamais de suppression définitive. */
   trash: (path: string) => invoke<void>("trash_path", { path }),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),

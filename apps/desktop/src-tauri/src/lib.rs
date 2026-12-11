@@ -113,6 +113,7 @@ pub fn run() {
             fs::create_file,
             fs::create_dir,
             fs::rename_path,
+            fs::move_path,
             fs::trash_path,
             fs::reveal_path,
             fs::open_external,

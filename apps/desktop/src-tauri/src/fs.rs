@@ -138,6 +138,13 @@ pub async fn rename_path(path: PathBuf, name: String) -> CmdResult<PathBuf> {
 }
 
 #[tauri::command]
+pub async fn move_path(path: PathBuf, dir: PathBuf) -> CmdResult<PathBuf> {
+    blocking(move || lumen_core::ops::move_into(&path, &dir))
+        .await?
+        .map_err(err)
+}
+
+#[tauri::command]
 pub async fn trash_path(path: PathBuf) -> CmdResult<()> {
     blocking(move || lumen_core::ops::trash(&path))
         .await?
