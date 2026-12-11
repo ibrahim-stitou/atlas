@@ -104,3 +104,4 @@ export function FolderIcon(props: { open: boolean; size?: number; iconTheme?: Ic
 export { default as FlaskConical } from "lucide-solid/icons/flask-conical";
 export { default as Play } from "lucide-solid/icons/play";
 export { default as RefreshCw } from "lucide-solid/icons/refresh-cw";
+export { default as Pin } from "lucide-solid/icons/pin";

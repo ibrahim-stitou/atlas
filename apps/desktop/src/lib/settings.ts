@@ -98,6 +98,7 @@ export interface Settings {
   "lsp.servers": Record<string, UserServer>;
   /** Raccourcis choisis par l'utilisateur, par identifiant de commande (« » = retiré). */
   "keyboard.shortcuts": Record<string, string>;
+  "workbench.editor.previewTabs": boolean;
 }
 
 export interface UserServer {
@@ -174,6 +175,7 @@ export const DEFAULTS: Settings = {
   "claude.monthlyBudget": 0,
   "lsp.servers": {},
   "keyboard.shortcuts": {},
+  "workbench.editor.previewTabs": true,
 };
 
 export const [settings, setSettings] = createStore<Settings>({ ...DEFAULTS });

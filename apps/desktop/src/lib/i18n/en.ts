@@ -752,6 +752,12 @@ export const en: Record<string, string> = {
   "Appuyez sur la combinaison voulue · Échap pour annuler": "Press the desired key combination · Escape to cancel",
   "Raccourcis personnalisés, par commande (« » retire le raccourci). Se modifient avec la commande « Préférences : raccourcis clavier ».":
     "Custom shortcuts, per command (\"\" removes the shortcut). Edit them with the “Preferences: Keyboard Shortcuts” command.",
+  Désépingler: "Unpin",
+  Épingler: "Pin",
+  "Garder ouvert": "Keep open",
+  aperçu: "preview",
+  "Onglet d'aperçu": "Preview tab",
+  "Un simple clic dans l'explorateur ouvre le fichier en aperçu (titre en italique), remplacé par le suivant ; double-clic ou modification pour le garder.": "A single click in the explorer opens the file as a preview (italic title), replaced by the next one; double-click or edit it to keep it.",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

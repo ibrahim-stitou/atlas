@@ -3,6 +3,7 @@
 // Une seule EditorView pour toute l'application : chaque onglet garde son propre
 // EditorState (texte, historique d'annulation, sélection) et on échange l'état
 // affiché au changement d'onglet. Moins de DOM, moins de mémoire.
+import { clampMove, moved, pinnedCount } from "./tabsLogic";
 import { editorVisuals } from "./editorVisuals";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { notifyError } from "./notify";
@@ -56,6 +57,10 @@ export interface Tab {
   name: string;
   dirty: boolean;
   eol: Eol;
+  /** Épinglé : en tête de la barre, épargné par « Fermer les autres » et « Fermer à droite ». */
+  pinned?: boolean;
+  /** Onglet d'aperçu (simple clic dans l'explorateur), remplacé par l'aperçu suivant ; en italique. */
+  preview?: boolean;
 }
 
 export const [workspace, setWorkspace] = createSignal<string | null>(null);
@@ -139,6 +144,34 @@ const closedStack: string[] = [];
 function markDirty(path: string, dirty: boolean) {
   const i = tabs.findIndex((t) => t.path === path);
   if (i >= 0 && tabs[i].dirty !== dirty) setTabs(i, "dirty", dirty);
+  // Une modification garde l'onglet d'aperçu ouvert.
+  if (i >= 0 && dirty && tabs[i].preview) setTabs(i, "preview", false);
+}
+
+/** L'onglet d'aperçu devient un onglet ordinaire. */
+export function keepTab(path: string) {
+  const i = tabs.findIndex((t) => t.path === path);
+  if (i >= 0 && tabs[i].preview) setTabs(i, "preview", false);
+}
+
+/** Déplace un onglet (glisser-déposer) ; les épinglés restent en tête. */
+export function moveTab(from: number, to: number) {
+  to = clampMove(tabs, from, to);
+  if (from === to || from < 0) return;
+  setTabs(moved([...tabs], from, to));
+  persistSession();
+}
+
+/** Épingle ou désépingle : l'onglet rejoint la fin des épinglés ou le début des autres. */
+export function togglePin(path: string) {
+  const i = tabs.findIndex((t) => t.path === path);
+  if (i < 0) return;
+  const pin = !tabs[i].pinned;
+  setTabs(i, { pinned: pin || undefined, preview: undefined });
+  const n = pinnedCount(tabs);
+  const to = pin ? n - 1 : n;
+  if (to !== i) setTabs(moved([...tabs], i, to));
+  persistSession();
 }
 
 function tabOf(path: string) {
@@ -556,9 +589,10 @@ export function tabPathOf(path: string): string {
   return tabs.find((t) => norm(t.path).toLowerCase() === key)?.path ?? path;
 }
 
-export async function openFile(path: string, at?: { line: number; column?: number }) {
+export async function openFile(path: string, at?: { line: number; column?: number }, opts: { preview?: boolean } = {}) {
   setError(null);
   path = tabPathOf(path);
+  let replaced: string | null = null;
   if (!docs.has(path)) {
     let text: string;
     try {
@@ -569,13 +603,19 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
     }
     if (docs.has(path)) return activate(path); // ouvert entre-temps
     docs.set(path, newDoc(path, text));
-    setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
+    const preview = !!opts.preview && settings["workbench.editor.previewTabs"];
+    // Un nouvel aperçu prend la place de l'ancien (s'il n'a pas été modifié).
+    const old = preview ? tabs.findIndex((t) => t.preview && !t.dirty) : -1;
+    const tab: Tab = { path, name: baseName(path), dirty: false, eol: detectEol(text), preview: preview || undefined };
+    if (old >= 0) replaced = tabs[old].path;
+    setTabs(produce((t) => (old >= 0 ? t.splice(old + 1, 0, tab) : t.push(tab))));
     applyLanguage(path);
     void loadEditorConfig(path);
-  }
+  } else if (!opts.preview) keepTab(path);
   // Changement de fichier : le saut est déjà noté par activate, pas la position restaurée.
   const switched = activePath() !== path;
   activate(path);
+  if (replaced) forceClose(replaced);
   if (at) goToLine(at.line, at.column, !switched);
   persistSession();
 }
@@ -650,10 +690,10 @@ export async function closeTabs(paths: string[]): Promise<boolean> {
 }
 
 export const closeAll = () => closeTabs(tabs.map((t) => t.path));
-export const closeOthers = (keep: string) => closeTabs(tabs.filter((t) => t.path !== keep).map((t) => t.path));
+export const closeOthers = (keep: string) => closeTabs(tabs.filter((t) => t.path !== keep && !t.pinned).map((t) => t.path));
 export function closeToRight(path: string) {
   const i = tabs.findIndex((t) => t.path === path);
-  return closeTabs(tabs.slice(i + 1).map((t) => t.path));
+  return closeTabs(tabs.slice(i + 1).filter((t) => !t.pinned).map((t) => t.path));
 }
 
 /** Avant de quitter : vrai si on peut fermer la fenêtre. */
@@ -818,12 +858,12 @@ let restoring = false;
 function persistSession() {
   const root = workspace();
   if (!root || restoring) return;
-  localStorage.setItem(SESSION_KEY(root), JSON.stringify({ tabs: tabs.map((t) => t.path), active: activePath() }));
+  localStorage.setItem(SESSION_KEY(root), JSON.stringify({ tabs: tabs.map((t) => t.path), pinned: tabs.filter((t) => t.pinned).map((t) => t.path), active: activePath() }));
 }
 
 /** Rouvre les onglets de la dernière session de ce workspace (les fichiers disparus sont ignorés). */
 export async function restoreSession(root: string) {
-  let saved: { tabs?: unknown; active?: unknown } = {};
+  let saved: { tabs?: unknown; active?: unknown; pinned?: unknown } = {};
   try {
     saved = JSON.parse(localStorage.getItem(SESSION_KEY(root)) ?? "{}");
   } catch {
@@ -839,7 +879,8 @@ export async function restoreSession(root: string) {
         const text = await fs.readFile(p);
         if (docs.has(p)) continue;
         docs.set(p, newDoc(p, text));
-        setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text) })));
+        const pinned = Array.isArray(saved.pinned) && saved.pinned.includes(p) ? true : undefined;
+        setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text), pinned })));
         applyLanguage(p);
         void loadEditorConfig(p);
       } catch {

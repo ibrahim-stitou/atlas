@@ -141,6 +141,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .tab.active { background: var(--bg); color: var(--fg-strong); box-shadow: inset 0 2px var(--accent); }
 .tab-close { background: none; border: none; padding: 0 4px; opacity: 0.6; }
 .tab-close.dirty { color: var(--accent); opacity: 1; }
+.tab.preview > span { font-style: italic; }
+.tab-pin { display: flex; align-items: center; opacity: 0.75; }
+.tab.dragging { opacity: 0.5; }
+.tab.drop-before { box-shadow: inset 2px 0 var(--accent); }
+.tab.drop-after { box-shadow: inset -2px 0 var(--accent); }
 .editor-area { flex: 1; min-height: 0; position: relative; display: flex; }
 .editor { flex: 1; min-height: 0; min-width: 0; }
 .editor.empty { visibility: hidden; }

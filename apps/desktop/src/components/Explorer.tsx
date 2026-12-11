@@ -18,7 +18,7 @@ import { fs, type Entry } from "../lib/ipc";
 import { fileStates } from "../lib/git";
 import { baseName, norm } from "../lib/paths";
 import { affects, fsChange, mergeEntries, notifyChanged } from "../lib/project";
-import { activePath, openFile, setError, workspace } from "../lib/workspace";
+import { activePath, keepTab, openFile, setError, workspace } from "../lib/workspace";
 import { openMenu, type MenuItem } from "./ContextMenu";
 
 /** Champ de saisie en ligne (nouveau nom). Entrée ou perte du focus valide, Échap annule. */
@@ -109,7 +109,7 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
 
   const onClick = () => {
     select();
-    if (!props.entry.isDir) return void openFile(props.entry.path);
+    if (!props.entry.isDir) return void openFile(props.entry.path, undefined, { preview: true });
     if (open()) setOpen(false);
     else void expand();
   };
@@ -168,6 +168,7 @@ function Node(props: { entry: Entry; depth: number; parent: string }) {
           data-git={gitLetter()}
           style={{ "padding-left": `${8 + props.depth * 12}px` }}
           onClick={onClick}
+          onDblClick={() => !props.entry.isDir && keepTab(props.entry.path)}
           onContextMenu={(e) => {
             select();
             openMenu(e, itemsFor(props.entry, props.parent));

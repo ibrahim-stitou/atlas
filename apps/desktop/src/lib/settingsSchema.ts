@@ -383,6 +383,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
   },
   {
+    key: "workbench.editor.previewTabs",
+    category: "window",
+    label: "Onglet d'aperçu",
+    description: "Un simple clic dans l'explorateur ouvre le fichier en aperçu (titre en italique), remplacé par le suivant ; double-clic ou modification pour le garder.",
+    control: bool,
+  },
+  {
     key: "keyboard.shortcuts",
     category: "window",
     label: "Raccourcis clavier",
