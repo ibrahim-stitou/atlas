@@ -68,6 +68,8 @@ import { checkForUpdates, showAbout } from "./updater";
 import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
+import { transformLines, transformText } from "./textTransform";
+import { joinLines, lower, reverseLines, sortLines, sortLinesDesc, titleCase, uniqueLines, upper } from "./textTransformLogic";
 import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
 import { DEFAULTS, settings, updateSetting } from "./settings";
@@ -252,6 +254,14 @@ export const commands: Command[] = [
   },
   { id: "palette", title: "Afficher toutes les commandes", keys: "Ctrl+Shift+P", matches: (e) => key(e, "p", true), run: () => setPalette(">") },
   { id: "editor.goToLine", title: "Éditeur : aller à la ligne…", keys: "Ctrl+G", matches: (e) => key(e, "g"), run: () => setPalette(":") },
+  { id: "text.sort", title: "Texte : trier les lignes (croissant)", run: () => withView((v) => transformLines(v, sortLines)) },
+  { id: "text.sortDesc", title: "Texte : trier les lignes (décroissant)", run: () => withView((v) => transformLines(v, sortLinesDesc)) },
+  { id: "text.unique", title: "Texte : supprimer les lignes en double", run: () => withView((v) => transformLines(v, uniqueLines)) },
+  { id: "text.reverse", title: "Texte : inverser l'ordre des lignes", run: () => withView((v) => transformLines(v, reverseLines)) },
+  { id: "text.join", title: "Texte : joindre les lignes", run: () => withView((v) => transformLines(v, joinLines)) },
+  { id: "text.upper", title: "Texte : majuscules", run: () => withView((v) => transformText(v, upper)) },
+  { id: "text.lower", title: "Texte : minuscules", run: () => withView((v) => transformText(v, lower)) },
+  { id: "text.title", title: "Texte : casse de titre", run: () => withView((v) => transformText(v, titleCase)) },
   { id: "editor.find", title: "Éditeur : rechercher / remplacer dans le fichier", keys: "Ctrl+F", run: () => withView(openSearchPanel) },
   {
     id: "editor.wordWrap",

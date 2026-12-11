@@ -264,7 +264,7 @@ Observations faites en publiant et en testant la 0.1.0, et manques relevés à l
 |---|---|---|
 | ✅ P1 | S | Titre de la fenêtre : fichier actif, projet et indicateur « modifié » (barre des tâches, Alt+Tab) |
 | ✅ P1 | S | Ctrl+Tab : passer d'un onglet à l'autre dans l'ordre d'utilisation, liste affichée tant que Ctrl est maintenu |
-| P1 | S | Transformations de texte : trier les lignes, supprimer les doublons, majuscules, minuscules, casse de titre, joindre les lignes |
+| ✅ P1 | S | Transformations de texte : trier les lignes, supprimer les doublons, majuscules, minuscules, casse de titre, joindre les lignes |
 | P1 | S | Ctrl+P sans saisie : fichiers ouverts récemment en tête |
 | P1 | S | Position du curseur et du défilement retrouvée par fichier à la réouverture (session, onglet rouvert) |
 | P1 | S | « Lumen : signaler un problème » : ticket GitHub prérempli sur le dépôt public (version, système, extrait du journal), rien n'est envoyé sans validation |
