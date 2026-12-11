@@ -3,6 +3,7 @@
 // setBreakpoints → configurationDone → réponse de launch.
 import { invoke } from "@tauri-apps/api/core";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { appendOutput } from "./output";
 import { listen } from "@tauri-apps/api/event";
 import { type EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, hoverTooltip, ViewPlugin } from "@codemirror/view";
@@ -103,6 +104,8 @@ async function sendExceptionFilters(s: Session) {
 
 const MAX_OUTPUT = 2000;
 function pushOutput(category: string, text: string) {
+  // Erreurs de l'adaptateur : aussi dans le journal « Débogueur » de la vue Sortie.
+  if (category === "stderr") appendOutput("Débogueur", text.replace(/\n$/, ""));
   setOutput(
     produce((o) => {
       o.push({ category, text });
@@ -179,6 +182,7 @@ void listen<number>("dap://exit", (e) => {
       adapter ? [{ label: "Copier la commande", run: () => void navigator.clipboard.writeText(adapter.install) }] : [],
     );
   }
+  appendOutput("Débogueur", `Adaptateur arrêté (session ${s.id}).`);
   s.rejectAll("adaptateur arrêté");
   sessions.delete(s.id);
   if (s === session) {
@@ -369,6 +373,7 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
     showPanel("debug");
     const port = 20000 + Math.floor(Math.random() * 30000);
     const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapterArgs(adapter, script, port);
+    appendOutput("Débogueur", `Lancement : ${[command, ...args].join(" ")}`);
     const id = await invoke<number>("dap_start", { command, args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);
@@ -412,6 +417,7 @@ const INITIALIZE = (adapterID: string) => ({
 async function startChild(parent: Session, req: { configuration?: Record<string, unknown>; request?: string }) {
   const spec = parent.child!;
   try {
+    appendOutput("Débogueur", `Lancement : ${[spec.command, ...spec.args].join(" ")}`);
     const id = await invoke<number>("dap_start", { command: spec.command, args: spec.args, cwd: spec.cwd });
     const c = new Session(id);
     c.parent = parent;

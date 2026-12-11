@@ -53,6 +53,7 @@ import { doneCount } from "../lib/claudeTodos";
 import { memoryFiles } from "../lib/claudeMemory";
 import { homeDir } from "@tauri-apps/api/path";
 import { t } from "../lib/i18n";
+import { appendOutput } from "../lib/output";
 
 /** Image collée, en attente d'envoi. */
 interface PastedImage extends ImageAttachment {
@@ -319,8 +320,11 @@ export function ClaudePanel() {
         if (handleControl(e.data)) return;
         observe(e.data);
         handleMessage(e.data);
-      } else if (e.kind === "stderr") push({ kind: "error", text: e.line });
-      else {
+      } else if (e.kind === "stderr") {
+        push({ kind: "error", text: e.line });
+        appendOutput("Claude", e.line);
+      } else {
+        appendOutput("Claude", t("Processus claude terminé (code {code}).", { code: String(e.code ?? "?") }));
         sessionEnded();
         setStatus("stopped");
         // Le prochain message poursuit la conversation affichée.

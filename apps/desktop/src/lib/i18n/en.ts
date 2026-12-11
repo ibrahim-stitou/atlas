@@ -554,6 +554,7 @@ export const en: Record<string, string> = {
   "Taille de tabulation (paramètre editor.tabSize)": "Tab size (editor.tabSize setting)",
   "Espaces": "Spaces",
   "Tabulations": "Tabs",
+  "Processus claude terminé (code {code}).": "claude process exited (code {code}).",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
