@@ -21,12 +21,15 @@ import { activePath, cursor, hasEditorConfig, indentLabel, setEol, setError, tab
 import { openMenu } from "./ContextMenu";
 import { lockOf, toggleReadOnly } from "../lib/readOnly";
 import { showRecent } from "../lib/project";
+import { jobs } from "../lib/progress";
+import { progressSummary } from "../lib/progressLogic";
 
 /** Éléments qu'on peut masquer (clic droit sur la barre d'état). */
 const STATUS_ITEMS = [
   { id: "branch", label: "Branche Git" },
   { id: "changes", label: "Modifications Git" },
   { id: "folder", label: "Dossier ouvert" },
+  { id: "progress", label: "Travaux en cours" },
   { id: "problems", label: "Problèmes" },
   { id: "claudeAccount", label: "Compte Claude" },
   { id: "claudeStats", label: "Contexte et coût Claude" },
@@ -122,6 +125,13 @@ export function StatusBar() {
           {/* Marque LTR : avec direction: rtl (ellipse à gauche), un chemin qui commence par « / » resterait lisible. */}
           {"‎" + (workspace() ?? "Aucun dossier")}
         </button>
+      </Show>
+      <Show when={shown("progress") && progressSummary(jobs())}>
+        {(p) => (
+          <span class="status-item status-progress" title={p().detail}>
+            <span class="spin">⟳</span> {p().label}
+          </span>
+        )}
       </Show>
       <Show when={shown("problems")}>
         <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>

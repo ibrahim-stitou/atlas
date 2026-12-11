@@ -1,4 +1,5 @@
 // État Git du workspace : statut, opérations, référence HEAD pour la gouttière.
+import { withJob } from "./progress";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { baselines, refreshGitGutter } from "./gitGutter";
@@ -118,8 +119,10 @@ export function commit(message: string, amend = false): Promise<boolean> {
   });
 }
 
-export const sync = (action: "push" | "pull" | "fetch") =>
-  op(action === "push" ? "Publication…" : action === "pull" ? "Récupération…" : "Actualisation…", (root) => git.sync(root, action));
+export const sync = (action: "push" | "pull" | "fetch") => {
+  const label = action === "push" ? "Publication…" : action === "pull" ? "Récupération…" : "Actualisation…";
+  return op(label, (root) => withJob("Git", label, () => git.sync(root, action)));
+};
 
 export const switchBranch = (branch: string, create = false) =>
   op("Changement de branche…", (root) => git.switchBranch(root, branch, create));

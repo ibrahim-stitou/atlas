@@ -932,3 +932,7 @@ button.link:hover { text-decoration: underline; }
 .statusbar > * { flex: none; }
 .statusbar > .spacer { flex: 1; }
 .statusbar > .status-folder { flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.status-progress { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-progress .spin { display: inline-block; animation: status-spin 1.2s linear infinite; }
+@keyframes status-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status-progress .spin { animation: none; } }

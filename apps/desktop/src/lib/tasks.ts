@@ -1,6 +1,8 @@
 // Tâches : scripts détectés (npm, composer, cargo, artisan, docker compose) et tasks.json,
 // lancées dans un terminal ; les erreurs de leur sortie remontent dans les problèmes.
 
+import { t } from "./i18n";
+import { beginJob } from "./progress";
 import { fs } from "./ipc";
 import { diagnostics, type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notifyInfo, notifyWarning } from "./notify";
@@ -73,18 +75,27 @@ export async function runTask(task: Task): Promise<number | null> {
   if (profile?.id === "wsl") profile = (await loadProfiles()).find((p) => p.id !== "wsl") ?? profile;
   const cwd = task.cwd ? absoluteFrom(root, task.cwd) : root;
   let output = "";
-  return new Promise((resolve) => openTerminal({
-    title: `${task.source} : ${task.label}`,
-    cwd,
-    shell: profile ? { program: profile.program, args: commandArgs(profile.id, task.command) } : undefined,
-    onOutput: (data) => {
-      if (output.length < MAX_OUTPUT) output += data;
-    },
-    onExit: (code) => {
-      finish(task, cwd, output, code);
-      resolve(code);
-    },
-  }));
+  const done = beginJob(t("Tâche"), task.label);
+  return new Promise((resolve) => {
+    const pane = openTerminal({
+      title: `${task.source} : ${task.label}`,
+      cwd,
+      shell: profile ? { program: profile.program, args: commandArgs(profile.id, task.command) } : undefined,
+      onOutput: (data) => {
+        if (output.length < MAX_OUTPUT) output += data;
+      },
+      onExit: (code) => {
+        done();
+        finish(task, cwd, output, code);
+        resolve(code);
+      },
+    });
+    // Terminal refusé (limite atteinte…) : pas de fin à attendre.
+    if (!pane) {
+      done();
+      resolve(null);
+    }
+  });
 }
 
 function finish(task: Task, cwd: string, output: string, code: number | null) {

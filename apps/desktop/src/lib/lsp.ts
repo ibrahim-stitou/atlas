@@ -1,5 +1,6 @@
 // Client LSP : un serveur de langage par langage et par workspace, branché sur CodeMirror
 // (complétion, diagnostics, survol, aller à la définition, formatage).
+import { endJobs, lspProgress, withJob } from "./progress";
 import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { appendOutput, setOutputChannel } from "./output";
@@ -220,7 +221,7 @@ export class Client {
           workspaceEdit: { documentChanges: true },
           symbol: { resolveSupport: { properties: ["location.range"] } },
         },
-        window: { workDoneProgress: false },
+        window: { workDoneProgress: true },
       },
     });
     this.capabilities = result?.capabilities ?? {};
@@ -268,11 +269,13 @@ export class Client {
       return;
     }
     if (msg.method === "textDocument/publishDiagnostics") receiveDiagnostics(msg.params.uri, msg.params.diagnostics ?? []);
+    else if (msg.method === "$/progress" && msg.params?.token !== undefined) lspProgress(this.spec.name, msg.params.token, msg.params.value);
     else if ((msg.method === "window/logMessage" || msg.method === "window/showMessage") && msg.params?.message)
       appendOutput(this.spec.name, msg.params.message);
   }
 
   stop() {
+    endJobs(`lsp:${this.spec.name}:`);
     for (const w of this.pending.values()) w.reject(new Error("serveur arrêté"));
     this.pending.clear();
     void this.request("shutdown", null)
@@ -1188,7 +1191,7 @@ async function runInstall(name: string) {
   setLspStatus(name, "installing");
   notifyInfo(t("Installation de {name}…", { name }));
   try {
-    appendOutput(name, await invoke<string>("lsp_install", { name }));
+    appendOutput(name, await withJob(name, t("Installation…"), () => invoke<string>("lsp_install", { name })));
   } catch (e) {
     setLspStatus(name, "missing");
     appendOutput(name, String(e));

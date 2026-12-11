@@ -633,6 +633,9 @@ export const en: Record<string, string> = {
   "Fin de ligne": "Line ending",
   "Langage": "Language",
   "Serveur de langage": "Language server",
+  "Travaux en cours": "Work in progress",
+  "Tâche": "Task",
+  "Installation…": "Installing…",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
