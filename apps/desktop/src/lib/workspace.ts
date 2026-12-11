@@ -3,6 +3,7 @@
 // Une seule EditorView pour toute l'application : chaque onglet garde son propre
 // EditorState (texte, historique d'annulation, sélection) et on échange l'état
 // affiché au changement d'onglet. Moins de DOM, moins de mémoire.
+import { editorVisuals } from "./editorVisuals";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { notifyError } from "./notify";
 import { createStore, produce, reconcile } from "solid-js/store";
@@ -212,6 +213,12 @@ function optionsExt(): Extension {
     settings["editor.folding"] ? foldGutter() : [],
     settings["editor.highlightActiveLine"] ? [highlightActiveLine(), highlightActiveLineGutter()] : [],
     settings["editor.renderWhitespace"] ? highlightWhitespace() : [],
+    editorVisuals({
+      guides: settings["editor.guides.indentation"],
+      brackets: settings["editor.bracketPairColorization"],
+      sticky: settings["editor.stickyScroll"],
+      minimap: settings["editor.minimap"],
+    }),
     settings["editor.autoClosingBrackets"] ? closeBrackets() : [],
     settings["editor.bracketMatching"] ? bracketMatching() : [],
     drawSelection({ cursorBlinkRate: settings["editor.cursorBlinking"] ? 1200 : 0 }),
@@ -373,6 +380,10 @@ createRoot(() => {
         settings["editor.folding"],
         settings["editor.highlightActiveLine"],
         settings["editor.renderWhitespace"],
+        settings["editor.guides.indentation"],
+        settings["editor.bracketPairColorization"],
+        settings["editor.stickyScroll"],
+        settings["editor.minimap"],
         settings["editor.autoClosingBrackets"],
         settings["editor.bracketMatching"],
         settings["editor.cursorBlinking"],

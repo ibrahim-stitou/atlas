@@ -21,6 +21,10 @@ export interface Settings {
   "editor.lineNumbers": boolean;
   "editor.highlightActiveLine": boolean;
   "editor.renderWhitespace": boolean;
+  "editor.guides.indentation": boolean;
+  "editor.bracketPairColorization": boolean;
+  "editor.stickyScroll": boolean;
+  "editor.minimap": boolean;
   "editor.autoClosingBrackets": boolean;
   "editor.bracketMatching": boolean;
   "editor.folding": boolean;
@@ -110,6 +114,10 @@ export const DEFAULTS: Settings = {
   "editor.lineNumbers": true,
   "editor.highlightActiveLine": true,
   "editor.renderWhitespace": false,
+  "editor.guides.indentation": true,
+  "editor.bracketPairColorization": true,
+  "editor.stickyScroll": true,
+  "editor.minimap": false,
   "editor.autoClosingBrackets": true,
   "editor.bracketMatching": true,
   "editor.folding": true,
