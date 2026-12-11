@@ -192,7 +192,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Paramètres par projet (`.lumen/settings.json`) au-dessus des paramètres utilisateur, avec un onglet « Projet » dans l'écran Paramètres |
 | ✅ P1 | S | Changer de projet vite (Ctrl+R) : projets récents avec branche Git (l'ouverture dans une nouvelle fenêtre attend « Plusieurs fenêtres ») |
 | P1 | M | Import depuis VS Code et PhpStorm : thèmes de couleur, raccourcis (jeux de touches prêts à l'emploi), paramètres courants |
-| P1 | S | Aide intégrée : fiche des raccourcis (Ctrl+K Ctrl+S en lecture), visite guidée au premier lancement, notes de version après une mise à jour |
+| ✅ P1 | S | Aide intégrée : fiche des raccourcis (Ctrl+K Ctrl+S en lecture), visite guidée au premier lancement, notes de version après une mise à jour |
 | P2 | M | Plusieurs fenêtres : détacher un onglet ou le panneau Claude dans sa propre fenêtre |
 | ✅ P2 | S | Densité réglable (compacte, normale), hauteur de ligne et ligatures de l'éditeur |
 | ✅ P2 | S | Notifications : « Ne plus afficher », mode Ne pas déranger, regroupement des messages répétés |

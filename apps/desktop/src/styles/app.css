@@ -936,3 +936,14 @@ button.link:hover { text-decoration: underline; }
 .status-progress .spin { display: inline-block; animation: status-spin 1.2s linear infinite; }
 @keyframes status-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .status-progress .spin { animation: none; } }
+
+/* Aide intégrée */
+.help-sheet { width: min(700px, 94vw); }
+.help-sheet .sheet-row { grid-template-columns: 1fr auto; }
+.help-sheet .sheet-row .sheet-val { grid-column: 1; }
+.help-sheet .help-tips .sheet-row { grid-template-columns: 130px 1fr; }
+.help-sheet .help-tips .sheet-row .sheet-val { grid-column: 2; }
+.help-sheet kbd, .help-keys { font-family: var(--font-code); font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); white-space: nowrap; justify-self: start; }
+.help-keys { justify-self: end; }
+.help-filter { width: 100%; margin-bottom: 6px; }
+.help-actions { display: flex; gap: 8px; margin-top: 8px; }
