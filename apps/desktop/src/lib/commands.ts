@@ -65,7 +65,7 @@ import "./inlineSuggest";
 import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { checkForUpdates, showAbout } from "./updater";
-import { askClaude, promptText } from "./ui";
+import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder } from "./project";
 import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
@@ -310,6 +310,8 @@ export const commands: Command[] = [
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
   { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => showPanel("problems") },
   { id: "view.output", title: "Affichage : sortie", run: () => showPanel("output") },
+  { id: "view.zen", title: "Affichage : mode zen", keys: "Ctrl+Alt+Z", matches: (e) => ctrlAlt(e, "KeyZ"), run: () => void toggleZen() },
+  { id: "view.fullscreen", title: "Affichage : plein écran", keys: "F11", matches: (e) => fkey(e, "F11"), run: () => void toggleFullscreen() },
   { id: "view.todos", title: "Affichage : TODO, FIXME et HACK du projet", run: () => showPanel("todo") },
   { id: "view.debugConsole", title: "Affichage : console de débogage", keys: "Ctrl+Shift+Y", matches: (e) => key(e, "y", true), run: () => showPanel("debug") },
   { id: "view.terminalTab", title: "Affichage : terminal", run: () => showPanel("terminal") },

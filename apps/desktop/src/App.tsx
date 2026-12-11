@@ -44,6 +44,7 @@ import {
   sidebarView,
   sidebarVisible,
   sidebarWidth,
+  zen,
 } from "./lib/ui";
 import { confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
 
@@ -63,10 +64,10 @@ export function App() {
   });
 
   const columns = () =>
-    `48px ${sidebarVisible() ? `${sidebarWidth()}px ` : ""}minmax(0, 1fr)${claudeVisible() ? ` ${claudeWidth()}px` : ""}`;
+    `${zen() ? "0px" : "48px"} ${sidebarVisible() ? `${sidebarWidth()}px ` : ""}minmax(0, 1fr)${claudeVisible() ? ` ${claudeWidth()}px` : ""}`;
 
   return (
-    <div class="app" style={{ "grid-template-columns": columns() }}>
+    <div class="app" classList={{ zen: zen() }} style={{ "grid-template-columns": columns() }}>
       <ActivityBar />
       {/* Panneaux masqués en CSS, pas démontés : on garde conversation, résultats et dossiers dépliés. */}
       <nav class="sidebar" classList={{ hidden: !sidebarVisible() }}>

@@ -555,6 +555,8 @@ export const en: Record<string, string> = {
   "Espaces": "Spaces",
   "Tabulations": "Tabs",
   "Processus claude terminé (code {code}).": "claude process exited (code {code}).",
+  "mode zen": "zen mode",
+  "plein écran": "full screen",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

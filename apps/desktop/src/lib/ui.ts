@@ -120,3 +120,41 @@ export function promptText(title: string, value = ""): Promise<string | null> {
   inputRequest()?.resolve(null);
   return new Promise((resolve) => setInputRequest({ title, value, resolve }));
 }
+
+// ── Mode zen et plein écran ─────────────────────────────────────────────────
+
+/** Mode zen : l'éditeur seul, en plein écran, sans barres ni panneaux. */
+export const [zen, setZen] = createSignal(false);
+let beforeZen: { sidebar: boolean; claude: boolean; panel: boolean; fullscreen: boolean } | null = null;
+
+export async function setFullscreen(on: boolean) {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().setFullscreen(on);
+}
+
+export async function toggleFullscreen() {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  const win = getCurrentWindow();
+  await win.setFullscreen(!(await win.isFullscreen()));
+}
+
+export async function toggleZen() {
+  if (!zen()) {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    beforeZen = { sidebar: sidebarVisible(), claude: claudeVisible(), panel: terminalVisible(), fullscreen: await getCurrentWindow().isFullscreen() };
+    setSidebarVisible(false);
+    setClaudeVisible(false);
+    setTerminalVisible(false);
+    setZen(true);
+    if (!beforeZen.fullscreen) await setFullscreen(true).catch(() => {});
+  } else {
+    setZen(false);
+    const prev = beforeZen;
+    beforeZen = null;
+    if (!prev) return;
+    setSidebarVisible(prev.sidebar);
+    setClaudeVisible(prev.claude);
+    setTerminalVisible(prev.panel);
+    if (!prev.fullscreen) await setFullscreen(false).catch(() => {});
+  }
+}

@@ -43,6 +43,11 @@ button:hover { border-color: var(--accent); }
   height: 100%;
 }
 
+/* Mode zen : l'éditeur seul (barre d'activité et barre d'état masquées). */
+.app.zen { grid-template-rows: 1fr 0; }
+.app.zen > .activity-bar,
+.app.zen > .statusbar { visibility: hidden; overflow: hidden; }
+
 kbd { font-family: var(--font-code); font-size: 11px; background: var(--bg-hover); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
 mark { background: rgba(217, 119, 87, 0.35); color: var(--fg-strong); border-radius: 2px; }
 .hidden { display: none !important; }
