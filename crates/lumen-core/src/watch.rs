@@ -95,9 +95,18 @@ mod tests {
         .unwrap();
         std::thread::sleep(Duration::from_millis(100));
         std::fs::write(t.path().join("a.txt"), "x").unwrap();
-        let paths = rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("aucun événement");
-        assert!(paths.iter().any(|p| p.ends_with("a.txt")), "{paths:?}");
+        // macOS (FSEvents) peut d'abord signaler le dossier lui-même : on attend le fichier.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let mut seen = Vec::new();
+        while !seen
+            .iter()
+            .any(|p: &std::path::PathBuf| p.ends_with("a.txt"))
+        {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            match rx.recv_timeout(left) {
+                Ok(paths) => seen.extend(paths),
+                Err(_) => panic!("a.txt non signalé : {seen:?}"),
+            }
+        }
     }
 }

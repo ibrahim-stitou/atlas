@@ -7,15 +7,15 @@
 // - LUMEN_CDP : URL d'un Lumen déjà lancé (ex. http://localhost:9222, l'app de `pnpm tauri dev`) ;
 //   rien n'est lancé ni arrêté dans ce cas, et les tests qui modifient les paramètres sont sautés.
 import { test as base, chromium, type Browser, type Page } from "@playwright/test";
-import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { execSync, spawn, type ChildProcess } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const PORT = 9333;
 
-async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, log?: string[]) {
+async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, log?: string[], diagnose?: () => string) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     if (child && child.exitCode !== null)
@@ -27,7 +27,32 @@ async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, 
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`Lumen n'a pas ouvert ${url} en ${timeoutMs / 1000} s. Sortie :\n${log?.join("").slice(-4000) ?? ""}`);
+  throw new Error(`Lumen n'a pas ouvert ${url} en ${timeoutMs / 1000} s. Sortie :\n${log?.join("").slice(-4000) ?? ""}\n${diagnose?.() ?? ""}`);
+}
+
+/** État du lancement quand CDP ne répond pas : processus WebView2, ports ouverts, profil créé. */
+function diagnostics(child: ChildProcess | undefined, profile: string | undefined) {
+  const run = (cmd: string) => {
+    try {
+      return execSync(cmd, { encoding: "utf8", timeout: 15_000 });
+    } catch (e) {
+      return `${cmd} : ${e instanceof Error ? e.message : String(e)}`;
+    }
+  };
+  const tree = (dir: string, depth: number): string[] =>
+    !existsSync(dir) || depth < 0
+      ? []
+      : readdirSync(dir, { withFileTypes: true }).flatMap((e) => [join(dir, e.name), ...(e.isDirectory() ? tree(join(dir, e.name), depth - 1) : [])]);
+  const listening = run("netstat -ano -p tcp")
+    .split("\n")
+    .filter((l) => l.includes("LISTENING") && /:93\d\d\b/.test(l));
+  return [
+    `pid ${child?.pid ?? "?"}, code ${child?.exitCode ?? "en cours"}`,
+    run('tasklist /fo csv /nh /fi "IMAGENAME eq msedgewebview2.exe"').split("\n").slice(0, 5).join("\n"),
+    run('tasklist /fo csv /nh /fi "IMAGENAME eq lumen-desktop.exe"'),
+    listening.join("\n") || "aucun port 93xx en écoute",
+    `profil :\n${profile ? tree(profile, 2).slice(0, 40).join("\n") : "-"}`,
+  ].join("\n");
 }
 
 export interface LumenApp {
@@ -66,7 +91,7 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
         child.stderr?.on("data", (d) => log.push(String(d)));
       }
       // Premier démarrage de WebView2 sur un runner CI : lent.
-      await waitForCdp(url, 120_000, child, log);
+      await waitForCdp(url, 120_000, child, log, () => diagnostics(child, profile));
       const browser: Browser = await chromium.connectOverCDP(url);
       const page = await findPage(browser);
 
