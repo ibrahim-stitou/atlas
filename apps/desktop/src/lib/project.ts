@@ -3,12 +3,16 @@ import { checkOnStartup } from "./updater";
 import { startAccountTracking } from "./claudeAccount";
 import { createSignal } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
-import { fs, type Entry, type FileItem } from "./ipc";
-import { norm, parentOf } from "./paths";
+import { t } from "./i18n";
+import { fs, git, type Entry, type FileItem } from "./ipc";
+import { baseName, norm, parentOf } from "./paths";
+import { addRecent, parseRecent } from "./recentLogic";
 import { loadSettings } from "./settings";
+import { openPick } from "./ui";
 import { closeAll, reloadCleanTabs, reloadEditorConfigs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
 
 const LAST_WORKSPACE = "lumen.lastWorkspace";
+const RECENT = "lumen.recentWorkspaces";
 
 export const [rootEntries, setRootEntries] = createSignal<Entry[]>([]);
 
@@ -80,6 +84,7 @@ export async function openWorkspace(dir: string) {
     setRootEntries(entries);
     fileIndex = null;
     localStorage.setItem(LAST_WORKSPACE, dir);
+    localStorage.setItem(RECENT, JSON.stringify(addRecent(recentWorkspaces(), dir)));
     if (!listening) {
       listening = true;
       void fs.onChanged(notifyChanged);
@@ -89,6 +94,47 @@ export async function openWorkspace(dir: string) {
   } catch (e) {
     setError(String(e));
   }
+}
+
+/** Dossiers ouverts récemment, le plus récent en tête. */
+export function recentWorkspaces(): string[] {
+  return parseRecent(localStorage.getItem(RECENT));
+}
+
+/** Retire un dossier de l'historique (supprimé ou déplacé). */
+function forgetRecent(dir: string) {
+  const key = norm(dir).toLowerCase();
+  localStorage.setItem(RECENT, JSON.stringify(recentWorkspaces().filter((d) => norm(d).toLowerCase() !== key)));
+}
+
+/** Ctrl+R : liste des projets récents, avec leur branche Git (si elle arrive vite). */
+export async function showRecent() {
+  const current = workspace();
+  const dirs = recentWorkspaces().filter((d) => !current || norm(d).toLowerCase() !== norm(current).toLowerCase());
+  if (dirs.length === 0) return void pickFolder();
+  const branchOf = (dir: string) =>
+    Promise.race([
+      git.status(dir).then((s) => s?.branch ?? null).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 800)),
+    ]);
+  const branches = await Promise.all(dirs.map(branchOf));
+  openPick({
+    placeholder: t("Projet récent à ouvrir (Échap pour annuler)"),
+    items: [
+      ...dirs.map((dir, i) => ({ id: dir, label: baseName(dir), detail: branches[i] ? `${dir} · ⎇ ${branches[i]}` : dir })),
+      { id: "", label: t("Ouvrir un dossier…"), detail: "Ctrl+O" },
+    ],
+    onAccept: (id) => {
+      if (!id) return void pickFolder();
+      void fs.listDir(id).then(
+        () => openWorkspace(id),
+        () => {
+          forgetRecent(id);
+          setError(t("Le dossier {dir} n'existe plus : retiré des projets récents.", { dir: id }));
+        },
+      );
+    },
+  });
 }
 
 export async function pickFolder() {

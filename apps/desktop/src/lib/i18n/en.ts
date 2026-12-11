@@ -557,6 +557,10 @@ export const en: Record<string, string> = {
   "Processus claude terminé (code {code}).": "claude process exited (code {code}).",
   "mode zen": "zen mode",
   "plein écran": "full screen",
+  "Projet récent à ouvrir (Échap pour annuler)": "Recent project to open (Esc to cancel)",
+  "Ouvrir un dossier…": "Open folder…",
+  "Le dossier {dir} n'existe plus : retiré des projets récents.": "Folder {dir} no longer exists: removed from recent projects.",
+  "ouvrir un projet récent…": "open recent project…",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
