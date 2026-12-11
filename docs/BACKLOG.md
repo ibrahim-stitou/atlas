@@ -143,7 +143,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 |---|---|---|
 | ✅ P0 | S | Installation guidée des serveurs de langage manquants (bouton dans la barre d'état) |
 | P1 | M | Formateurs externes : Prettier, php-cs-fixer/Pint, Black/Ruff, rustfmt |
-| P1 | S | `.editorconfig` |
+| ✅ P1 | S | `.editorconfig` |
 | P1 | M | Encodages (UTF-16, Latin-1) : détection, réouverture et enregistrement dans un autre encodage |
 | P1 | M | Gros fichiers (plus de 10 Mo) : ouverture dégradée, sans coloration |
 | P2 | S | Comparer deux fichiers quelconques, ou avec le presse-papiers |

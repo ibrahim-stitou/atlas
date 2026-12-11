@@ -549,6 +549,11 @@ export const en: Record<string, string> = {
   // Mises à jour automatiques
   "rechercher des mises à jour": "check for updates",
   "à propos": "about",
+  // .editorconfig
+  "Indentation fixée par .editorconfig": "Indentation set by .editorconfig",
+  "Taille de tabulation (paramètre editor.tabSize)": "Tab size (editor.tabSize setting)",
+  "Espaces": "Spaces",
+  "Tabulations": "Tabs",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

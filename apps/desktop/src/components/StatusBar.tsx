@@ -17,7 +17,7 @@ import { languageName } from "../lib/languages";
 import { settings, updateSetting } from "../lib/settings";
 import { suggestState } from "../lib/inlineSuggest";
 import { promptText, setClaudeVisible, setPalette, showSidebar } from "../lib/ui";
-import { activePath, cursor, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
+import { activePath, cursor, hasEditorConfig, indentLabel, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 
 /** Menu des branches locales ; un clic change de branche. */
@@ -132,7 +132,9 @@ export function StatusBar() {
               Ln {cursor().line}, Col {cursor().column}
               {cursor().selected ? ` (${cursor().selected} sélectionnés)` : ""}
             </button>
-            <span title="Taille de tabulation (paramètre editor.tabSize)">Espaces : {settings["editor.tabSize"]}</span>
+            <span title={hasEditorConfig(tab().path) ? t("Indentation fixée par .editorconfig") : t("Taille de tabulation (paramètre editor.tabSize)")}>
+              {t(indentLabel(tab().path).split(" : ")[0])} : {indentLabel(tab().path).split(" : ")[1]}
+            </span>
             <button
               class="status-item"
               title="Fin de ligne : cliquer pour basculer LF / CRLF (appliqué à l'enregistrement)"

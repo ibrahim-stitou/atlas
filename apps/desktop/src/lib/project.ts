@@ -6,7 +6,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { fs, type Entry, type FileItem } from "./ipc";
 import { norm, parentOf } from "./paths";
 import { loadSettings } from "./settings";
-import { closeAll, reloadCleanTabs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
+import { closeAll, reloadCleanTabs, reloadEditorConfigs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
 
 const LAST_WORKSPACE = "lumen.lastWorkspace";
 
@@ -66,6 +66,7 @@ export function notifyChanged(paths: string[]) {
   if (affects({ dirs, all }, root)) void refreshRoot().catch(() => {});
   const open = new Set(tabs.map((t) => norm(t.path)));
   if (all || paths.some((p) => open.has(norm(p)))) void reloadCleanTabs();
+  if (all || paths.some((p) => /[\\/]\.editorconfig$/.test(p))) reloadEditorConfigs();
 }
 
 let listening = false;

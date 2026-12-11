@@ -5,9 +5,10 @@
 // affiché au changement d'onglet. Moins de DOM, moins de mémoire.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { notifyError } from "./notify";
-import { createStore, produce } from "solid-js/store";
+import { createStore, produce, reconcile } from "solid-js/store";
+import { configDirs, indentationOf, parseEditorConfig, resolveEditorConfig, type EditorConfigFile, type EditorConfigProps } from "./editorconfigLogic";
 import { message } from "@tauri-apps/plugin-dialog";
-import { Annotation, Compartment, EditorState, type Extension, Facet, type Text, Transaction, type ChangeSet } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, type Extension, Facet, type StateEffect, type Text, Transaction, type ChangeSet } from "@codemirror/state";
 import {
   crosshairCursor,
   drawSelection,
@@ -105,10 +106,55 @@ function tabOf(path: string) {
 
 // ── Paramètres → extensions ─────────────────────────────────────────────────
 
-function indentationExt(): Extension {
-  const size = settings["editor.tabSize"];
-  return [EditorState.tabSize.of(size), indentUnit.of(" ".repeat(size))];
+function indentationExt(path?: string | null): Extension {
+  const { tabSize, unit } = indentationOf((path && editorConfigs[path]) || {}, settings["editor.tabSize"]);
+  return [EditorState.tabSize.of(tabSize), indentUnit.of(unit)];
 }
+
+// ── .editorconfig ───────────────────────────────────────────────────────────
+
+/** Propriétés `.editorconfig` de chaque fichier ouvert. */
+const [editorConfigs, setEditorConfigs] = createStore<Record<string, EditorConfigProps>>({});
+const configCache = new Map<string, Promise<EditorConfigFile | null>>();
+
+function readEditorConfig(dir: string): Promise<EditorConfigFile | null> {
+  let file = configCache.get(dir);
+  if (!file) {
+    const sep = dir.includes("\\") || !dir.includes("/") ? "\\" : "/";
+    file = fs.readFile(`${dir.replace(/[\\/]+$/, "")}${sep}.editorconfig`).then(parseEditorConfig, () => null);
+    configCache.set(dir, file);
+  }
+  return file;
+}
+
+/** Lit les `.editorconfig` qui s'appliquent au fichier et reconfigure son indentation. */
+async function loadEditorConfig(path: string) {
+  const dirs = configDirs(path, workspace());
+  const files = await Promise.all(dirs.map(readEditorConfig));
+  const configs = dirs.flatMap((dir, i) => (files[i] ? [{ dir, file: files[i]! }] : []));
+  if (!docs.has(path)) return;
+  const props = resolveEditorConfig(configs, path);
+  setEditorConfigs(path, reconcile(props));
+  // Fin de ligne imposée : appliquée d'office aux fichiers encore sans retour à la ligne.
+  const i = tabs.findIndex((t) => t.path === path);
+  const eol: Eol | null = props.end_of_line === "crlf" ? "\r\n" : props.end_of_line === "lf" ? "\n" : null;
+  if (eol && i >= 0 && tabs[i].eol !== eol && stateOf(path)?.doc.lines === 1) setTabs(i, "eol", eol);
+  reconfigureDoc(path, [indentation.reconfigure(indentationExt(path))]);
+}
+
+/** Relit les `.editorconfig` (l'un d'eux a changé) et les réapplique aux fichiers ouverts. */
+export function reloadEditorConfigs() {
+  configCache.clear();
+  for (const p of docs.keys()) void loadEditorConfig(p);
+}
+
+/** Libellé de l'indentation du fichier pour la barre d'état (« Espaces : 2 », « Tabulations : 4 »). */
+export function indentLabel(path: string): string {
+  return indentationOf(editorConfigs[path] ?? {}, settings["editor.tabSize"]).label;
+}
+
+/** Vrai si un `.editorconfig` règle ce fichier. */
+export const hasEditorConfig = (path: string) => Object.keys(editorConfigs[path] ?? {}).length > 0;
 const wrappingExt = (): Extension => (settings["editor.wordWrap"] ? EditorView.lineWrapping : []);
 const fontSizeExt = (): Extension =>
   EditorView.theme({
@@ -199,7 +245,7 @@ function extensions(path?: string, owner: () => string | null = activePath) {
     keymap.of([indentWithTab]),
     theme.of(editorTheme()),
     language.of([]),
-    indentation.of(indentationExt()),
+    indentation.of(indentationExt(path)),
     wrapping.of(wrappingExt()),
     fontSize.of(fontSizeExt()),
     gitGutter(() => {
@@ -251,18 +297,24 @@ function commitStash(path: string, doc: Doc, tr: Transaction) {
 /** Applique les paramètres à tous les documents ouverts (et à la vue). */
 function reconfigureAll() {
   const effects = [
-    indentation.reconfigure(indentationExt()),
     wrapping.reconfigure(wrappingExt()),
     fontSize.reconfigure(fontSizeExt()),
     options.reconfigure(optionsExt()),
     theme.reconfigure(editorTheme()),
   ];
-  for (const [path, doc] of docs) {
-    if (path === activePath() && view) view.dispatch({ effects });
-    else doc.state = doc.state.update({ effects }).state;
-  }
-  if (!activePath() && view) view.dispatch({ effects });
-  splitView?.dispatch({ effects });
+  // L'indentation dépend du fichier (.editorconfig).
+  for (const path of docs.keys()) reconfigureDoc(path, [...effects, indentation.reconfigure(indentationExt(path))], false);
+  if (!activePath() && view) view.dispatch({ effects: [...effects, indentation.reconfigure(indentationExt())] });
+  splitView?.dispatch({ effects: [...effects, indentation.reconfigure(indentationExt(splitPath()))] });
+}
+
+/** Applique des effets à un document, qu'il soit affiché ou mis de côté, et au volet scindé s'il le montre. */
+function reconfigureDoc(path: string, effects: StateEffect<unknown>[], split = true) {
+  const doc = docs.get(path);
+  if (!doc) return;
+  if (path === activePath() && view) view.dispatch({ effects });
+  else doc.state = doc.state.update({ effects }).state;
+  if (split && splitView && splitPath() === path) splitView.dispatch({ effects });
 }
 
 createRoot(() => {
@@ -457,6 +509,7 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
     docs.set(path, { state, saved: state.doc });
     setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
     applyLanguage(path);
+    void loadEditorConfig(path);
   }
   // Changement de fichier : le saut est déjà noté par activate, pas la position restaurée.
   const switched = activePath() !== path;
@@ -552,16 +605,18 @@ export function reopenClosed() {
 // ── Enregistrement ──────────────────────────────────────────────────────────
 
 /** Nettoyages à l'enregistrement, appliqués au document pour qu'il reste identique au disque. */
-function saveEdits(state: EditorState) {
+function saveEdits(state: EditorState, path: string) {
   const changes: { from: number; to: number; insert?: string }[] = [];
-  if (settings["files.trimTrailingWhitespace"]) {
+  // `.editorconfig` l'emporte sur les paramètres.
+  const config = editorConfigs[path] ?? {};
+  if (config.trim_trailing_whitespace ?? settings["files.trimTrailingWhitespace"]) {
     for (let n = 1; n <= state.doc.lines; n++) {
       const line = state.doc.line(n);
       const m = /[ \t]+$/.exec(line.text);
       if (m) changes.push({ from: line.from + m.index, to: line.to });
     }
   }
-  if (settings["files.insertFinalNewline"] && state.doc.length > 0 && !state.doc.sliceString(state.doc.length - 1).endsWith("\n")) {
+  if ((config.insert_final_newline ?? settings["files.insertFinalNewline"]) && state.doc.length > 0 && !state.doc.sliceString(state.doc.length - 1).endsWith("\n")) {
     changes.push({ from: state.doc.length, to: state.doc.length, insert: "\n" });
   }
   return changes;
@@ -579,7 +634,7 @@ export async function saveDoc(path: string): Promise<boolean> {
     for (const hook of editorHooks.beforeSave) await Promise.race([hook(path).catch(() => {}), limit]);
   }
   let state = stateOf(path)!;
-  const changes = saveEdits(state);
+  const changes = saveEdits(state, path);
   if (changes.length) {
     const tr = state.update({ changes });
     if (isActive) view!.dispatch(tr);
@@ -592,6 +647,7 @@ export async function saveDoc(path: string): Promise<boolean> {
     for (const hook of editorHooks.saved) hook(path, current.toString(), doc.saved.toString());
     doc.saved = current;
     markDirty(path, !(stateOf(path)?.doc.eq(current) ?? true));
+    if (baseName(path) === ".editorconfig") reloadEditorConfigs();
     if (settingsPath() && norm(path) === norm(settingsPath()!)) {
       const problem = await loadSettings();
       if (problem) setError(problem);
@@ -710,6 +766,8 @@ export async function restoreSession(root: string) {
   }
   const paths = Array.isArray(saved.tabs) ? saved.tabs.filter((p): p is string => typeof p === "string") : [];
   restoring = true;
+  // Nouveau dossier : les `.editorconfig` ont pu changer depuis la dernière lecture.
+  configCache.clear();
   try {
     for (const p of paths) {
       try {
@@ -719,6 +777,7 @@ export async function restoreSession(root: string) {
         docs.set(p, { state, saved: state.doc });
         setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text) })));
         applyLanguage(p);
+        void loadEditorConfig(p);
       } catch {
         // fichier supprimé ou devenu illisible depuis
       }
