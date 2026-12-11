@@ -104,6 +104,10 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
       const browser: Browser = await chromium.connectOverCDP(url);
       const page = await findPage(browser);
 
+      // Laisse Lumen relever sa durée de démarrage (perf.ts) avant le rechargement.
+      await page.locator(".statusbar").waitFor({ timeout: 30_000 });
+      await page.waitForFunction(() => sessionStorage.getItem("lumen.startupMs"), null, { timeout: 5_000 }).catch(() => {});
+
       // Ouvre le dossier comme au démarrage : Lumen rouvre le dernier dossier de travail.
       await page.evaluate((dir) => localStorage.setItem("lumen.lastWorkspace", dir), workspace);
       await page.reload();

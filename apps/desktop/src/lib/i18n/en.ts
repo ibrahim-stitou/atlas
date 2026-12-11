@@ -675,6 +675,7 @@ export const en: Record<string, string> = {
   "Copier l'adresse": "Copy address",
   "Ports": "Ports",
   "ports ouverts": "open ports",
+  "mesures de performance": "performance measurements",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

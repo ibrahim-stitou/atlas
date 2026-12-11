@@ -274,3 +274,23 @@ mod tests {
         );
     }
 }
+
+/// Heure de lancement du processus (ms depuis l'époque Unix), pour mesurer le démarrage.
+static STARTED_AT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// À appeler au tout début de `run`.
+pub fn mark_start() {
+    STARTED_AT.get_or_init(now_ms);
+}
+
+#[tauri::command]
+pub fn process_started() -> u64 {
+    *STARTED_AT.get_or_init(now_ms)
+}

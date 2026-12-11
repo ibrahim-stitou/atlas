@@ -53,6 +53,7 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    system::mark_start();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init());
@@ -144,6 +145,7 @@ pub fn run() {
             terminal::term_profiles,
             system::memory_usage,
             system::listening_ports,
+            system::process_started,
             claude::claude_sessions,
             claude::claude_start,
             claude::claude_send,

@@ -72,6 +72,7 @@ import { switchToPrevious } from "./tabSwitcher";
 import { toggleReadOnly } from "./readOnly";
 import { compareActiveWith, compareWithClipboard } from "./compare";
 import { setHelpSheet } from "./help";
+import { showPerfReport } from "./perf";
 import { setStatsOpen } from "../components/ProjectStats";
 import { copyForSharing, transformLines, transformText } from "./textTransform";
 import { joinLines, lower, reverseLines, sortLines, sortLinesDesc, titleCase, uniqueLines, upper } from "./textTransformLogic";
@@ -304,6 +305,7 @@ export const commands: Command[] = [
   { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
   { id: "project.stats", title: "Projet : statistiques (lignes par langage, gros fichiers, fichiers modifiés)", run: () => workspace() && setStatsOpen(true) },
   { id: "help.keys", title: "Aide : raccourcis clavier", keys: "F1", matches: (e) => e.key === "F1" && !e.ctrlKey && !e.altKey && !e.shiftKey, run: () => setHelpSheet("keys") },
+  { id: "help.perf", title: "Aide : mesures de performance", run: () => void showPerfReport() },
   { id: "help.start", title: "Aide : prise en main", run: () => setHelpSheet("start") },
   { id: "file.compareWith", title: "Fichier : comparer le fichier actif avec…", run: () => void compareActiveWith() },
   { id: "file.compareClipboard", title: "Fichier : comparer le fichier actif avec le presse-papiers", run: () => void compareWithClipboard() },

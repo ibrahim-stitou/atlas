@@ -173,7 +173,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | Prio | Taille | Élément |
 |---|---|---|
 | ✅ P0 | M | Tests de bout en bout de l'interface : pilote CDP + Playwright (celui utilisé pour tester les lots D à F), lancés en CI |
-| P1 | S | Mesures de performance suivies : démarrage, RAM au repos, ouverture d'un gros projet |
+| ✅ P1 | S | Mesures de performance suivies : démarrage, RAM au repos, ouverture d'un gros projet |
 | ✅ P1 | S | Journal de diagnostic local (serveurs de langage, Claude, débogueur) consultable depuis l'interface |
 
 ## 13. Interface (finitions)

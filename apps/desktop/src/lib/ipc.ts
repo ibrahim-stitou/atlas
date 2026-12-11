@@ -169,6 +169,8 @@ export const system = {
   memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
   /** Ports TCP en écoute des processus lancés depuis Lumen. */
   listeningPorts: () => invoke<ListeningPort[]>("listening_ports"),
+  /** Heure de lancement du processus (ms depuis l'époque Unix). */
+  processStarted: () => invoke<number>("process_started"),
 };
 
 export interface Shell {

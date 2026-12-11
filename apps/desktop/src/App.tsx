@@ -31,6 +31,7 @@ import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
 import { ProjectStats } from "./components/ProjectStats";
 import { HelpSheet } from "./components/HelpSheet";
+import { markUiReady } from "./lib/perf";
 import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
 import { installTabSwitcher } from "./lib/tabSwitcher";
@@ -70,6 +71,7 @@ export function App() {
     onCleanup(installShortcuts());
     onCleanup(installTabSwitcher());
     void startup();
+    void markUiReady();
 
     // Fermeture de la fenêtre : proposer d'enregistrer les modifications en cours.
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
