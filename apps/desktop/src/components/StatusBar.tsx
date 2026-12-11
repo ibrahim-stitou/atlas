@@ -97,7 +97,7 @@ export function StatusBar() {
     ]);
 
   return (
-    <footer class="statusbar" classList={{ debugging: debugStatus() !== "inactive" }} onContextMenu={itemsMenu}>
+    <footer class="statusbar" tabIndex={-1} data-focus-self aria-label={t("Barre d'état")} classList={{ debugging: debugStatus() !== "inactive" }} onContextMenu={itemsMenu}>
       <Show when={debugStatus() !== "inactive"}>
         <button class="status-item debug-target" title="Afficher la vue Débogage" onClick={() => showSidebar("debug")}>
           ⬢ {debugTarget()} · {DEBUG_LABELS[debugStatus()]}

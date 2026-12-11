@@ -1092,3 +1092,13 @@ body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; }
 .tree-filter-input { margin: 4px 8px 6px; padding: 4px 6px; }
 .tree-filter-dir { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; margin-left: 6px; }
 .tree-filter-empty { color: var(--muted); padding: 4px 12px; }
+
+/* Accessibilité : focus clavier visible partout, texte réservé au lecteur d'écran, animations réduites. */
+button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, [role="tab"]:focus-visible, [tabindex]:not(.tree):not(.cm-content):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+.tree:focus-visible .tree-row.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

@@ -1,5 +1,6 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { revealInExplorer, setFilterOpen } from "./explorer";
+import { cycleRegion } from "./a11y";
 import { openSearchPanel } from "@codemirror/search";
 import { redo, undo } from "@codemirror/commands";
 import { notifyError, notifyInfo, toggleDoNotDisturb, unmuteAll } from "./notify";
@@ -322,6 +323,20 @@ export const commands: Command[] = [
   { id: "notifications.doNotDisturb", title: "Notifications : ne pas déranger (activer ou désactiver)", run: toggleDoNotDisturb },
   { id: "notifications.unmute", title: "Notifications : réafficher les messages masqués", run: unmuteAll },
   { id: "app.reportIssue", title: "Lumen : signaler un problème", run: () => void reportIssue() },
+  {
+    id: "view.nextRegion",
+    title: "Affichage : zone suivante (focus)",
+    keys: "Ctrl+F6",
+    matches: (e) => e.key === "F6" && e.ctrlKey && !e.shiftKey && !e.altKey,
+    run: () => cycleRegion(1),
+  },
+  {
+    id: "view.previousRegion",
+    title: "Affichage : zone précédente (focus)",
+    keys: "Ctrl+Shift+F6",
+    matches: (e) => e.key === "F6" && e.ctrlKey && e.shiftKey && !e.altKey,
+    run: () => cycleRegion(-1),
+  },
   { id: "view.zoomIn", title: "Affichage : zoom avant", keys: "Ctrl+=", matches: (e) => ctrl(e) && ["=", "+"].includes(e.key), run: zoomIn },
   { id: "view.zoomOut", title: "Affichage : zoom arrière", keys: "Ctrl+-", matches: (e) => ctrl(e) && ["-", "_"].includes(e.key), run: zoomOut },
   {

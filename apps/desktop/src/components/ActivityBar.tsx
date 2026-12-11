@@ -45,7 +45,7 @@ function Item(props: {
 export function ActivityBar() {
   const openSettings = () => commands.find((c) => c.id === "settings.open")?.run();
   return (
-    <nav class="activity-bar" aria-label="Vues">
+    <nav class="activity-bar" aria-label={t("Vues")}>
       <Item view="explorer" title="Explorateur (Ctrl+Shift+E)" icon={<Files {...ICON} />} />
       <Item view="search" title="Rechercher (Ctrl+Shift+F)" icon={<Search {...ICON} />} />
       <Item

@@ -74,6 +74,8 @@ export function Tabs() {
   return (
     <div
       class="tabs"
+      role="tablist"
+      aria-label={t("Fichiers ouverts")}
       classList={{ "tabs-dragging": !!drag() }}
       ref={(el) => {
         bar = el;
@@ -95,6 +97,9 @@ export function Tabs() {
         {(tab, index) => (
           <div
             class="tab"
+            role="tab"
+            aria-selected={activePath() === tab.path}
+            aria-label={tab.name + (tab.dirty ? `, ${t("modifié")}` : "") + (tab.pinned ? `, ${t("épinglé")}` : "")}
             classList={{
               active: activePath() === tab.path,
               preview: !!tab.preview,

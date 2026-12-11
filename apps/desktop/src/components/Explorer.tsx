@@ -43,6 +43,8 @@ const [dropTarget, setDropTarget] = createSignal<string | null>(null);
 /** Éléments glissés et étiquette qui suit le pointeur. */
 const [dragged, setDragged] = createSignal<string[]>([]);
 const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string; ok: boolean } | null>(null);
+/** Identifiant DOM d'une ligne de l'arbre (pour aria-activedescendant). */
+const treeItemId = (path: string) => `tree-${encodeURIComponent(path)}`;
 /** Survoler un dossier replié pendant ce délai (ms) le déplie. */
 const HOVER_EXPAND_MS = 600;
 
@@ -327,6 +329,12 @@ function Node(props: { entry: Entry; depth: number; parent: string; prefix?: str
             "has-errors": problem() === 1,
             "has-warnings": problem() === 2,
           }}
+          id={treeItemId(props.entry.path)}
+          role="treeitem"
+          aria-level={props.depth + 1}
+          aria-expanded={props.entry.isDir ? open() : undefined}
+          aria-selected={isSelected()}
+          aria-label={`${props.prefix ?? ""}${props.entry.name}`}
           data-path={props.entry.path}
           data-parent={props.parent}
           data-dir={props.entry.isDir ? "1" : "0"}
@@ -458,6 +466,10 @@ export function Explorer(props: { root: Entry[] }) {
       class="tree"
       classList={{ "drop-root": !!dropTarget() && same(dropTarget()!, workspace() ?? "") }}
       tabIndex={0}
+      role="tree"
+      aria-label={t("Fichiers")}
+      aria-multiselectable="true"
+      aria-activedescendant={selected() ? treeItemId(selected()!.path) : undefined}
       onKeyDown={onKey}
       onContextMenu={rootMenu}
     >

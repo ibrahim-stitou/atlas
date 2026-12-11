@@ -77,7 +77,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P1 | S | Éditeur : minimap, défilement collant (sticky scroll), guides d'indentation, couleurs des paires de parenthèses, espaces visibles |
 | ✅ P1 | M | Thèmes supplémentaires (contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized), sélecteur avec aperçu en direct |
 | ✅ P2 | S | Thèmes d'icônes (couleurs, monochrome, pastilles, aucune) |
-| P1 | M | Accessibilité : tout au clavier, focus visible, rôles ARIA, lecteur d'écran |
+| ✅ P1 | M | Accessibilité : tout au clavier, focus visible, rôles ARIA, lecteur d'écran |
 | ✅ P1 | S | Barre de titre personnalisée avec menus (Fichier, Édition, Affichage…) |
 | ✅ P2 | S | Mode zen et plein écran |
 | P2 | M | Interface en anglais (i18n FR/EN) |

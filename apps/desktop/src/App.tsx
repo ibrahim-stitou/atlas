@@ -1,3 +1,4 @@
+import { t } from "./lib/i18n";
 import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ActivityBar } from "./components/ActivityBar";
@@ -104,7 +105,7 @@ export function App() {
       <div class="app" classList={{ zen: zen() }} style={{ "grid-template-columns": columns() }}>
         <ActivityBar />
         {/* Panneaux masqués en CSS, pas démontés : on garde conversation, résultats et dossiers dépliés. */}
-        <nav class="sidebar" classList={{ hidden: !sidebarVisible() }}>
+        <nav class="sidebar" aria-label={t("Barre latérale")} classList={{ hidden: !sidebarVisible() }}>
             <div class="sidebar-view" classList={{ hidden: sidebarView() !== "explorer" }}>
               <header class="sidebar-header">
                 <span title={workspace() ?? ""}>{workspace()?.split(/[\\/]/).pop() ?? "Explorateur"}</span>
@@ -147,7 +148,7 @@ export function App() {
             <Sash panel={SIDEBAR} edge="right" size={sidebarWidth} setSize={setSidebarWidth} />
         </nav>
 
-        <main class="main">
+        <main class="main" aria-label={t("Éditeur")}>
           <Tabs />
           <Breadcrumbs />
           <div class="editor-area">
@@ -166,7 +167,7 @@ export function App() {
           <BottomPanel />
         </main>
 
-        <div class="claude-slot" classList={{ hidden: !claudeVisible() }}>
+        <div class="claude-slot" role="complementary" aria-label="Claude" classList={{ hidden: !claudeVisible() }}>
           <Sash panel={CLAUDE} edge="left" size={claudeWidth} setSize={setClaudeWidth} />
           <ClaudePanel />
         </div>

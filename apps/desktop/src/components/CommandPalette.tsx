@@ -271,19 +271,28 @@ export function CommandPalette() {
   return (
     <Show when={palette() !== null}>
       <div class="palette-backdrop" onMouseDown={close}>
-        <div class="palette" onMouseDown={(e) => e.stopPropagation()}>
+        <div class="palette" role="dialog" aria-modal="true" aria-label={t("Palette")} onMouseDown={(e) => e.stopPropagation()}>
           <input
             ref={input}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-autocomplete="list"
+            aria-activedescendant={rows().length ? `palette-option-${selected()}` : undefined}
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={onKey}
             placeholder={pick()?.placeholder ?? "Nom de fichier · > commande · @ symbole du fichier · # symbole du projet · : ligne"}
             spellcheck={false}
           />
-          <ul class="palette-list">
+          <ul class="palette-list" id="palette-list" role="listbox">
             <For each={rows()}>
               {(row, i) => (
                 <li
+                  id={`palette-option-${i()}`}
+                  role="option"
+                  aria-selected={i() === selected()}
+                  aria-label={[row.group, row.label, row.detail].filter(Boolean).join(", ")}
                   classList={{ selected: i() === selected() }}
                   onMouseMove={() => setSelected(i())}
                   onClick={() => accept(row)}
