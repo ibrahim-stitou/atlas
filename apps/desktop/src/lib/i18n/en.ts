@@ -600,6 +600,10 @@ export const en: Record<string, string> = {
   "{n} commits": "{n} commits",
   "statistiques (lignes par langage, gros fichiers, fichiers modifiés)": "statistics (lines per language, large files, changed files)",
   "1 commit": "1 commit",
+  "Canal de mises à jour": "Update channel",
+  "« Préversions » propose aussi les versions de test, avant leur publication officielle (elles peuvent contenir des défauts).": "“Pre-releases” also offers test versions before their official release (they may contain bugs).",
+  "Préversions": "Pre-releases",
+  "Stable": "Stable",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

@@ -350,6 +350,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Au démarrage, cherche une nouvelle version de Lumen et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.",
     control: bool,
   },
+  {
+    key: "update.channel",
+    category: "window",
+    label: "Canal de mises à jour",
+    description: "« Préversions » propose aussi les versions de test, avant leur publication officielle (elles peuvent contenir des défauts).",
+    control: { type: "enum", options: [{ value: "stable", label: "Stable" }, { value: "preview", label: "Préversions" }] },
+  },
 ];
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

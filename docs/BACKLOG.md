@@ -270,7 +270,7 @@ Observations faites en publiant et en testant la 0.1.0, et manques relevés à l
 | ✅ P1 | S | « Lumen : signaler un problème » : ticket GitHub prérempli sur le dépôt public (version, système ; pas d'extrait du journal, qui contient des chemins), rien n'est envoyé sans validation |
 | ✅ P1 | S | Historique local des fichiers déplacé hors du dossier d'installation (`%LOCALAPPDATA%\Lumen` est aussi celui de l'installeur NSIS), avec migration automatique |
 | P1 | M | Tests de bout en bout : scénarios d'édition, de recherche, de Git et du panneau Claude (avec un faux `claude`), puis macOS et Linux via WebDriver |
-| P2 | S | Canal de mises à jour « préversions » dans les paramètres |
+| ✅ P2 | S | Canal de mises à jour « préversions » dans les paramètres |
 | ✅ P2 | S | Fichier en lecture seule : verrou dans la barre d'état, bascule, avertissement avant de modifier un fichier protégé |
 | ✅ P2 | S | Copier pour partager : sélection en Markdown (chemin, numéros de ligne, bloc de code du bon langage) |
 | ✅ P2 | M | Statistiques du projet : lignes par langage, plus gros fichiers, fichiers les plus modifiés (Git) |

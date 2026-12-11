@@ -3,7 +3,8 @@
 // « Redémarrer pour mettre à jour ». La signature est vérifiée par le plugin avec la clé
 // publique de tauri.conf.json : un fichier modifié est refusé.
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import { check, Update } from "@tauri-apps/plugin-updater";
+import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { t } from "./i18n";
 import { dismiss, notify, notifyError, notifyInfo } from "./notify";
@@ -32,7 +33,7 @@ export async function checkForUpdates(manual = true): Promise<void> {
   }
   busy = true;
   try {
-    const update = await check();
+    const update = await findUpdate();
     if (!update) {
       if (manual) notifyInfo(t("Lumen est à jour."));
       return;
@@ -48,6 +49,18 @@ export async function checkForUpdates(manual = true): Promise<void> {
     else console.warn("mise à jour :", e);
   } finally {
     busy = false;
+  }
+}
+
+/** Canal stable, ou préversions (repli sur le stable si leur fichier est introuvable). */
+async function findUpdate(): Promise<Update | null> {
+  if (settings["update.channel"] !== "preview") return check();
+  try {
+    const meta = await invoke<ConstructorParameters<typeof Update>[0] | null>("check_preview_update");
+    return meta ? new Update(meta) : null;
+  } catch (e) {
+    console.warn("canal préversions indisponible, repli sur le canal stable :", e);
+    return check();
   }
 }
 

@@ -7,6 +7,11 @@ name: Release
 # Déclenchement : pousser un tag `v*` égal à la version de tauri.conf.json
 # (ex. `git tag v0.1.0 && git push origin v0.1.0`), ou lancer le workflow à la main.
 #
+# Préversion : une version avec suffixe numérique (ex. `0.2.0-1`, seul format accepté par
+# l'installeur MSI) est publiée comme « pre-release » et n'est proposée qu'au canal
+# « Préversions » des paramètres. Chaque publication, préversion ou non, remplace le
+# `latest.json` de la release fixe `preversions`, que lit ce canal.
+#
 # Secrets du dépôt :
 # - RELEASES_TOKEN : jeton GitHub à accès fin, limité au dépôt lumen-releases,
 #   permission « Contents : read and write » ;
@@ -32,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release_id: ${{ steps.release.outputs.id }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
       - id: version
@@ -41,6 +47,15 @@ jobs:
             echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version de tauri.conf.json"
             exit 1
           fi
+          case "$version" in
+            *-*)
+              if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                echo "::error::Préversion $version : utilisez un suffixe numérique (ex. 0.2.0-1), seul format accepté par l'installeur MSI."
+                exit 1
+              fi
+              echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - id: release
         env:
@@ -125,7 +140,24 @@ jobs:
     needs: [create-release, build]
     runs-on: ubuntu-latest
     steps:
-      - env:
+      - name: Publier la release
+        env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           ID: ${{ needs.create-release.outputs.release_id }}
-        run: gh api -X PATCH "repos/$RELEASES_REPO/releases/$ID" -F draft=false -f make_latest=true --jq .html_url
+          PRERELEASE: ${{ needs.create-release.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = true ]; then latest=false; else latest=true; fi
+          gh api -X PATCH "repos/$RELEASES_REPO/releases/$ID" -F draft=false -F prerelease="$PRERELEASE" -f make_latest="$latest" --jq .html_url
+      - name: Canal « Préversions »
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          tag=$(gh api "repos/$RELEASES_REPO/releases/$ID" --jq .tag_name)
+          gh release download "$tag" --repo "$RELEASES_REPO" --pattern latest.json --dir channel
+          if ! gh release view preversions --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release create preversions --repo "$RELEASES_REPO" --prerelease --latest=false \
+              --title "Canal préversions" \
+              --notes "Fichier technique lu par le canal « Préversions » de Lumen : il décrit la version la plus récente, préversion ou non. Les installeurs sont dans les releases numérotées."
+          fi
+          gh release upload preversions channel/latest.json --repo "$RELEASES_REPO" --clobber

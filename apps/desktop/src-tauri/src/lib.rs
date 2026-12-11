@@ -6,6 +6,7 @@ mod git;
 mod lsp;
 mod system;
 mod terminal;
+mod updates;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
 
@@ -72,6 +73,7 @@ pub fn run() {
             fs::is_readonly,
             fs::set_readonly,
             fs::project_stats,
+            updates::check_preview_update,
             git::git_churn,
             fs::list_files,
             fs::search_text,

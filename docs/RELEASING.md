@@ -72,6 +72,18 @@ d'où le jeton dédié, volontairement limité à `lumen-releases`. Il expire : 
 - Sous Windows, la mise à jour passe par l'installeur NSIS (installation par utilisateur, sans droits administrateur).
 - Désactivable dans Paramètres → Fenêtre.
 
+### Préversions
+
+- Une version à suffixe **numérique** (`0.2.0-1`, `0.2.0-2`…) est publiée comme *pre-release* : elle n'est pas
+  « latest », donc le canal stable ne la voit pas. Le workflow refuse `0.2.0-beta.1` : l'installeur MSI n'accepte
+  qu'un suffixe numérique. En semver, `0.2.0-1` < `0.2.0` : la version finale remplace ensuite la préversion.
+- Chaque publication, préversion ou non, remplace le `latest.json` de la release fixe **`preversions`** du dépôt
+  public. Le canal « Préversions » (Paramètres → Fenêtre → Canal de mises à jour) lit
+  `…/releases/download/preversions/latest.json` par la commande Rust `check_preview_update` (`src-tauri/src/updates.rs`),
+  avec la même vérification de signature.
+- Tant que la release `preversions` n'existe pas (avant la première publication par ce workflow), le canal
+  « Préversions » se replie sur le canal stable.
+
 > [!CAUTION]
 > La clé privée `~/.tauri/lumen-updater.key` ne doit **jamais** être commitée. Sauvegardez-la (gestionnaire de mots
 > de passe). Si elle est perdue, les installations existantes ne pourront plus jamais être mises à jour : il faudra
