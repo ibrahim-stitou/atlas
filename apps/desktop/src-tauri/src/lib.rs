@@ -146,6 +146,7 @@ pub fn run() {
             git::git_tag_create,
             git::git_tag_delete,
             git::git_push_tags,
+            git::git_clone,
             git::git_remote_branches,
             git::git_branch_delete,
             git::git_branch_at,

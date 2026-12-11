@@ -32,6 +32,7 @@ import { SessionSheet } from "./components/SessionSheet";
 import { ProjectStats } from "./components/ProjectStats";
 import { HelpSheet } from "./components/HelpSheet";
 import { customTitleBar, TitleBar } from "./components/TitleBar";
+import { Welcome } from "./components/Welcome";
 import { markUiReady } from "./lib/perf";
 import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
@@ -44,7 +45,6 @@ import {
   claudeVisible,
   claudeWidth,
   setClaudeWidth,
-  setPalette,
   setSidebarWidth,
   SIDEBAR,
   sidebarView,
@@ -154,16 +154,7 @@ export function App() {
             <MergeEditor />
             <SettingsView />
             <Show when={tabs.length === 0}>
-              <div class="welcome">
-                <h1>Lumen</h1>
-                <p>
-                  <kbd>Ctrl+O</kbd> ouvrir un dossier · <kbd>Ctrl+P</kbd> ouvrir un fichier
-                </p>
-                <p>
-                  <kbd>Ctrl+Shift+P</kbd> commandes · <kbd>Ctrl+Shift+F</kbd> rechercher · <kbd>Ctrl+J</kbd> terminal
-                </p>
-                <button onClick={() => setPalette(">")}>Toutes les commandes</button>
-              </div>
+              <Welcome />
             </Show>
           </div>
           <BottomPanel />

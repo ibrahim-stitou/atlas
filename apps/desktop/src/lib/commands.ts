@@ -68,7 +68,7 @@ import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { checkForUpdates, reportIssue, showAbout } from "./updater";
 import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
-import { pickFolder, showRecent } from "./project";
+import { cloneRepository, pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
 import { toggleReadOnly } from "./readOnly";
 import { compareActiveWith, compareWithClipboard } from "./compare";
@@ -504,6 +504,7 @@ export const commands: Command[] = [
     title: "Git : créer une branche…",
     run: () => void promptText("Nom de la nouvelle branche (créée depuis la position actuelle)").then((name) => void (name && switchBranch(name, true))),
   },
+  { id: "git.clone", title: "Git : cloner un dépôt…", run: () => void cloneRepository() },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },

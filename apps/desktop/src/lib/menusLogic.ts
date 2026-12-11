@@ -11,7 +11,7 @@ export const MENUS: MenuDef[] = [
   {
     label: "Fichier",
     mnemonic: "f",
-    entries: ["file.new", "file.newFolder", "-", "file.open", "file.recent", "file.quickOpen", "-", "file.save", "file.saveAll", "file.reopen", "-", "file.compareWith", "file.localHistory", "file.toggleReadOnly", "-", "settings.open", "settings.colorTheme", "-", "file.close", "file.closeAll", "app.quit"],
+    entries: ["file.new", "file.newFolder", "-", "file.open", "file.recent", "git.clone", "file.quickOpen", "-", "file.save", "file.saveAll", "file.reopen", "-", "file.compareWith", "file.localHistory", "file.toggleReadOnly", "-", "settings.open", "settings.colorTheme", "-", "file.close", "file.closeAll", "app.quit"],
   },
   {
     label: "Édition",

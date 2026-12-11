@@ -397,6 +397,8 @@ export const git = {
   tagCreate: (root: string, name: string, message = "", rev = "") => invoke<string>("git_tag_create", { root, name, message, rev }),
   tagDelete: (root: string, name: string) => invoke<string>("git_tag_delete", { root, name }),
   pushTags: (root: string) => invoke<string>("git_push_tags", { root }),
+  /** Clone `url` dans un nouveau dossier de `parent` ; renvoie son chemin. */
+  clone: (url: string, parent: string) => invoke<string>("git_clone", { url, parent }),
   remoteBranches: (root: string) => invoke<string[]>("git_remote_branches", { root }),
   branchDelete: (root: string, name: string, force = false) => invoke<string>("git_branch_delete", { root, name, force }),
   branchAt: (root: string, name: string, rev: string) => invoke<string>("git_branch_at", { root, name, rev }),

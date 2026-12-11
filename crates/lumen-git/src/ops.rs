@@ -240,6 +240,35 @@ pub fn stage_content(root: &Path, path: &str, content: &str) -> Result<()> {
     .map(|_| ())
 }
 
+/// Nom du dossier créé par `git clone` pour cette adresse (`…/projet.git` → `projet`).
+pub fn repo_dir_name(url: &str) -> Option<String> {
+    let trimmed = url.trim().trim_end_matches(['/', '\\']);
+    let last = trimmed.rsplit(['/', '\\', ':']).next()?;
+    let name = last.strip_suffix(".git").unwrap_or(last);
+    (!name.is_empty() && name != "." && name != "..").then(|| name.to_owned())
+}
+
+/// Clone `url` dans un nouveau dossier de `parent` ; renvoie le chemin du dépôt.
+pub fn clone(url: &str, parent: &Path) -> Result<PathBuf> {
+    let url = url.trim();
+    if url.is_empty() || url.starts_with('-') {
+        return Err(GitError::Failed("adresse de dépôt invalide".into()));
+    }
+    let name =
+        repo_dir_name(url).ok_or_else(|| GitError::Failed("adresse de dépôt invalide".into()))?;
+    let dest = parent.join(&name);
+    if dest.exists() {
+        return Err(GitError::Failed(format!(
+            "le dossier « {name} » existe déjà dans {}",
+            parent.display()
+        )));
+    }
+    let mut cmd = git(parent);
+    cmd.args(["clone", "--", url, &name]);
+    run(cmd)?;
+    Ok(dest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,5 +370,26 @@ mod tests {
             crate::log::show_text(root, "", "b.txt").unwrap().as_deref(),
             Some("b\n")
         );
+    }
+
+    #[test]
+    fn nom_du_dossier_clone() {
+        assert_eq!(
+            super::repo_dir_name("https://github.com/o/projet.git").as_deref(),
+            Some("projet")
+        );
+        assert_eq!(
+            super::repo_dir_name("git@github.com:o/outil.git/").as_deref(),
+            Some("outil")
+        );
+        assert_eq!(
+            super::repo_dir_name(r"C:\depots\local").as_deref(),
+            Some("local")
+        );
+        assert_eq!(
+            super::repo_dir_name("https://github.com/"),
+            Some("github.com".into())
+        );
+        assert_eq!(super::repo_dir_name(""), None);
     }
 }

@@ -68,7 +68,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | M | Jeu d'icônes cohérent (Lucide, licence ISC), icônes de fichiers par type et par dossier |
 | ✅ P0 | S | Notifications (toasts) avec actions, à la place de la bande d'erreur ; historique des notifications |
 | ✅ P0 | S | Zoom de l'interface et taille de police de l'éditeur (Ctrl+= / Ctrl+-) |
-| P1 | M | Écran d'accueil : projets récents, ouvrir, cloner, raccourcis utiles |
+| ✅ P1 | M | Écran d'accueil : projets récents, ouvrir, cloner, raccourcis utiles |
 | ✅ P1 | L | Paramètres dans une interface (recherche, catégories, réinitialisation), pas seulement en JSON ; tous les réglages appliqués en direct |
 | P1 | M | Éditeur de raccourcis clavier |
 | P1 | M | Onglets : glisser-déposer, épingler, aperçu au simple clic (italique), défilement, fermer à droite |

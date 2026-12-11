@@ -11,7 +11,8 @@ import { fs, git, type Entry, type FileItem } from "./ipc";
 import { baseName, norm, parentOf } from "./paths";
 import { addRecent, parseRecent } from "./recentLogic";
 import { loadSettings } from "./settings";
-import { openPick } from "./ui";
+import { openPick, promptText } from "./ui";
+import { dismiss, notify, notifyError } from "./notify";
 import { closeAll, reloadCleanTabs, reloadEditorConfigs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
 
 const LAST_WORKSPACE = "lumen.lastWorkspace";
@@ -108,7 +109,7 @@ export function recentWorkspaces(): string[] {
 }
 
 /** Retire un dossier de l'historique (supprimé ou déplacé). */
-function forgetRecent(dir: string) {
+export function forgetRecent(dir: string) {
   const key = norm(dir).toLowerCase();
   localStorage.setItem(RECENT, JSON.stringify(recentWorkspaces().filter((d) => norm(d).toLowerCase() !== key)));
 }
@@ -146,6 +147,23 @@ export async function showRecent() {
 export async function pickFolder() {
   const dir = await open({ directory: true, multiple: false });
   if (typeof dir === "string") await openWorkspace(dir);
+}
+
+/** Clone un dépôt Git (adresse, puis dossier parent) et l'ouvre. */
+export async function cloneRepository() {
+  const url = (await promptText(t("Adresse du dépôt Git à cloner (https://… ou git@…)")))?.trim();
+  if (!url) return;
+  const parent = await open({ directory: true, multiple: false, title: t("Dossier où créer le clone") });
+  if (typeof parent !== "string") return;
+  const progress = notify(t("Clonage de {url}…", { url }), { timeout: 600_000, key: "git.clone" });
+  try {
+    const dir = await git.clone(url, parent);
+    dismiss(progress);
+    await openWorkspace(dir);
+  } catch (e) {
+    dismiss(progress);
+    notifyError(t("Clonage impossible : {erreur}", { erreur: String(e) }));
+  }
 }
 
 /** Au démarrage : paramètres, puis dernier dossier ouvert et ses onglets. */

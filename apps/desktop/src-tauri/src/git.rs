@@ -207,6 +207,14 @@ pub async fn git_push_tags(root: PathBuf) -> CmdResult<String> {
     blocking(move || ops::push_tags(&root)).await?.map_err(err)
 }
 
+/// Clone un dépôt dans `parent` ; renvoie le dossier créé.
+#[tauri::command]
+pub async fn git_clone(url: String, parent: PathBuf) -> CmdResult<PathBuf> {
+    blocking(move || ops::clone(&url, &parent))
+        .await?
+        .map_err(err)
+}
+
 #[tauri::command]
 pub async fn git_remote_branches(root: PathBuf) -> CmdResult<Vec<String>> {
     blocking(move || ops::remote_branches(&root))
