@@ -5,6 +5,7 @@ import ChevronDown from "lucide-solid/icons/chevron-down";
 import { Sash } from "./Sash";
 import { TerminalPanel } from "./TerminalPanel";
 import { ProblemsView } from "./ProblemsView";
+import { todoCount, TodoView } from "./TodoView";
 import { evaluate, debugStatus, output } from "../lib/debug";
 import { t } from "../lib/i18n";
 import { problemCounts } from "../lib/lsp";
@@ -16,6 +17,7 @@ const TABS: { id: PanelTab; label: string; keys?: string }[] = [
   { id: "problems", label: "Problèmes", keys: "Ctrl+Shift+M" },
   { id: "output", label: "Sortie" },
   { id: "debug", label: "Console de débogage", keys: "Ctrl+Shift+Y" },
+  { id: "todo", label: "TODO" },
 ];
 
 export function BottomPanel() {
@@ -38,6 +40,9 @@ export function BottomPanel() {
               <Show when={tab.id === "problems" && problemCounts().errors + problemCounts().warnings > 0}>
                 <span class="panel-badge">{problemCounts().errors + problemCounts().warnings}</span>
               </Show>
+              <Show when={tab.id === "todo" && todoCount() > 0}>
+                <span class="panel-badge muted">{todoCount()}</span>
+              </Show>
             </button>
           )}
         </For>
@@ -54,6 +59,9 @@ export function BottomPanel() {
       </div>
       <div class="panel-body" style={{ display: show("output") }}>
         <OutputView />
+      </div>
+      <div class="panel-body" style={{ display: show("todo") }}>
+        <TodoView />
       </div>
       <div class="panel-body" style={{ display: show("debug") }}>
         <DebugConsole />

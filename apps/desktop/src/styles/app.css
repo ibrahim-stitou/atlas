@@ -174,6 +174,12 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .problems-icon.error, .problems-toggle.error { color: #e4676b; }
 .problems-icon.warning, .problems-toggle.warning { color: var(--warn); }
 .problems-icon.info, .problems-toggle.info { color: var(--accent); }
+.todo-badge { flex: none; min-width: 42px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; font-size: 10px; font-weight: 600; text-align: center; line-height: 15px; }
+.todo-badge.error { color: #e4676b; }
+.todo-badge.warning { color: var(--warn); }
+.todo-badge.info { color: var(--accent); }
+.problems-toggle.todo-tag { font-size: 10px; font-weight: 600; }
+.panel-badge.muted { opacity: 0.75; }
 .problems-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .problems-source { flex-shrink: 0; opacity: 0.6; font-size: 11px; }
 .problems-fix { margin-left: auto; flex-shrink: 0; padding: 0 8px; font-size: 11px; visibility: hidden; }

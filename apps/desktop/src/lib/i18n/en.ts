@@ -549,6 +549,16 @@ export const en: Record<string, string> = {
   // Mises à jour automatiques
   "rechercher des mises à jour": "check for updates",
   "à propos": "about",
+  // Onglet TODO
+  "Filtrer (texte, fichier)": "Filter (text, file)",
+  "Relancer la recherche": "Search again",
+  "Recherche…": "Searching…",
+  "{n} marqueur(s)": "{n} marker(s)",
+  "limite de {max} atteinte": "{max} limit reached",
+  "Aucun TODO, FIXME ni HACK dans les commentaires.": "No TODO, FIXME or HACK in comments.",
+  "Ouvrez un dossier pour lister ses TODO.": "Open a folder to list its TODOs.",
+  "(sans description)": "(no description)",
+  "TODO, FIXME et HACK du projet": "project TODO, FIXME and HACK",
   "Rechercher des mises à jour": "Check for updates",
   "Copier les informations": "Copy details",
   "Mises à jour automatiques": "Automatic updates",

@@ -310,6 +310,7 @@ export const commands: Command[] = [
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
   { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => showPanel("problems") },
   { id: "view.output", title: "Affichage : sortie", run: () => showPanel("output") },
+  { id: "view.todos", title: "Affichage : TODO, FIXME et HACK du projet", run: () => showPanel("todo") },
   { id: "view.debugConsole", title: "Affichage : console de débogage", keys: "Ctrl+Shift+Y", matches: (e) => key(e, "y", true), run: () => showPanel("debug") },
   { id: "view.terminalTab", title: "Affichage : terminal", run: () => showPanel("terminal") },
   { id: "problems.lintPanel", title: "Problèmes : liste du fichier actif (dans l'éditeur)", run: () => withView(openLintPanel) },
