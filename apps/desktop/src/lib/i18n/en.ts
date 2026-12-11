@@ -573,6 +573,7 @@ export const en: Record<string, string> = {
   "majuscules": "transform to uppercase",
   "minuscules": "transform to lowercase",
   "casse de titre": "transform to title case",
+  "signaler un problème": "report an issue",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

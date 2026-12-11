@@ -9,6 +9,8 @@ import { t } from "./i18n";
 import { dismiss, notify, notifyError, notifyInfo } from "./notify";
 import { settings } from "./settings";
 import { confirmQuit } from "./workspace";
+import { issueUrl } from "./issueLogic";
+import { fs } from "./ipc";
 
 /** Mise à jour téléchargée, prête à être installée au redémarrage. */
 let ready: Update | null = null;
@@ -76,6 +78,11 @@ async function installAndRestart(update: Update) {
 export async function aboutText(): Promise<string> {
   const [version, tauri] = await Promise.all([getVersion(), getTauriVersion()]);
   return `Lumen ${version} · Tauri ${tauri} · ${navigator.userAgent}`;
+}
+
+/** Ouvre dans le navigateur un ticket prérempli (version, plateforme) sur le dépôt public. */
+export async function reportIssue() {
+  await fs.openExternal(issueUrl(await aboutText()));
 }
 
 /** Affiche la version de Lumen, avec de quoi la copier ou rechercher une mise à jour. */

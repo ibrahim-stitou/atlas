@@ -64,7 +64,7 @@ import "./codeLens";
 import "./inlineSuggest";
 import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
-import { checkForUpdates, showAbout } from "./updater";
+import { checkForUpdates, reportIssue, showAbout } from "./updater";
 import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
@@ -281,6 +281,7 @@ export const commands: Command[] = [
   },
   { id: "app.checkForUpdates", title: "Lumen : rechercher des mises à jour", run: () => void checkForUpdates() },
   { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
+  { id: "app.reportIssue", title: "Lumen : signaler un problème", run: () => void reportIssue() },
   { id: "view.zoomIn", title: "Affichage : zoom avant", keys: "Ctrl+=", matches: (e) => ctrl(e) && ["=", "+"].includes(e.key), run: zoomIn },
   { id: "view.zoomOut", title: "Affichage : zoom arrière", keys: "Ctrl+-", matches: (e) => ctrl(e) && ["-", "_"].includes(e.key), run: zoomOut },
   {
