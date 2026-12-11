@@ -27,6 +27,42 @@ pub async fn write_file(path: PathBuf, content: String) -> CmdResult<()> {
         .map_err(err)
 }
 
+/// Vrai si le fichier porte l'attribut « lecture seule ».
+#[tauri::command]
+pub async fn is_readonly(path: PathBuf) -> CmdResult<bool> {
+    blocking(move || std::fs::metadata(&path).map(|m| m.permissions().readonly()))
+        .await?
+        .map_err(err)
+}
+
+/// Pose ou retire l'attribut « lecture seule » (sous Unix : droit d'écriture du propriétaire seulement).
+#[tauri::command]
+pub async fn set_readonly(path: PathBuf, readonly: bool) -> CmdResult<()> {
+    blocking(move || {
+        let mut perms = std::fs::metadata(&path)?.permissions();
+        set_readonly_flag(&mut perms, readonly);
+        std::fs::set_permissions(&path, perms)
+    })
+    .await?
+    .map_err(err)
+}
+
+#[cfg(unix)]
+fn set_readonly_flag(perms: &mut std::fs::Permissions, readonly: bool) {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = perms.mode();
+    perms.set_mode(if readonly {
+        mode & !0o222
+    } else {
+        mode | 0o200
+    });
+}
+
+#[cfg(not(unix))]
+fn set_readonly_flag(perms: &mut std::fs::Permissions, readonly: bool) {
+    perms.set_readonly(readonly);
+}
+
 #[tauri::command]
 pub async fn list_files(root: PathBuf) -> CmdResult<Vec<FileItem>> {
     blocking(move || lumen_core::list_files(&root)).await

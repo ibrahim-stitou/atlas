@@ -69,6 +69,8 @@ pub fn run() {
             fs::list_dir,
             fs::read_file,
             fs::write_file,
+            fs::is_readonly,
+            fs::set_readonly,
             fs::list_files,
             fs::search_text,
             fs::replace_in_files,

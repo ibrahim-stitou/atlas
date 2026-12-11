@@ -258,6 +258,8 @@ export const editorHooks = {
   beforeSave: [] as ((path: string) => Promise<void>)[],
   /** Juste avant un saut (changement de fichier, aller à la ligne) : position quittée. */
   beforeJump: [] as ((from: { path: string; line: number; column: number }) => void)[],
+  /** Faux pour refuser l'enregistrement (fichier verrouillé…). */
+  canSave: [] as ((path: string) => boolean)[],
 };
 
 /** Position du curseur de l'éditeur principal, ou null sans fichier ouvert. */
@@ -670,6 +672,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   const doc = docs.get(path);
   const tab = tabOf(path);
   if (!doc || !tab) return false;
+  if (editorHooks.canSave.some((hook) => !hook(path))) return false;
   const isActive = activePath() === path && view;
   if ((isActive || splitPath() === path) && settings["editor.formatOnSave"]) {
     // Formatage borné à 2 s : un serveur lent ne bloque pas l'enregistrement.

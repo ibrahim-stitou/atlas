@@ -574,6 +574,13 @@ export const en: Record<string, string> = {
   "minuscules": "transform to lowercase",
   "casse de titre": "transform to title case",
   "signaler un problème": "report an issue",
+  "{name} est en lecture seule.": "{name} is read-only.",
+  "Rendre modifiable": "Make writable",
+  "Impossible de rendre {name} modifiable : {error}": "Could not make {name} writable: {error}",
+  "Fichier en lecture seule sur le disque : cliquer pour le rendre modifiable": "Read-only on disk: click to make writable",
+  "Verrouillé dans Lumen : cliquer pour déverrouiller": "Locked in Lumen: click to unlock",
+  "Lecture seule": "Read-only",
+  "verrouiller ou déverrouiller (lecture seule)": "toggle read-only",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

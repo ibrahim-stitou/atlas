@@ -19,6 +19,7 @@ import { suggestState } from "../lib/inlineSuggest";
 import { promptText, setClaudeVisible, setPalette, showSidebar } from "../lib/ui";
 import { activePath, cursor, hasEditorConfig, indentLabel, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
+import { lockOf, toggleReadOnly } from "../lib/readOnly";
 
 /** Menu des branches locales ; un clic change de branche. */
 export async function branchMenu(e: MouseEvent) {
@@ -128,6 +129,17 @@ export function StatusBar() {
       <Show when={activeTab()}>
         {(tab) => (
           <>
+            <Show when={lockOf(tab().path)}>
+              {(lock) => (
+                <button
+                  class="status-item readonly-lock"
+                  title={lock() === "file" ? t("Fichier en lecture seule sur le disque : cliquer pour le rendre modifiable") : t("Verrouillé dans Lumen : cliquer pour déverrouiller")}
+                  onClick={() => toggleReadOnly(tab().path)}
+                >
+                  🔒 {t("Lecture seule")}
+                </button>
+              )}
+            </Show>
             <button class="status-item" title="Aller à la ligne (Ctrl+G)" onClick={() => setPalette(":")}>
               Ln {cursor().line}, Col {cursor().column}
               {cursor().selected ? ` (${cursor().selected} sélectionnés)` : ""}
