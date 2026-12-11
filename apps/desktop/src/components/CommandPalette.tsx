@@ -8,6 +8,7 @@ import { files } from "../lib/project";
 import { palette, pick, setPalette, setPick } from "../lib/ui";
 import { activePath, goToLine, openFile, setError, tabs, workspace } from "../lib/workspace";
 import { tTitle } from "../lib/i18n";
+import { recentFiles } from "../lib/tabSwitcher";
 
 interface Row {
   /** Identifiant d'un élément de liste de choix. */
@@ -135,11 +136,13 @@ export function CommandPalette() {
     }
     if (!workspace()) return [{ label: "Ouvrez d'abord un dossier (Ctrl+O)", run: () => {} }];
     const root = workspace()!;
-    // Sans requête : les onglets ouverts d'abord, puis le reste.
+    // Sans requête : les fichiers utilisés récemment (sauf le fichier actif), les onglets, puis le reste.
     const list = index() ?? [];
+    const known = new Set([...list.map((f) => norm(f.path)), ...tabs.map((t) => norm(t.path))]);
+    const recent = recentFiles().filter((p) => p !== activePath() && known.has(norm(p)));
     const items: FileItem[] = q.trim()
       ? list
-      : [...tabs.map((t) => ({ path: t.path, rel: relTo(root, t.path) })), ...list];
+      : [...recent, ...tabs.map((t) => t.path)].map((p) => ({ path: p, rel: relTo(root, p) })).concat(list);
     const seen = new Set<string>();
     const out: Row[] = [];
     for (const { item, match } of rank(items, q, (f) => f.rel, 80)) {

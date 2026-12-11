@@ -2,16 +2,31 @@
 // La liste reste affichée tant que Ctrl est maintenu ; relâcher Ctrl ouvre l'onglet choisi, Échap annule.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { cycle, mruOrder, touch } from "./tabSwitcherLogic";
-import { activate, activePath, tabs } from "./workspace";
+import { norm } from "./paths";
+import { parseRecent } from "./recentLogic";
+import { activate, activePath, tabs, workspace } from "./workspace";
 
+// Ordre d'utilisation des fichiers (onglets fermés compris), gardé par projet pour Ctrl+P.
 let order: string[] = [];
-createRoot(() =>
+const storeKey = (root: string) => `lumen.recentFiles:${norm(root).toLowerCase()}`;
+createRoot(() => {
+  createEffect(
+    on(workspace, (root) => {
+      order = root ? parseRecent(localStorage.getItem(storeKey(root)), 50) : [];
+    }),
+  );
   createEffect(
     on(activePath, (path) => {
-      if (path && !switcher()) order = touch(order, path);
+      if (!path || switcher()) return;
+      order = touch(order, path);
+      const root = workspace();
+      if (root) localStorage.setItem(storeKey(root), JSON.stringify(order));
     }),
-  ),
-);
+  );
+});
+
+/** Fichiers utilisés récemment dans ce projet, le plus récent en tête. */
+export const recentFiles = () => order;
 
 export const [switcher, setSwitcher] = createSignal<{ items: string[]; index: number } | null>(null);
 
