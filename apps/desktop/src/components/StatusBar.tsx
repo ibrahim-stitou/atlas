@@ -16,10 +16,30 @@ import { openLintPanel } from "@codemirror/lint";
 import { languageName } from "../lib/languages";
 import { settings, updateSetting } from "../lib/settings";
 import { suggestState } from "../lib/inlineSuggest";
-import { promptText, setClaudeVisible, setPalette, showSidebar } from "../lib/ui";
+import { promptText, setClaudeVisible, setPalette, setSettingsView, showSidebar } from "../lib/ui";
 import { activePath, cursor, hasEditorConfig, indentLabel, setEol, setError, tabs, withView, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
 import { lockOf, toggleReadOnly } from "../lib/readOnly";
+import { showRecent } from "../lib/project";
+
+/** Éléments qu'on peut masquer (clic droit sur la barre d'état). */
+const STATUS_ITEMS = [
+  { id: "branch", label: "Branche Git" },
+  { id: "changes", label: "Modifications Git" },
+  { id: "folder", label: "Dossier ouvert" },
+  { id: "problems", label: "Problèmes" },
+  { id: "claudeAccount", label: "Compte Claude" },
+  { id: "claudeStats", label: "Contexte et coût Claude" },
+  { id: "cursor", label: "Position du curseur" },
+  { id: "indent", label: "Indentation" },
+  { id: "eol", label: "Fin de ligne" },
+  { id: "language", label: "Langage" },
+  { id: "lsp", label: "Serveur de langage" },
+  { id: "memory", label: "Mémoire" },
+  { id: "suggest", label: "Suggestions en ligne" },
+  { id: "brand", label: "Powered by Claude" },
+] as const;
+type StatusItemId = (typeof STATUS_ITEMS)[number]["id"];
 
 /** Menu des branches locales ; un clic change de branche. */
 export async function branchMenu(e: MouseEvent) {
@@ -61,9 +81,20 @@ export function StatusBar() {
   });
 
   const activeTab = () => tabs.find((t) => t.path === activePath());
+  const shown = (id: StatusItemId) => !settings["workbench.statusBar.hidden"].includes(id);
+  const toggleItem = (id: StatusItemId) => {
+    const hidden = settings["workbench.statusBar.hidden"];
+    void updateSetting("workbench.statusBar.hidden", hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id]);
+  };
+  const itemsMenu = (e: MouseEvent) =>
+    openMenu(e, [
+      ...STATUS_ITEMS.map((item) => ({ label: `${shown(item.id) ? "✓" : "  "}  ${t(item.label)}`, run: () => toggleItem(item.id) })),
+      "separator" as const,
+      { label: t("Tout afficher"), run: () => void updateSetting("workbench.statusBar.hidden", []), disabled: !settings["workbench.statusBar.hidden"].length },
+    ]);
 
   return (
-    <footer class="statusbar" classList={{ debugging: debugStatus() !== "inactive" }}>
+    <footer class="statusbar" classList={{ debugging: debugStatus() !== "inactive" }} onContextMenu={itemsMenu}>
       <Show when={debugStatus() !== "inactive"}>
         <button class="status-item debug-target" title="Afficher la vue Débogage" onClick={() => showSidebar("debug")}>
           ⬢ {debugTarget()} · {DEBUG_LABELS[debugStatus()]}
@@ -72,21 +103,32 @@ export function StatusBar() {
       <Show when={repo()}>
         {(r) => (
           <>
-            <button class="status-item" title="Changer de branche" onClick={(e) => void branchMenu(e)}>
-              ⎇ {r().branch ?? "HEAD détachée"}
-            </button>
-            <button class="status-item" title="Contrôle de code source (Ctrl+Shift+G)" onClick={() => showSidebar("git")}>
-              {r().ahead || r().behind ? `↑${r().ahead} ↓${r().behind} · ` : ""}
-              {r().files.length} modif.
-            </button>
+            <Show when={shown("branch")}>
+              <button class="status-item" title="Changer de branche" onClick={(e) => void branchMenu(e)}>
+                ⎇ {r().branch ?? "HEAD détachée"}
+              </button>
+            </Show>
+            <Show when={shown("changes")}>
+              <button class="status-item" title="Contrôle de code source (Ctrl+Shift+G)" onClick={() => showSidebar("git")}>
+                {r().ahead || r().behind ? `↑${r().ahead} ↓${r().behind} · ` : ""}
+                {r().files.length} modif.
+              </button>
+            </Show>
           </>
         )}
       </Show>
-      <span>{workspace() ?? "Aucun dossier"}</span>
-      <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>
-        ⊗ {problemCounts().errors} ⚠ {problemCounts().warnings}
-      </button>
-      <Show when={authStatus()}>
+      <Show when={shown("folder")}>
+        <button class="status-item status-folder" title={`${workspace() ?? ""}\n${t("Projets récents (Ctrl+R)")}`} onClick={() => void showRecent()}>
+          {/* Marque LTR : avec direction: rtl (ellipse à gauche), un chemin qui commence par « / » resterait lisible. */}
+          {"‎" + (workspace() ?? "Aucun dossier")}
+        </button>
+      </Show>
+      <Show when={shown("problems")}>
+        <button class="status-item" title="Problèmes (Ctrl+Shift+M)" onClick={() => withView(openLintPanel)}>
+          ⊗ {problemCounts().errors} ⚠ {problemCounts().warnings}
+        </button>
+      </Show>
+      <Show when={shown("claudeAccount") && authStatus()}>
         {(a) => (
           <button
             class="status-item claude-account"
@@ -104,7 +146,7 @@ export function StatusBar() {
           </button>
         )}
       </Show>
-      <Show when={stats()}>
+      <Show when={shown("claudeStats") && stats()}>
         {(s) => (
           <button
             class="status-item claude-stats"
@@ -140,22 +182,34 @@ export function StatusBar() {
                 </button>
               )}
             </Show>
-            <button class="status-item" title="Aller à la ligne (Ctrl+G)" onClick={() => setPalette(":")}>
-              Ln {cursor().line}, Col {cursor().column}
-              {cursor().selected ? ` (${cursor().selected} sélectionnés)` : ""}
-            </button>
-            <span title={hasEditorConfig(tab().path) ? t("Indentation fixée par .editorconfig") : t("Taille de tabulation (paramètre editor.tabSize)")}>
-              {t(indentLabel(tab().path).split(" : ")[0])} : {indentLabel(tab().path).split(" : ")[1]}
-            </span>
-            <button
-              class="status-item"
-              title="Fin de ligne : cliquer pour basculer LF / CRLF (appliqué à l'enregistrement)"
-              onClick={() => setEol(tab().path, tab().eol === "\n" ? "\r\n" : "\n")}
-            >
-              {tab().eol === "\n" ? "LF" : "CRLF"}
-            </button>
-            <span>{languageName(tab().path)}</span>
-            <Show when={serverInfo(tab().path)}>
+            <Show when={shown("cursor")}>
+              <button class="status-item" title="Aller à la ligne (Ctrl+G)" onClick={() => setPalette(":")}>
+                Ln {cursor().line}, Col {cursor().column}
+                {cursor().selected ? ` (${cursor().selected} sélectionnés)` : ""}
+              </button>
+            </Show>
+            <Show when={shown("indent")}>
+              <button
+                class="status-item"
+                title={(hasEditorConfig(tab().path) ? t("Indentation fixée par .editorconfig") : t("Taille de tabulation (paramètre editor.tabSize)")) + "\n" + t("Cliquer pour ouvrir les paramètres de l'éditeur")}
+                onClick={() => setSettingsView({ query: "editor.tabSize" })}
+              >
+                {t(indentLabel(tab().path).split(" : ")[0])} : {indentLabel(tab().path).split(" : ")[1]}
+              </button>
+            </Show>
+            <Show when={shown("eol")}>
+              <button
+                class="status-item"
+                title="Fin de ligne : cliquer pour basculer LF / CRLF (appliqué à l'enregistrement)"
+                onClick={() => setEol(tab().path, tab().eol === "\n" ? "\r\n" : "\n")}
+              >
+                {tab().eol === "\n" ? "LF" : "CRLF"}
+              </button>
+            </Show>
+            <Show when={shown("language")}>
+              <span>{languageName(tab().path)}</span>
+            </Show>
+            <Show when={shown("lsp") && serverInfo(tab().path)}>
               {(srv) => (
                 <button
                   class="lsp-status status-item"
@@ -185,7 +239,7 @@ export function StatusBar() {
           </>
         )}
       </Show>
-      <Show when={memory()}>
+      <Show when={shown("memory") && memory()}>
         {(m) => (
           <span
             title={
@@ -198,7 +252,7 @@ export function StatusBar() {
           </span>
         )}
       </Show>
-      <Show when={activePath()}>
+      <Show when={shown("suggest") && activePath()}>
         <button
           class="status-item suggest-status"
           classList={{ off: !settings["editor.inlineSuggest"], loading: suggestState() === "loading", error: suggestState() === "error" }}
@@ -219,7 +273,9 @@ export function StatusBar() {
           {Math.round(settings["window.zoom"] * 100)} %
         </button>
       </Show>
-      <span class="brand">Powered by Claude</span>
+      <Show when={shown("brand")}>
+        <span class="brand">Powered by Claude</span>
+      </Show>
       <button
         class="status-bell"
         classList={{ unread: unread() > 0 }}

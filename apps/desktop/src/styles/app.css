@@ -926,3 +926,9 @@ button.link:hover { text-decoration: underline; }
 :root[data-density="compact"] .scm-file { height: 20px; }
 :root[data-density="compact"] .breadcrumbs { min-height: 20px; padding-top: 1px; padding-bottom: 1px; }
 :root[data-density="compact"] .statusbar { gap: 12px; }
+
+/* Barre d'état : le chemin du dossier rétrécit au lieu de pousser le reste hors de l'écran. */
+.statusbar { overflow: hidden; }
+.statusbar > * { flex: none; }
+.statusbar > .spacer { flex: 1; }
+.statusbar > .status-folder { flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }

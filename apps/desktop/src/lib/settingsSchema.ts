@@ -55,6 +55,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [{ value: "normal", label: "Normale" }, { value: "compact", label: "Compacte" }] },
   },
   {
+    key: "workbench.statusBar.hidden",
+    category: "appearance",
+    label: "Éléments masqués de la barre d'état",
+    description: "Clic droit sur la barre d'état pour afficher ou masquer chaque élément.",
+    control: { type: "json" },
+  },
+  {
     key: "workbench.colorTheme",
     category: "appearance",
     label: "Thème de couleur",

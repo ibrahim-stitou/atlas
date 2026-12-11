@@ -188,7 +188,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Grille d'éditeurs : plusieurs groupes avec leurs propres onglets, glisser un onglet sur un bord pour scinder, Ctrl+1/2/3 pour passer d'un groupe à l'autre |
 | P1 | M | Disposition libre : déplacer une vue (Plan, Git, Recherche…) entre la barre latérale, la barre secondaire et le panneau du bas ; réinitialiser la disposition |
 | P1 | S | Indicateur de progression global (indexation des serveurs de langage, tâches, Git distant) dans la barre d'état, avec le détail au survol |
-| P1 | S | Barre d'état personnalisable : masquer ou réordonner les éléments, chaque élément cliquable |
+| ✅ P1 | S | Barre d'état personnalisable : masquer ou réordonner les éléments, chaque élément cliquable |
 | P1 | M | Paramètres par projet (`.lumen/settings.json`) au-dessus des paramètres utilisateur, avec un onglet « Projet » dans l'écran Paramètres |
 | ✅ P1 | S | Changer de projet vite (Ctrl+R) : projets récents avec branche Git (l'ouverture dans une nouvelle fenêtre attend « Plusieurs fenêtres ») |
 | P1 | M | Import depuis VS Code et PhpStorm : thèmes de couleur, raccourcis (jeux de touches prêts à l'emploi), paramètres courants |
