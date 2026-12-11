@@ -15,9 +15,11 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "../../..");
 const PORT = 9333;
 
-async function waitForCdp(url: string, timeoutMs: number) {
+async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, log?: string[]) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
+    if (child && child.exitCode !== null)
+      throw new Error(`Lumen s'est arrêté (code ${child.exitCode}) avant d'ouvrir ${url} :\n${log?.join("") ?? ""}`);
     try {
       if ((await fetch(`${url}/json/version`)).ok) return;
     } catch {
@@ -25,7 +27,7 @@ async function waitForCdp(url: string, timeoutMs: number) {
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`Lumen n'a pas ouvert ${url} en ${timeoutMs / 1000} s`);
+  throw new Error(`Lumen n'a pas ouvert ${url} en ${timeoutMs / 1000} s. Sortie :\n${log?.join("").slice(-4000) ?? ""}`);
 }
 
 export interface LumenApp {
@@ -41,6 +43,7 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
       cpSync(join(import.meta.dirname, "fixture"), workspace, { recursive: true });
 
       let child: ChildProcess | undefined;
+      const log: string[] = [];
       let profile: string | undefined;
       let url = process.env.LUMEN_CDP;
       if (!url) {
@@ -56,10 +59,14 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
             // Paramètres et historique local jetables (voir lumen_dir dans fs.rs).
             LUMEN_USER_DIR: join(profile, "lumen"),
           },
-          stdio: "ignore",
+          stdio: ["ignore", "pipe", "pipe"],
         });
+        child.on("error", (e) => log.push(`lancement impossible : ${e.message}\n`));
+        child.stdout?.on("data", (d) => log.push(String(d)));
+        child.stderr?.on("data", (d) => log.push(String(d)));
       }
-      await waitForCdp(url, 60_000);
+      // Premier démarrage de WebView2 sur un runner CI : lent.
+      await waitForCdp(url, 120_000, child, log);
       const browser: Browser = await chromium.connectOverCDP(url);
       const page = await findPage(browser);
 
@@ -77,7 +84,7 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
       // Avec LUMEN_CDP, le Lumen lancé garde le dossier ouvert : il restera dans %TEMP%.
       for (const dir of [workspace, profile]) if (dir) try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch {}
     },
-    { scope: "worker", timeout: 120_000 },
+    { scope: "worker", timeout: 240_000 },
   ],
   lumen: async ({ app }, use) => {
     // Chaque test part d'un état connu : palettes fermées, onglets fermés.
