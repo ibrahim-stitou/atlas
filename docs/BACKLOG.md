@@ -152,8 +152,8 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P0 | M | CI GitHub Actions : build Windows, macOS et Linux, publication dans `ibrahim-stitou/lumen-releases` |
-| P0 | M | Mises à jour automatiques (tauri-plugin-updater) : clé de signature, `latest.json`, invite « redémarrer pour mettre à jour » |
+| ✅ P0 | M | CI GitHub Actions : build Windows, macOS et Linux, publication dans `ibrahim-stitou/lumen-releases` |
+| ✅ P0 | M | Mises à jour automatiques (tauri-plugin-updater) : clé de signature, `latest.json`, invite « redémarrer pour mettre à jour » |
 | P1 | M | Signature de code Windows et macOS (certificats à acheter) |
 | P1 | M | Restauration après plantage, fichiers non enregistrés conservés (hot exit) |
 | P1 | L | Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM |
