@@ -29,7 +29,7 @@ import { Tabs } from "./components/Tabs";
 import { DebugToolbar } from "./components/DebugToolbar";
 import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
-import { TerminalPanel } from "./components/TerminalPanel";
+import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
 import { startCreate } from "./lib/explorer";
 import { pickFolder, rootEntries, startup } from "./lib/project";
@@ -137,7 +137,7 @@ export function App() {
             </div>
           </Show>
         </div>
-        <TerminalPanel />
+        <BottomPanel />
       </main>
 
       <div class="claude-slot" classList={{ hidden: !claudeVisible() }}>

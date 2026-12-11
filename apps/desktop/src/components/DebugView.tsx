@@ -4,9 +4,7 @@ import {
   breakpoints,
   continueExecution,
   debugStatus,
-  evaluate,
   frames,
-  output,
   pauseExecution,
   removeAllBreakpoints,
   scopes,
@@ -38,6 +36,7 @@ import { notifyError } from "../lib/notify";
 import { launchConfigs, loadLaunchConfigs, openLaunchJson, selectedConfig, setSelectedConfig, startSelected } from "../lib/launch";
 import { baseName, relativeTo } from "../lib/paths";
 import { activePath, openFile, workspace } from "../lib/workspace";
+import { showPanel } from "../lib/ui";
 
 function VariableNode(props: { v: Variable & { evaluateName?: string }; depth: number; parent?: number }) {
   const [open, setOpen] = createSignal(false);
@@ -110,8 +109,6 @@ function ScopeNode(props: { name: string; reference: number; expensive?: boolean
 }
 
 export function DebugView() {
-  const [expr, setExpr] = createSignal("");
-  let consoleEl!: HTMLDivElement;
   const rel = (p: string) => relativeTo(workspace(), p);
   const status = debugStatus;
   const config = () => launchConfigs().find((c) => c.name === selectedConfig());
@@ -121,13 +118,6 @@ export function DebugView() {
   );
   const canStart = () => status() === "inactive" && (!!config() || !!adapterFor(activePath() ?? ""));
   createEffect(on(workspace, () => void loadLaunchConfigs()));
-
-  createEffect(
-    on(
-      () => output.length,
-      () => queueMicrotask(() => (consoleEl.scrollTop = consoleEl.scrollHeight)),
-    ),
-  );
 
   return (
     <div class="debug-view">
@@ -302,22 +292,9 @@ export function DebugView() {
         )}
       </For>
 
-      <div class="debug-section">Console</div>
-      <div class="debug-console" ref={consoleEl}>
-        <For each={output}>{(o) => <span class={`out-${o.category}`}>{o.text}</span>}</For>
-      </div>
-      <input
-        class="debug-eval"
-        placeholder={status() === "stopped" ? "Évaluer une expression (Entrée)" : "Disponible en pause"}
-        disabled={status() !== "stopped"}
-        value={expr()}
-        onInput={(e) => setExpr(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || !expr().trim()) return;
-          void evaluate(expr().trim());
-          setExpr("");
-        }}
-      />
+      <button class="debug-console-link" onClick={() => showPanel("debug")}>
+        Console de débogage (Ctrl+Shift+Y)
+      </button>
     </div>
   );
 }

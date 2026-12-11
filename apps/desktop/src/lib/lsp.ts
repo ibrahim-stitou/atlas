@@ -2,6 +2,7 @@
 // (complétion, diagnostics, survol, aller à la définition, formatage).
 import { type Completion, type CompletionContext, type CompletionResult, snippet } from "@codemirror/autocomplete";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
+import { appendOutput, setOutputChannel } from "./output";
 import { t } from "./i18n";
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
@@ -23,7 +24,7 @@ import {
 import { openMenu } from "../components/ContextMenu";
 import { settings } from "./settings";
 import { activeTheme } from "./theme";
-import { askClaude, promptText, setPalette, showSidebar } from "./ui";
+import { askClaude, promptText, setPalette, showPanel, showSidebar } from "./ui";
 import { diagnosticPrompt } from "./claudeLogic";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -267,6 +268,8 @@ export class Client {
       return;
     }
     if (msg.method === "textDocument/publishDiagnostics") receiveDiagnostics(msg.params.uri, msg.params.diagnostics ?? []);
+    else if ((msg.method === "window/logMessage" || msg.method === "window/showMessage") && msg.params?.message)
+      appendOutput(this.spec.name, msg.params.message);
   }
 
   stop() {
@@ -326,6 +329,7 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
       byId.set(id, c);
       await c.ready;
       setLspStatus(spec.name, "ready");
+      appendOutput(spec.name, `${command} ${spec.args.join(" ")} démarré dans ${root}`);
       return c;
     })().catch((e) => {
       // Un serveur qui refuse initialize reste parfois en vie : on l'arrête, et on réessaiera plus tard.
@@ -337,6 +341,7 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
       const message = e instanceof Error ? e.message : String(e);
       setLspErrors(spec.name, message);
       setLspStatus(spec.name, "failed");
+      appendOutput(spec.name, `échec du démarrage : ${message}`);
       return null;
     });
     clients.set(spec.name, client);
@@ -1183,10 +1188,11 @@ async function runInstall(name: string) {
   setLspStatus(name, "installing");
   notifyInfo(t("Installation de {name}…", { name }));
   try {
-    await invoke<string>("lsp_install", { name });
+    appendOutput(name, await invoke<string>("lsp_install", { name }));
   } catch (e) {
     setLspStatus(name, "missing");
-    notifyError(String(e));
+    appendOutput(name, String(e));
+    notifyError(String(e), [{ label: t("Voir la sortie"), run: () => (setOutputChannel(name), showPanel("output")) }]);
     return;
   }
   setLspStatus(name, "starting");

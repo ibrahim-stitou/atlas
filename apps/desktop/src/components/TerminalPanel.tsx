@@ -23,10 +23,9 @@ import {
   setSearchOpen,
 } from "../lib/terminals";
 import { activeTheme } from "../lib/theme";
-import { promptText, setTerminalHeight, setTerminalVisible, TERMINAL, terminalHeight, terminalVisible } from "../lib/ui";
+import { panelTab, promptText, terminalVisible } from "../lib/ui";
 import { openFile, workspace } from "../lib/workspace";
 import { openMenu } from "./ContextMenu";
-import { Sash } from "./Sash";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import Columns2 from "lucide-solid/icons/columns-2";
 import Search from "lucide-solid/icons/search";
@@ -313,12 +312,11 @@ function SearchBar() {
 export function TerminalPanel() {
   createEffect(() => setCurrentTerminal(focusedPane()?.key ?? null));
 
-  // Afficher le panneau sans terminal en ouvre un.
-  createEffect(on(terminalVisible, (shown) => shown && groups().length === 0 && void openProfile()));
+  // Afficher l'onglet Terminal sans terminal en ouvre un.
+  createEffect(on([terminalVisible, panelTab], ([shown, tab]) => shown && tab === "terminal" && groups().length === 0 && void openProfile()));
 
   return (
-    <section class="terminal-panel" style={{ display: terminalVisible() ? "flex" : "none", height: `${terminalHeight()}px` }}>
-      <Sash panel={TERMINAL} edge="top" size={terminalHeight} setSize={setTerminalHeight} />
+    <div class="terminal-content">
       <header class="terminal-tabs">
         <For each={groups()}>
           {(g) => (
@@ -358,9 +356,6 @@ export function TerminalPanel() {
             <Search size={14} />
           </button>
         </Show>
-        <button class="terminal-action" title="Masquer le panneau (Ctrl+J)" onClick={() => setTerminalVisible(false)}>
-          ⌄
-        </button>
       </header>
       <div class="terminal-body">
         <For each={groups()}>
@@ -385,6 +380,6 @@ export function TerminalPanel() {
           <div class="hint terminal-empty">Aucun terminal.</div>
         </Show>
       </div>
-    </section>
+    </div>
   );
 }

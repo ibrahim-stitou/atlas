@@ -4,7 +4,7 @@ import { type Accessor, batch, createSignal } from "solid-js";
 import { term, type Shell, type ShellProfile } from "./ipc";
 import { notifyInfo } from "./notify";
 import { settings } from "./settings";
-import { setTerminalVisible } from "./ui";
+import { panelTab, setTerminalVisible, showPanel } from "./ui";
 import { workspace } from "./workspace";
 
 export interface PaneSpec {
@@ -94,7 +94,7 @@ export function openTerminal(spec: PaneSpec = {}, split = false): Pane | null {
       setGroups((list) => [...list, g]);
       setActiveGroup(g.key);
     }
-    setTerminalVisible(true);
+    showPanel("terminal");
   });
   return pane;
 }
@@ -126,7 +126,7 @@ export function closeGroup(g: Group) {
   batch(() => {
     setGroups(next);
     if (activeGroup() === g.key) setActiveGroup(next[Math.min(i, next.length - 1)]?.key ?? null);
-    if (next.length === 0) setTerminalVisible(false);
+    if (next.length === 0 && panelTab() === "terminal") setTerminalVisible(false);
   });
 }
 

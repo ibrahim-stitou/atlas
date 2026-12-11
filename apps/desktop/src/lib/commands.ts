@@ -80,6 +80,7 @@ import {
   setSettingsView,
   setSidebarVisible,
   setTerminalVisible,
+  showPanel,
   showSidebar,
   sidebarVisible,
   terminalVisible,
@@ -306,7 +307,11 @@ export const commands: Command[] = [
   { id: "editor.codeActions", title: "Éditeur : actions de code / correctifs rapides", keys: "Ctrl+.", run: showCodeActions },
   { id: "editor.symbols", title: "Éditeur : aller au symbole dans le fichier", keys: "Ctrl+Shift+O", matches: (e) => key(e, "o", true), run: showSymbols },
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
-  { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => withView(openLintPanel) },
+  { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => showPanel("problems") },
+  { id: "view.output", title: "Affichage : sortie", run: () => showPanel("output") },
+  { id: "view.debugConsole", title: "Affichage : console de débogage", keys: "Ctrl+Shift+Y", matches: (e) => key(e, "y", true), run: () => showPanel("debug") },
+  { id: "view.terminalTab", title: "Affichage : terminal", run: () => showPanel("terminal") },
+  { id: "problems.lintPanel", title: "Problèmes : liste du fichier actif (dans l'éditeur)", run: () => withView(openLintPanel) },
   {
     id: "view.split",
     title: "Affichage : scinder l'éditeur",
@@ -327,7 +332,7 @@ export const commands: Command[] = [
   { id: "view.sidebar", title: "Affichage : afficher/masquer la barre latérale", keys: "Ctrl+B", matches: (e) => key(e, "b"), run: () => setSidebarVisible(!sidebarVisible()) },
   {
     id: "view.terminal",
-    title: "Affichage : afficher/masquer le terminal",
+    title: "Affichage : afficher/masquer le panneau du bas",
     keys: "Ctrl+J",
     // Ctrl+J partout ; Ctrl+` (touche ² en AZERTY) comme dans les autres éditeurs.
     matches: (e) => key(e, "j") || (ctrl(e) && !e.shiftKey && e.code === "Backquote"),
@@ -374,7 +379,7 @@ export const commands: Command[] = [
     title: "Terminal : rechercher",
     run: () => {
       if (!groups().length) return;
-      setTerminalVisible(true);
+      showPanel("terminal");
       setSearchOpen(true);
     },
   },
@@ -429,7 +434,7 @@ export const commands: Command[] = [
   { id: "tests.toggleCoverage", title: "Tests : afficher ou masquer la couverture", run: toggleCoverage },
   { id: "tests.clearCoverage", title: "Tests : effacer la couverture", run: clearCoverage },
   { id: "docker.shell", title: "Docker : ouvrir un shell dans un service", run: () => void composeShell() },
-  { id: "problems.all", title: "Problèmes : tous les fichiers", run: showAllProblems },
+  { id: "problems.all", title: "Problèmes : choisir dans la palette", run: showAllProblems },
   { id: "view.git", title: "Affichage : contrôle de code source (Git)", keys: "Ctrl+Shift+G", matches: (e) => key(e, "g", true), run: () => showSidebar("git") },
   { id: "git.diff", title: "Git : comparer le fichier actif avec HEAD", run: () => withActive(showGitDiff) },
   {

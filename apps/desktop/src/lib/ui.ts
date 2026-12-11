@@ -6,7 +6,17 @@ export type SidebarView = "explorer" | "search" | "git" | "debug" | "outline" | 
 export const [sidebarView, setSidebarView] = createSignal<SidebarView>("explorer");
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);
 export const [claudeVisible, setClaudeVisible] = createSignal(true);
+/** Panneau du bas (terminal, problèmes, sortie, console de débogage) visible. */
 export const [terminalVisible, setTerminalVisible] = createSignal(false);
+
+export type PanelTab = "terminal" | "problems" | "output" | "debug";
+/** Onglet du panneau du bas ; Ctrl+J rouvre le dernier affiché. */
+export const [panelTab, setPanelTab] = createSignal<PanelTab>("terminal");
+
+export function showPanel(tab: PanelTab) {
+  setPanelTab(tab);
+  setTerminalVisible(true);
+}
 
 /** Demande adressée au panneau Claude : texte pré-rempli, ou envoyé tout de suite. */
 export const [askRequest, setAskRequest] = createSignal<{ text: string; send: boolean } | null>(null);

@@ -11,7 +11,7 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import { type Adapter, adapterFor, adapterForType, cargoBinary, connectTarget, dapError, latestExtension, NODE_BRIDGE, TCP_BRIDGE, toggleLine } from "./debugLogic";
 import { runTask } from "./tasks";
-import { openPick, promptText, setSettingsView, showSidebar } from "./ui";
+import { openPick, promptText, setSettingsView, showPanel, showSidebar } from "./ui";
 import { homeDir, join } from "@tauri-apps/api/path";
 import { fs } from "./ipc";
 import { settings } from "./settings";
@@ -342,6 +342,7 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
   setOutput(reconcile([]));
   setDebugStatus("starting");
   showSidebar("debug");
+  showPanel("debug");
   try {
     await previousAdaptersStopped;
     const body = custom?.launch(root);

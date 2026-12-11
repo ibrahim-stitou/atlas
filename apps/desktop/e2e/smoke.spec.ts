@@ -44,6 +44,22 @@ test("palette de commandes", async ({ lumen: { page } }) => {
   await expect(page.locator(".palette")).toHaveCount(0);
 });
 
+test("panneau du bas à onglets", async ({ lumen: { page } }) => {
+  const panel = page.locator(".terminal-panel");
+  await page.keyboard.press("Control+Shift+M");
+  await expect(panel).toBeVisible();
+  await expect(page.locator(".panel-tab.active")).toContainText("Problèmes");
+  await expect(page.locator(".problems-view")).toBeVisible();
+  await page.locator(".panel-tab", { hasText: "Sortie" }).click();
+  await expect(page.locator(".output-view").first()).toBeVisible();
+  // Ctrl+J masque puis rouvre le dernier onglet affiché.
+  await page.keyboard.press("Control+j");
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Control+j");
+  await expect(page.locator(".panel-tab.active")).toContainText("Sortie");
+  await page.keyboard.press("Control+j");
+});
+
 test("paramètres : changer de thème", async ({ lumen: { page } }) => {
   test.skip(!isolated, "modifie settings.json");
   const before = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());

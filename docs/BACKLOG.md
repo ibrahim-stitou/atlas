@@ -181,8 +181,9 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 |---|---|---|
 | ✅ P1 | S | Langue de l'interface dans les paramètres (français, anglais), appliquée sans redémarrage : réglages, palette, barre d'activité, vue Tests |
 | P1 | L | Traduction anglaise du reste de l'interface (explorateur, Git, débogage, panneau Claude, messages et notifications) ; autres langues |
-| P0 | M | Panneau du bas à onglets : Terminal, Problèmes, Sortie, Console de débogage, Ports ; Ctrl+J garde le dernier onglet ouvert |
-| P0 | M | Vue Problèmes dédiée : arbre par fichier, filtres (erreurs, avertissements, texte, fichier actif), source (serveur de langage ou tâche), « Corriger avec Claude » sur chaque ligne |
+| ✅ P0 | M | Panneau du bas à onglets : Terminal, Problèmes, Sortie (journaux des serveurs de langage), Console de débogage ; Ctrl+J garde le dernier onglet ouvert |
+| P2 | S | Onglet Ports du panneau du bas : ports ouverts par les processus du dossier, ouverture dans le navigateur |
+| ✅ P0 | M | Vue Problèmes dédiée : arbre par fichier, filtres (erreurs, avertissements, texte, fichier actif), source (serveur de langage ou tâche), « Corriger avec Claude » sur chaque ligne |
 | P1 | M | Grille d'éditeurs : plusieurs groupes avec leurs propres onglets, glisser un onglet sur un bord pour scinder, Ctrl+1/2/3 pour passer d'un groupe à l'autre |
 | P1 | M | Disposition libre : déplacer une vue (Plan, Git, Recherche…) entre la barre latérale, la barre secondaire et le panneau du bas ; réinitialiser la disposition |
 | P1 | S | Indicateur de progression global (indexation des serveurs de langage, tâches, Git distant) dans la barre d'état, avec le détail au survol |

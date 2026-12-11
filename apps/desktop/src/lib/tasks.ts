@@ -19,7 +19,7 @@ import {
   tasksJsonTasks,
 } from "./taskLogic";
 import { defaultProfile, loadProfiles, openTerminal } from "./terminals";
-import { openPick } from "./ui";
+import { openPick, showPanel } from "./ui";
 import { openFile, workspace } from "./workspace";
 
 const COMPOSE_FILES = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"];
@@ -106,7 +106,7 @@ function finish(task: Task, cwd: string, output: string, code: number | null) {
   const name = `« ${task.source} : ${task.label} »`;
   if (problems.length) {
     const parts = [errors && `${errors} erreur${errors > 1 ? "s" : ""}`, warnings && `${warnings} avertissement${warnings > 1 ? "s" : ""}`].filter(Boolean);
-    notifyWarning(`Tâche ${name} : ${parts.join(", ")}.`, [{ label: "Voir les problèmes", run: showAllProblems }]);
+    notifyWarning(`Tâche ${name} : ${parts.join(", ")}.`, [{ label: "Voir les problèmes", run: () => showPanel("problems") }]);
   } else if (code) notifyWarning(`La tâche ${name} a échoué (code ${code}).`);
   else if (code === 0) notifyInfo(`Tâche ${name} terminée.`);
 }
