@@ -71,6 +71,8 @@ pub fn run() {
             fs::write_file,
             fs::is_readonly,
             fs::set_readonly,
+            fs::project_stats,
+            git::git_churn,
             fs::list_files,
             fs::search_text,
             fs::replace_in_files,

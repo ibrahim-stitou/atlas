@@ -24,7 +24,7 @@ pub struct FileItem {
     pub rel: String,
 }
 
-fn walker(root: &Path) -> WalkBuilder {
+pub(crate) fn walker(root: &Path) -> WalkBuilder {
     let mut builder = WalkBuilder::new(root);
     builder
         .hidden(false)
@@ -33,7 +33,7 @@ fn walker(root: &Path) -> WalkBuilder {
     builder
 }
 
-fn relative(root: &Path, path: &Path) -> String {
+pub(crate) fn relative(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
         .to_string_lossy()

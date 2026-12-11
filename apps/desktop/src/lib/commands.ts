@@ -70,6 +70,7 @@ import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
 import { toggleReadOnly } from "./readOnly";
+import { setStatsOpen } from "../components/ProjectStats";
 import { copyForSharing, transformLines, transformText } from "./textTransform";
 import { joinLines, lower, reverseLines, sortLines, sortLinesDesc, titleCase, uniqueLines, upper } from "./textTransformLogic";
 import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
@@ -299,6 +300,7 @@ export const commands: Command[] = [
   },
   { id: "app.checkForUpdates", title: "Lumen : rechercher des mises à jour", run: () => void checkForUpdates() },
   { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
+  { id: "project.stats", title: "Projet : statistiques (lignes par langage, gros fichiers, fichiers modifiés)", run: () => workspace() && setStatsOpen(true) },
   { id: "file.toggleReadOnly", title: "Fichier : verrouiller ou déverrouiller (lecture seule)", run: () => withActive(toggleReadOnly) },
   { id: "app.reportIssue", title: "Lumen : signaler un problème", run: () => void reportIssue() },
   { id: "view.zoomIn", title: "Affichage : zoom avant", keys: "Ctrl+=", matches: (e) => ctrl(e) && ["=", "+"].includes(e.key), run: zoomIn },

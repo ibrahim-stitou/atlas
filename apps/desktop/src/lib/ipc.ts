@@ -58,6 +58,16 @@ export type ContentBlock =
   | { type: "tool_result"; tool_use_id: string; is_error?: boolean; content?: unknown }
   | { type: string; [key: string]: unknown };
 
+export interface ProjectStats {
+  extensions: { extension: string; files: number; lines: number; bytes: number }[];
+  largest: { rel: string; bytes: number }[];
+  files: number;
+  lines: number;
+  bytes: number;
+  binary: number;
+  truncated: boolean;
+}
+
 export interface FileItem {
   path: string;
   /** Chemin relatif au workspace, séparateur `/`. */
@@ -121,6 +131,7 @@ export const fs = {
   isReadonly: (path: string) => invoke<boolean>("is_readonly", { path }),
   setReadonly: (path: string, readonly: boolean) => invoke<void>("set_readonly", { path, readonly }),
   listFiles: (root: string) => invoke<FileItem[]>("list_files", { root }),
+  projectStats: (root: string) => invoke<ProjectStats>("project_stats", { root }),
   search: (root: string, options: SearchOptions) => invoke<SearchResult>("search_text", { root, options }),
   replaceInFiles: (paths: string[], options: SearchOptions, replacement: string) =>
     invoke<{ files: string[]; replacements: number; failed: [string, string][] }>("replace_in_files", { paths, options, replacement }),
@@ -350,6 +361,7 @@ export const git = {
   sync: (root: string, action: "push" | "pull" | "fetch") => invoke<string>("git_sync", { root, action }),
   branches: (root: string) => invoke<string[]>("git_branches", { root }),
   switchBranch: (root: string, branch: string, create = false) => invoke<void>("git_switch", { root, branch, create }),
+  churn: (root: string) => invoke<{ path: string; commits: number }[]>("git_churn", { root }),
   log: (root: string, query: { skip?: number; limit: number; path?: string | null; all?: boolean }) =>
     invoke<GitCommit[]>("git_log", { root, query }),
   commitDetail: (root: string, hash: string) => invoke<CommitDetail>("git_commit_detail", { root, hash }),

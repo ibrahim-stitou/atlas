@@ -893,3 +893,18 @@ button.link:hover { text-decoration: underline; }
 .tab-switcher-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
 .tab-switcher-item.active { background: var(--bg-hover); color: var(--fg-strong); }
 .tab-switcher-item .dir { opacity: 0.5; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Statistiques du projet */
+.project-stats { width: min(760px, 94vw); }
+.project-stats header h4 { margin: 0; }
+.stats-totals { display: flex; gap: 18px; align-items: baseline; }
+.stats-totals strong { font-size: 15px; color: var(--fg-strong); }
+.stats-table { width: 100%; border-collapse: collapse; }
+.stats-table th { text-align: left; font-weight: normal; opacity: 0.6; padding: 2px 6px; }
+.stats-table td { padding: 2px 6px; }
+.stats-table .num, .stats-file .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats-table .bar { width: 30%; }
+.stats-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stats-file { display: flex; gap: 8px; width: 100%; justify-content: space-between; background: none; border: none; padding: 2px 4px; color: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
+.stats-file:hover { background: var(--bg-hover); }
+.stats-file > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

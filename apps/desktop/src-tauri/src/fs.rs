@@ -68,6 +68,12 @@ pub async fn list_files(root: PathBuf) -> CmdResult<Vec<FileItem>> {
     blocking(move || lumen_core::list_files(&root)).await
 }
 
+/// Lignes par extension et plus gros fichiers du dossier (respecte .gitignore).
+#[tauri::command]
+pub async fn project_stats(root: PathBuf) -> CmdResult<lumen_core::stats::ProjectStats> {
+    blocking(move || lumen_core::stats::project_stats(&root, 15)).await
+}
+
 #[tauri::command]
 pub async fn search_text(root: PathBuf, options: SearchOptions) -> CmdResult<SearchResult> {
     blocking(move || lumen_core::search(&root, &options))

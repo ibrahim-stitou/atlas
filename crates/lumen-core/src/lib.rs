@@ -5,6 +5,7 @@ pub mod history;
 pub mod ops;
 pub mod replace;
 pub mod search;
+pub mod stats;
 pub mod watch;
 
 pub use fs::{Entry, FsError, list_dir, read_text, write_text};

@@ -187,8 +187,68 @@ pub fn show_text(root: &Path, rev: &str, path: &str) -> Result<Option<String>> {
     }
 }
 
+/// Fichier et nombre de commits qui l'ont modifié.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Churn {
+    pub path: String,
+    pub commits: usize,
+}
+
+/// Fichiers les plus souvent modifiés dans les `max_commits` derniers commits,
+/// chemins relatifs au dossier `root` (sous-dossier d'un dépôt compris). Vide hors dépôt.
+pub fn churn(root: &Path, max_commits: usize, limit: usize) -> Vec<Churn> {
+    let mut cmd = git(root);
+    cmd.args([
+        "log",
+        "--no-merges",
+        "--name-only",
+        "--relative",
+        "--format=",
+    ])
+    .arg(format!("-n{max_commits}"));
+    run(cmd)
+        .map(text)
+        .map(|out| parse_churn(&out, limit))
+        .unwrap_or_default()
+}
+
+pub fn parse_churn(out: &str, limit: usize) -> Vec<Churn> {
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for line in out.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        *counts.entry(line).or_default() += 1;
+    }
+    let mut list: Vec<Churn> = counts
+        .into_iter()
+        .map(|(path, commits)| Churn {
+            path: path.to_owned(),
+            commits,
+        })
+        .collect();
+    list.sort_by(|a, b| b.commits.cmp(&a.commits).then(a.path.cmp(&b.path)));
+    list.truncate(limit);
+    list
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn churn_counts_and_sorts() {
+        let out = "src/a.rs
+README.md
+
+src/a.rs
+
+src/b.rs
+src/a.rs
+README.md
+";
+        let list = super::parse_churn(out, 2);
+        assert_eq!(list.len(), 2);
+        assert_eq!((list[0].path.as_str(), list[0].commits), ("src/a.rs", 3));
+        assert_eq!((list[1].path.as_str(), list[1].commits), ("README.md", 2));
+    }
+
     use super::*;
 
     #[test]

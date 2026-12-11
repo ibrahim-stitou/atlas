@@ -29,6 +29,7 @@ import { Tabs } from "./components/Tabs";
 import { DebugToolbar } from "./components/DebugToolbar";
 import { McpSheet } from "./components/McpSheet";
 import { SessionSheet } from "./components/SessionSheet";
+import { ProjectStats } from "./components/ProjectStats";
 import { BottomPanel } from "./components/BottomPanel";
 import { installShortcuts } from "./lib/commands";
 import { installTabSwitcher } from "./lib/tabSwitcher";
@@ -164,6 +165,7 @@ export function App() {
       <ContextMenu />
       <InputBox />
       <SessionSheet />
+      <ProjectStats />
       <McpSheet />
       <Toasts />
       <NotificationCenter />

@@ -79,6 +79,12 @@ pub async fn git_pending(root: PathBuf) -> CmdResult<PendingChanges> {
 
 use lumen_git::{blame::Blame, github::PrRevisions, log, ops};
 
+/// Fichiers les plus souvent modifiés (500 derniers commits).
+#[tauri::command]
+pub async fn git_churn(root: PathBuf) -> CmdResult<Vec<log::Churn>> {
+    blocking(move || log::churn(&root, 500, 15)).await
+}
+
 #[tauri::command]
 pub async fn git_log(root: PathBuf, query: log::LogQuery) -> CmdResult<Vec<log::Commit>> {
     blocking(move || log::log(&root, &query))
