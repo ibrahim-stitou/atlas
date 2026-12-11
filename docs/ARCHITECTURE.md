@@ -77,7 +77,7 @@ Lumen les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus
 | Donnée | Emplacement |
 |---|---|
 | Paramètres (`settings.json`), projets récents | dossier de configuration, sous-dossier `Lumen` (`%APPDATA%\Lumen` sous Windows, `~/Library/Application Support/Lumen` sous macOS, `~/.config/Lumen` sous Linux) |
-| Historique local des fichiers | dossier de données locales, `Lumen/history` (`%LOCALAPPDATA%\Lumen\history` sous Windows) |
+| Historique local des fichiers | dossier de données locales de l'application, `io.github.ibrahimstitou.lumen/history` (`%LOCALAPPDATA%\io.github.ibrahimstitou.lumen\history` sous Windows ; l'ancien `%LOCALAPPDATA%\Lumen\history`, qui est aussi le dossier d'installation, est déplacé au démarrage) |
 | Tests E2E | `LUMEN_USER_DIR` remplace les deux dossiers ci-dessus |
 | Serveurs de langage installés depuis Lumen | dossiers habituels de leur gestionnaire de paquets (npm, pip, cargo, go), que Lumen ajoute à sa recherche |
 | Identifiants (clés API, jetons) | coffre du système, jamais sur disque en clair |

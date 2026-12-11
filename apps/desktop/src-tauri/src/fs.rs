@@ -151,8 +151,104 @@ const DEFAULT_SETTINGS: &str = r#"{
 
 // ── Historique local ─────────────────────────────────────────────────────────
 
+/// Identifiant de l'application (`identifier` de tauri.conf.json) : nom du dossier de données.
+const APP_ID: &str = "io.github.ibrahimstitou.lumen";
+
+/// Historique dans le dossier de données de l'application, et non dans `%LOCALAPPDATA%\Lumen` :
+/// sous Windows, ce dernier est le dossier d'installation, vidé à la désinstallation.
 fn history_dir() -> CmdResult<PathBuf> {
-    Ok(lumen_dir(dirs::data_local_dir(), "dossier de données introuvable")?.join("history"))
+    if let Some(dir) = std::env::var_os("LUMEN_USER_DIR") {
+        return Ok(PathBuf::from(dir).join("history"));
+    }
+    Ok(dirs::data_local_dir()
+        .ok_or("dossier de données introuvable")?
+        .join(APP_ID)
+        .join("history"))
+}
+
+/// Au démarrage : déplace l'historique de son ancien emplacement (`<données locales>/Lumen/history`).
+pub fn migrate_history() {
+    if std::env::var_os("LUMEN_USER_DIR").is_some() {
+        return;
+    }
+    let Some(base) = dirs::data_local_dir() else {
+        return;
+    };
+    let old = base.join("Lumen").join("history");
+    let new = base.join(APP_ID).join("history");
+    if let Err(e) = move_dir(&old, &new) {
+        eprintln!(
+            "Lumen : historique local non déplacé ({}) : {e}",
+            old.display()
+        );
+    }
+}
+
+/// Déplace le dossier `from` vers `to` s'il existe et que `to` n'existe pas encore ;
+/// copie puis supprime si le renommage échoue (autre volume). Vrai si un dossier a été déplacé.
+fn move_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<bool> {
+    if !from.is_dir() || to.exists() {
+        return Ok(false);
+    }
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::rename(from, to).is_err() {
+        copy_dir(from, to)?;
+        std::fs::remove_dir_all(from)?;
+    }
+    Ok(true)
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+
+    #[test]
+    fn app_id_matches_tauri_config() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], APP_ID);
+    }
+
+    #[test]
+    fn move_dir_moves_once_and_never_overwrites() {
+        let base = std::env::temp_dir().join(format!("lumen-move-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (from, to) = (
+            base.join("old").join("history"),
+            base.join("new").join("history"),
+        );
+        std::fs::create_dir_all(from.join("abc")).unwrap();
+        std::fs::write(from.join("abc").join("1.txt"), "v1").unwrap();
+
+        assert!(move_dir(&from, &to).unwrap());
+        assert!(!from.exists());
+        assert_eq!(
+            std::fs::read_to_string(to.join("abc").join("1.txt")).unwrap(),
+            "v1"
+        );
+
+        // Ancien dossier recréé : le nouveau n'est jamais écrasé.
+        std::fs::create_dir_all(&from).unwrap();
+        assert!(!move_dir(&from, &to).unwrap());
+        assert!(to.join("abc").exists());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 /// Dossier de Lumen dans `base` ; `LUMEN_USER_DIR` le remplace (tests de bout en bout :

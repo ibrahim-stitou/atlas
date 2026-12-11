@@ -161,6 +161,7 @@ pub fn run() {
             claude::assist_reset,
         ])
         .setup(|app| {
+            fs::migrate_history();
             create_main_window(app)?;
             Ok(())
         })
