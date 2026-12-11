@@ -1,5 +1,6 @@
 // Paramètres utilisateur : un fichier settings.json (avec commentaires) dans le dossier
 // de configuration du système, ouvrable dans l'éditeur et appliqué à l'enregistrement.
+import { isAssignable, normalizeKeys } from "./keybindingsLogic";
 import { createStore, reconcile } from "solid-js/store";
 import { fs, type AuthProvider } from "./ipc";
 import { ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME, themeById } from "./themes";
@@ -95,6 +96,8 @@ export interface Settings {
   "claude.monthlyBudget": number;
   /** Serveurs ajoutés ou remplacés par l'utilisateur, par nom. */
   "lsp.servers": Record<string, UserServer>;
+  /** Raccourcis choisis par l'utilisateur, par identifiant de commande (« » = retiré). */
+  "keyboard.shortcuts": Record<string, string>;
 }
 
 export interface UserServer {
@@ -170,6 +173,7 @@ export const DEFAULTS: Settings = {
   "claude.quotaAlert": 90,
   "claude.monthlyBudget": 0,
   "lsp.servers": {},
+  "keyboard.shortcuts": {},
 };
 
 export const [settings, setSettings] = createStore<Settings>({ ...DEFAULTS });
@@ -215,6 +219,17 @@ function sanitizeServers(raw: unknown): Record<string, UserServer> {
       extensions: v.extensions.filter((e): e is string => typeof e === "string").map((e) => e.replace(/^[.]/, "").toLowerCase()),
       languageId: typeof v.languageId === "string" ? v.languageId : undefined,
     };
+  }
+  return out;
+}
+
+function sanitizeShortcuts(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, keys] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof keys !== "string") continue;
+    const k = normalizeKeys(keys);
+    if (!keys.trim() || isAssignable(k)) out[id] = keys.trim() ? k : "";
   }
   return out;
 }
@@ -270,6 +285,7 @@ export function sanitize(raw: unknown): Settings {
   out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);
   out["files.localHistoryMax"] = Math.min(Math.max(Math.round(out["files.localHistoryMax"]), 1), 500);
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);
+  out["keyboard.shortcuts"] = sanitizeShortcuts(input["keyboard.shortcuts"]);
   out["editor.tabSize"] = Math.min(Math.max(Math.round(out["editor.tabSize"]), 1), 16);
   out["window.zoom"] = Math.min(Math.max(out["window.zoom"], ZOOM_STEPS[0]), ZOOM_STEPS[ZOOM_STEPS.length - 1]);
   return out;
@@ -312,7 +328,8 @@ export function setJsoncValue(text: string, key: string, value: unknown): string
 
 /** Modifie une clé dans le fichier en gardant ses commentaires et sa mise en forme. */
 export async function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-  setSettings(key, value as never);
+  // Un objet (lsp.servers, keyboard.shortcuts) est remplacé, pas fusionné : une clé retirée doit disparaître.
+  setSettings(key, (value && typeof value === "object" ? reconcile(value) : value) as never);
   if (!path) return;
   await fs.writeFile(path, setJsoncValue(await fs.readFile(path), key, value));
 }

@@ -736,6 +736,22 @@ export const en: Record<string, string> = {
   "Dossier où créer le clone": "Folder to clone into",
   "Clonage de {url}…": "Cloning {url}…",
   "Clonage impossible : {erreur}": "Clone failed: {erreur}",
+  "Préférences : raccourcis clavier": "Preferences: Keyboard Shortcuts",
+  "Commande dont changer le raccourci": "Command whose shortcut to change",
+  personnalisé: "custom",
+  "Saisir un nouveau raccourci…": "Record a new shortcut…",
+  "Retirer le raccourci": "Remove shortcut",
+  "Rétablir le raccourci par défaut": "Restore default shortcut",
+  aucun: "none",
+  "Nouveau raccourci pour « {commande} »": "New shortcut for “{commande}”",
+  "{touches} seul ne peut pas servir de raccourci : ajoutez Ctrl ou Alt, ou prenez une touche F1 à F12.":
+    "{touches} alone can't be a shortcut: add Ctrl or Alt, or use a key from F1 to F12.",
+  "{touches} attribué à « {commande} ». Il servait aussi à {autres} : le vôtre passe en premier.":
+    "{touches} assigned to “{commande}”. It was also used by {autres}: yours takes precedence.",
+  "{touches} attribué à « {commande} ».": "{touches} assigned to “{commande}”.",
+  "Appuyez sur la combinaison voulue · Échap pour annuler": "Press the desired key combination · Escape to cancel",
+  "Raccourcis personnalisés, par commande (« » retire le raccourci). Se modifient avec la commande « Préférences : raccourcis clavier ».":
+    "Custom shortcuts, per command (\"\" removes the shortcut). Edit them with the “Preferences: Keyboard Shortcuts” command.",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

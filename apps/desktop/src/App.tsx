@@ -18,6 +18,7 @@ import { Explorer } from "./components/Explorer";
 import { SearchView } from "./components/SearchView";
 import { SourceControl } from "./components/SourceControl";
 import { InputBox } from "./components/InputBox";
+import { KeyCapture } from "./components/KeyCapture";
 import { ReferencesView } from "./components/ReferencesView";
 import { HierarchyView } from "./components/HierarchyView";
 import { OutlineView } from "./components/OutlineView";
@@ -35,7 +36,8 @@ import { customTitleBar, TitleBar } from "./components/TitleBar";
 import { Welcome } from "./components/Welcome";
 import { markUiReady } from "./lib/perf";
 import { BottomPanel } from "./components/BottomPanel";
-import { installShortcuts } from "./lib/commands";
+import { applyKeybindings, installShortcuts } from "./lib/commands";
+import { settings } from "./lib/settings";
 import { installTabSwitcher } from "./lib/tabSwitcher";
 import { TabSwitcher } from "./components/TabSwitcher";
 import { startCreate } from "./lib/explorer";
@@ -59,6 +61,8 @@ export function App() {
   let editorHost!: HTMLDivElement;
 
   // Titre de la fenêtre (barre des tâches, Alt+Tab) : fichier actif, projet, modifications.
+  // Raccourcis personnalisés : relus à chaque modification des paramètres.
+  createEffect(() => applyKeybindings({ ...settings["keyboard.shortcuts"] }));
   createEffect(() => {
     const path = activePath();
     const dirty = tabs.find((t) => t.path === path)?.dirty ?? false;
@@ -169,6 +173,7 @@ export function App() {
         <CommandPalette />
         <ContextMenu />
         <InputBox />
+        <KeyCapture />
         <SessionSheet />
         <ProjectStats />
         <HelpSheet />

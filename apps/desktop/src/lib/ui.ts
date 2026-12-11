@@ -115,6 +115,15 @@ export const [inputRequest, setInputRequest] = createSignal<{
   resolve: (value: string | null) => void;
 } | null>(null);
 
+/** Capture d'une combinaison de touches (éditeur de raccourcis), ou null. */
+export const [keyCapture, setKeyCapture] = createSignal<{ title: string; resolve: (keys: string | null) => void } | null>(null);
+
+/** Attend la combinaison suivante ; null si Échap. */
+export function captureKeys(title: string): Promise<string | null> {
+  keyCapture()?.resolve(null);
+  return new Promise((resolve) => setKeyCapture({ title, resolve }));
+}
+
 /** Demande un texte ; null si annulé. */
 export function promptText(title: string, value = ""): Promise<string | null> {
   inputRequest()?.resolve(null);

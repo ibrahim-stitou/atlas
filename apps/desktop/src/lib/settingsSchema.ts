@@ -383,6 +383,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => ({ value: z, label: `${Math.round(z * 100)} %` })) },
   },
   {
+    key: "keyboard.shortcuts",
+    category: "window",
+    label: "Raccourcis clavier",
+    description: "Raccourcis personnalisés, par commande (« » retire le raccourci). Se modifient avec la commande « Préférences : raccourcis clavier ».",
+    control: { type: "json" },
+  },
+  {
     key: "window.titleBarStyle",
     category: "window",
     label: "Barre de titre",

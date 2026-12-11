@@ -2,7 +2,7 @@
 import { openSearchPanel } from "@codemirror/search";
 import { redo, undo } from "@codemirror/commands";
 import { notifyError, notifyInfo, toggleDoNotDisturb, unmuteAll } from "./notify";
-import { t } from "./i18n";
+import { t, tTitle } from "./i18n";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget, showGitDiff } from "../components/DiffView";
 import { claudeChanges } from "./claude";
@@ -67,7 +67,8 @@ import "./inlineSuggest";
 import { inlineEdit } from "./inlineEdit";
 import { changeEditorFont, zoomIn, zoomOut, zoomReset } from "./zoom";
 import { checkForUpdates, reportIssue, showAbout } from "./updater";
-import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
+import { askClaude, captureKeys, keyCapture, promptText, setKeyCapture, toggleFullscreen, toggleZen } from "./ui";
+import { conflicts, eventKeys, isAssignable } from "./keybindingsLogic";
 import { cloneRepository, pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
 import { toggleReadOnly } from "./readOnly";
@@ -214,6 +215,7 @@ export const commands: Command[] = [
   { id: "file.copyPath", title: "Fichier : copier le chemin du fichier actif", run: () => withActive((p) => void copyPath(p)) },
   { id: "file.copyRelativePath", title: "Fichier : copier le chemin relatif du fichier actif", run: () => withActive((p) => void copyPath(p, true)) },
   { id: "file.reveal", title: "Fichier : afficher dans l'explorateur du système", run: () => withActive(reveal) },
+  { id: "keyboard.edit", title: "Préférences : raccourcis clavier", run: () => editKeybindings() },
   {
     id: "settings.open",
     title: "Préférences : ouvrir les paramètres",
@@ -642,10 +644,101 @@ function withActive(fn: (path: string) => void) {
   if (p) fn(p);
 }
 
+// ── Raccourcis personnalisés ────────────────────────────────────────────────
+
+const DEFAULT_BINDINGS = new Map(commands.map((c) => [c.id, { keys: c.keys, matches: c.matches }]));
+let overridden = new Set<string>();
+
+/** Applique les raccourcis de l'utilisateur (« keyboard.shortcuts ») aux commandes. */
+export function applyKeybindings(overrides: Record<string, string>) {
+  overridden = new Set(Object.keys(overrides).filter((id) => DEFAULT_BINDINGS.has(id)));
+  for (const c of commands) {
+    const d = DEFAULT_BINDINGS.get(c.id);
+    if (!d) continue;
+    if (!overridden.has(c.id)) {
+      c.keys = d.keys;
+      c.matches = d.matches;
+      continue;
+    }
+    const k = overrides[c.id];
+    c.keys = k || undefined;
+    c.matches = k ? (e) => eventKeys(e) === k : undefined;
+  }
+}
+
+async function saveBinding(id: string, keys: string | null) {
+  const next = { ...settings["keyboard.shortcuts"] };
+  if (keys === null || keys === DEFAULT_BINDINGS.get(id)?.keys) delete next[id];
+  else next[id] = keys;
+  await updateSetting("keyboard.shortcuts", next);
+}
+
+/** Éditeur de raccourcis : choisir une commande, puis saisir, retirer ou rétablir son raccourci. */
+export function editKeybindings() {
+  const custom = settings["keyboard.shortcuts"];
+  openPick({
+    placeholder: t("Commande dont changer le raccourci"),
+    items: commands.map((c) => ({
+      id: c.id,
+      label: tTitle(c.title),
+      detail: (c.keys ?? "—") + (c.id in custom ? ` · ${t("personnalisé")}` : ""),
+    })),
+    onAccept: (id) => editBinding(id),
+  });
+}
+
+function editBinding(id: string) {
+  const c = commands.find((x) => x.id === id);
+  if (!c) return;
+  const title = tTitle(c.title);
+  const fallback = DEFAULT_BINDINGS.get(id)?.keys;
+  const items = [{ id: "set", label: t("Saisir un nouveau raccourci…"), detail: c.keys }];
+  if (c.keys) items.push({ id: "remove", label: t("Retirer le raccourci"), detail: c.keys });
+  if (id in settings["keyboard.shortcuts"]) items.push({ id: "reset", label: t("Rétablir le raccourci par défaut"), detail: fallback ?? t("aucun") });
+  openPick({
+    placeholder: title,
+    items,
+    onAccept: async (action) => {
+      if (action === "remove") return saveBinding(id, "");
+      if (action === "reset") return saveBinding(id, null);
+      const keys = await captureKeys(t("Nouveau raccourci pour « {commande} »", { commande: title }));
+      if (!keys) return;
+      if (!isAssignable(keys)) {
+        notifyError(t("{touches} seul ne peut pas servir de raccourci : ajoutez Ctrl ou Alt, ou prenez une touche F1 à F12.", { touches: keys }));
+        return;
+      }
+      const others = conflicts(keys, id, commands.map((x) => ({ id: x.id, keys: x.keys ?? "" })));
+      await saveBinding(id, keys);
+      const names = others.map((o) => `« ${tTitle(commands.find((x) => x.id === o)!.title)} »`).join(", ");
+      notifyInfo(
+        others.length
+          ? t("{touches} attribué à « {commande} ». Il servait aussi à {autres} : le vôtre passe en premier.", { touches: keys, commande: title, autres: names })
+          : t("{touches} attribué à « {commande} ».", { touches: keys, commande: title }),
+      );
+    },
+  });
+}
+
 /** Raccourcis globaux, en phase de capture pour passer avant l'éditeur et le terminal. */
 export function installShortcuts(): () => void {
   const onKey = (e: KeyboardEvent) => {
-    const cmd = commands.find((c) => c.matches?.(e));
+    const capture = keyCapture();
+    if (capture) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        setKeyCapture(null);
+        capture.resolve(null);
+        return;
+      }
+      const keys = eventKeys(e);
+      if (!keys) return;
+      setKeyCapture(null);
+      capture.resolve(keys);
+      return;
+    }
+    // Un raccourci personnalisé passe avant celui, par défaut, d'une autre commande.
+    const cmd = commands.find((c) => overridden.has(c.id) && c.matches?.(e)) ?? commands.find((c) => c.matches?.(e));
     if (!cmd) return;
     e.preventDefault();
     e.stopPropagation();
