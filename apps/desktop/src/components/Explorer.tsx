@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import { compareBase, compareFiles, setCompareBase } from "../lib/compare";
 import { ChevronDown, ChevronRight, FileIcon, FolderIcon } from "./Icons";
 import {
@@ -14,6 +15,7 @@ import {
   revealRequest,
   selected,
   setEditing,
+  setExpandRequest,
   setFilterOpen,
   setMulti,
   setSelected,
@@ -38,6 +40,11 @@ const same = (a: string, b: string) => norm(a).toLowerCase() === norm(b).toLower
 const DRAG_THRESHOLD = 5;
 /** Dossier survolé pendant un glisser-déposer dans l'arbre. */
 const [dropTarget, setDropTarget] = createSignal<string | null>(null);
+/** Éléments glissés et étiquette qui suit le pointeur. */
+const [dragged, setDragged] = createSignal<string[]>([]);
+const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string; ok: boolean } | null>(null);
+/** Survoler un dossier replié pendant ce délai (ms) le déplie. */
+const HOVER_EXPAND_MS = 600;
 
 /** Niveau des problèmes par chemin (1 erreur, 2 avertissement). */
 const problemLevels = createMemo(() => {
@@ -165,6 +172,8 @@ function startDrag(e: PointerEvent, entry: Entry) {
   const x0 = e.clientX;
   const y0 = e.clientY;
   let paths: string[] | null = null;
+  let hoverTimer = 0;
+  let hovered: string | null = null;
   const targetAt = (x: number, y: number) => {
     const hit = document.elementFromPoint(x, y);
     const row = hit?.closest<HTMLElement>(".tree-row[data-path]");
@@ -173,17 +182,39 @@ function startDrag(e: PointerEvent, entry: Entry) {
   };
   const onMove = (ev: PointerEvent) => {
     if (!paths && Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_THRESHOLD) return;
-    paths ??= targetsOf(entry.path);
-    document.body.classList.add("tree-dragging");
+    if (!paths) {
+      paths = targetsOf(entry.path);
+      setDragged(paths);
+      document.body.classList.add("tree-dragging");
+    }
     const dir = targetAt(ev.clientX, ev.clientY);
-    setDropTarget(dir && canDrop(paths, dir) ? dir : null);
+    const ok = !!dir && canDrop(paths, dir);
+    setDropTarget(ok ? dir : null);
+    const what = paths.length > 1 ? t("{n} éléments", { n: paths.length }) : baseName(paths[0]);
+    setGhost({ x: ev.clientX, y: ev.clientY, label: ok ? `${what} → ${baseName(dir!)}` : what, ok });
+    // Un dossier survolé un instant se déplie.
+    if (dir !== hovered) {
+      hovered = dir;
+      clearTimeout(hoverTimer);
+      if (ok && dir) hoverTimer = window.setTimeout(() => setExpandRequest(dir), HOVER_EXPAND_MS);
+    }
+    // Près des bords, l'arbre défile.
+    const tree = document.querySelector<HTMLElement>(".tree");
+    if (tree) {
+      const box = tree.getBoundingClientRect();
+      if (ev.clientY < box.top + 24) tree.scrollTop -= 10;
+      else if (ev.clientY > box.bottom - 24) tree.scrollTop += 10;
+    }
   };
   const onUp = () => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
+    clearTimeout(hoverTimer);
     document.body.classList.remove("tree-dragging");
     const dir = dropTarget();
     setDropTarget(null);
+    setDragged([]);
+    setGhost(null);
     if (!paths) return;
     // Le clic qui suit le relâchement ne doit pas ouvrir l'élément glissé.
     window.addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
@@ -291,6 +322,8 @@ function Node(props: { entry: Entry; depth: number; parent: string; prefix?: str
             active: activePath() === props.entry.path,
             selected: isSelected(),
             "drop-target": !!dropTarget() && same(dropTarget()!, props.entry.path),
+            "drop-inside": !!dropTarget() && !same(dropTarget()!, props.entry.path) && isWithin(props.entry.path, dropTarget()!),
+            "drag-source": dragged().some((p) => same(p, props.entry.path)),
             "has-errors": problem() === 1,
             "has-warnings": problem() === 2,
           }}
@@ -430,6 +463,15 @@ export function Explorer(props: { root: Entry[] }) {
     >
       <Show when={filterOpen()}>
         <FilterBox />
+      </Show>
+      <Show when={ghost()}>
+        {(g) => (
+          <Portal>
+            <div class="tree-ghost" classList={{ invalid: !g().ok }} style={{ left: `${g().x + 14}px`, top: `${g().y + 10}px` }}>
+              {g().label}
+            </div>
+          </Portal>
+        )}
       </Show>
       <Show when={!filterOpen()}>
         <Show when={creatingAtRoot()}>{(kind) => <NameInput initial="" depth={0} dir={kind() === "dir"} />}</Show>

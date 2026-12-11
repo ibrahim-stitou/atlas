@@ -771,6 +771,7 @@ export const en: Record<string, string> = {
   "Explorateur : filtrer les fichiers": "Explorer: Filter Files",
   "Utilisées récemment": "Recently used",
   Autres: "Other",
+  "{n} éléments": "{n} items",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
