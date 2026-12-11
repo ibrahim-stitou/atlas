@@ -8,7 +8,8 @@ import { notifyError } from "./notify";
 import { createStore, produce, reconcile } from "solid-js/store";
 import { configDirs, indentationOf, parseEditorConfig, resolveEditorConfig, type EditorConfigFile, type EditorConfigProps } from "./editorconfigLogic";
 import { message } from "@tauri-apps/plugin-dialog";
-import { Annotation, Compartment, EditorState, type Extension, Facet, type StateEffect, type Text, Transaction, type ChangeSet } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, type Extension, Facet, type StateEffect, type Text, Transaction, type ChangeSet } from "@codemirror/state";
+import { clampPosition, parsePositions, remember } from "./positionsLogic";
 import {
   crosshairCursor,
   drawSelection,
@@ -68,9 +69,46 @@ interface Doc {
   state: EditorState;
   /** Texte tel qu'enregistré sur le disque (fins de ligne normalisées en `\n`). */
   saved: Text;
+  /** Défilement à rétablir quand l'onglet redevient actif. */
+  scroll?: StateEffect<unknown>;
 }
 
 const docs = new Map<string, Doc>();
+
+// ── Position par fichier (curseur et défilement), retrouvée à la réouverture ─
+
+const POSITIONS_KEY = (root: string) => `lumen.positions:${norm(root).toLowerCase()}`;
+
+function savePosition(path: string, v: EditorView) {
+  const root = workspace();
+  if (!root) return;
+  const { anchor, head } = v.state.selection.main;
+  const top = v.lineBlockAtHeight(Math.max(0, v.scrollDOM.scrollTop - v.documentPadding.top)).from;
+  const all = remember(parsePositions(localStorage.getItem(POSITIONS_KEY(root))), norm(path), { anchor, head, top });
+  localStorage.setItem(POSITIONS_KEY(root), JSON.stringify(all));
+}
+
+/** État initial d'un fichier rouvert : curseur et défilement mémorisés, s'il y en a. */
+function initialPosition(path: string, length: number): { selection?: EditorSelection; scroll?: StateEffect<unknown> } {
+  const root = workspace();
+  const saved = root ? parsePositions(localStorage.getItem(POSITIONS_KEY(root)))[norm(path)] : undefined;
+  if (!saved) return {};
+  const pos = clampPosition(saved, length);
+  return { selection: EditorSelection.single(pos.anchor, pos.head), scroll: EditorView.scrollIntoView(pos.top, { y: "start" }) };
+}
+
+/** Document neuf pour `path`, avec la position mémorisée. */
+function newDoc(path: string, text: string): Doc {
+  const doc = normalizeEol(text);
+  const { selection, scroll } = initialPosition(path, doc.length);
+  const state = EditorState.create({ doc, selection, extensions: extensions(path) });
+  return { state, saved: state.doc, scroll };
+}
+
+window.addEventListener("beforeunload", () => {
+  const path = activePath();
+  if (path && view) savePosition(path, view);
+});
 const language = new Compartment();
 const indentation = new Compartment();
 const wrapping = new Compartment();
@@ -355,7 +393,11 @@ export function mountEditor(parent: HTMLElement) {
 function stashActive() {
   const path = activePath();
   const doc = path && docs.get(path);
-  if (doc && view) doc.state = view.state;
+  if (doc && view) {
+    doc.state = view.state;
+    doc.scroll = view.scrollSnapshot();
+    savePosition(path, view);
+  }
 }
 
 function stateOf(path: string): EditorState | null {
@@ -505,8 +547,7 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
       return;
     }
     if (docs.has(path)) return activate(path); // ouvert entre-temps
-    const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions(path) });
-    docs.set(path, { state, saved: state.doc });
+    docs.set(path, newDoc(path, text));
     setTabs(produce((t) => t.push({ path, name: baseName(path), dirty: false, eol: detectEol(text) })));
     applyLanguage(path);
     void loadEditorConfig(path);
@@ -527,6 +568,7 @@ export function activate(path: string) {
   if (!doc || !view) return;
   setActivePath(path);
   view.setState(doc.state);
+  if (doc.scroll) view.dispatch({ effects: doc.scroll });
   trackCursor(doc.state);
   view.focus();
   persistSession();
@@ -538,6 +580,7 @@ export function activate(path: string) {
 function forceClose(path: string) {
   const i = tabs.findIndex((t) => t.path === path);
   if (i < 0) return;
+  if (path === activePath() && view) savePosition(path, view);
   docs.delete(path);
   clearTimeout(autoSaveTimers.get(path));
   autoSaveTimers.delete(path);
@@ -773,8 +816,7 @@ export async function restoreSession(root: string) {
       try {
         const text = await fs.readFile(p);
         if (docs.has(p)) continue;
-        const state = EditorState.create({ doc: normalizeEol(text), extensions: extensions(p) });
-        docs.set(p, { state, saved: state.doc });
+        docs.set(p, newDoc(p, text));
         setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text) })));
         applyLanguage(p);
         void loadEditorConfig(p);
