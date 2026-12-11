@@ -581,6 +581,8 @@ export const en: Record<string, string> = {
   "Verrouillé dans Lumen : cliquer pour déverrouiller": "Locked in Lumen: click to unlock",
   "Lecture seule": "Read-only",
   "verrouiller ou déverrouiller (lecture seule)": "toggle read-only",
+  "{n} ligne(s) copiée(s) en Markdown.": "{n} line(s) copied as Markdown.",
+  "copier pour partager (Markdown avec chemin et lignes)": "copy for sharing (Markdown with path and lines)",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

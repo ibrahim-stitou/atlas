@@ -1,6 +1,7 @@
 // Applique les transformations de `textTransformLogic` à l'éditeur, en une seule étape d'annulation.
 import { EditorSelection, type ChangeSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { shareMarkdown } from "./shareLogic";
 import type { LineTransform } from "./textTransformLogic";
 
 /** Lignes couvertes par chaque sélection (fusionnées) ; tout le fichier si rien n'est sélectionné. */
@@ -50,4 +51,15 @@ export function transformText(v: EditorView, fn: (text: string) => string) {
   });
   v.dispatch(v.state.update(tr, { userEvent: "input.transform" }));
   v.focus();
+}
+
+/** Lignes sélectionnées (la ligne du curseur sans sélection) en Markdown, copiées dans le presse-papiers. */
+export async function copyForSharing(v: EditorView, rel: string): Promise<number> {
+  const { state } = v;
+  const r = state.selection.main;
+  const first = state.doc.lineAt(r.from);
+  const last = state.doc.lineAt(r.to > r.from && state.doc.lineAt(r.to).from === r.to ? r.to - 1 : r.to);
+  const text = state.sliceDoc(first.from, last.to);
+  await navigator.clipboard.writeText(shareMarkdown(rel, first.number, last.number, text));
+  return last.number - first.number + 1;
 }

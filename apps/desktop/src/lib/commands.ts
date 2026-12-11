@@ -1,6 +1,7 @@
 // Toutes les actions de l'IDE : la palette (Ctrl+Shift+P) et les raccourcis lisent cette liste.
 import { openSearchPanel } from "@codemirror/search";
-import { notifyInfo } from "./notify";
+import { notifyError, notifyInfo } from "./notify";
+import { t } from "./i18n";
 import { copyPath, removePath, reveal, selected, startCreate, startRename } from "./explorer";
 import { setDiffTarget, showGitDiff } from "../components/DiffView";
 import { claudeChanges } from "./claude";
@@ -69,7 +70,7 @@ import { askClaude, promptText, toggleFullscreen, toggleZen } from "./ui";
 import { pickFolder, showRecent } from "./project";
 import { switchToPrevious } from "./tabSwitcher";
 import { toggleReadOnly } from "./readOnly";
-import { transformLines, transformText } from "./textTransform";
+import { copyForSharing, transformLines, transformText } from "./textTransform";
 import { joinLines, lower, reverseLines, sortLines, sortLinesDesc, titleCase, uniqueLines, upper } from "./textTransformLogic";
 import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
@@ -255,6 +256,22 @@ export const commands: Command[] = [
   },
   { id: "palette", title: "Afficher toutes les commandes", keys: "Ctrl+Shift+P", matches: (e) => key(e, "p", true), run: () => setPalette(">") },
   { id: "editor.goToLine", title: "Éditeur : aller à la ligne…", keys: "Ctrl+G", matches: (e) => key(e, "g"), run: () => setPalette(":") },
+  {
+    id: "editor.copyForSharing",
+    title: "Éditeur : copier pour partager (Markdown avec chemin et lignes)",
+    keys: "Ctrl+Alt+C",
+    matches: (e) => ctrlAlt(e, "KeyC"),
+    run: () =>
+      withActive((path) =>
+        withView(
+          (v) =>
+            void copyForSharing(v, relativeTo(workspace(), path)).then(
+              (n) => notifyInfo(t("{n} ligne(s) copiée(s) en Markdown.", { n: String(n) })),
+              (e) => notifyError(String(e)),
+            ),
+        ),
+      ),
+  },
   { id: "text.sort", title: "Texte : trier les lignes (croissant)", run: () => withView((v) => transformLines(v, sortLines)) },
   { id: "text.sortDesc", title: "Texte : trier les lignes (décroissant)", run: () => withView((v) => transformLines(v, sortLinesDesc)) },
   { id: "text.unique", title: "Texte : supprimer les lignes en double", run: () => withView((v) => transformLines(v, uniqueLines)) },
