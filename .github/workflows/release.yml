@@ -57,7 +57,18 @@ jobs:
           else
             gh release create "$tag" --repo "$RELEASES_REPO" --draft --title "Lumen $tag" --notes-file .github/release-notes.md
           fi
-          id=$(gh api "repos/$RELEASES_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id")
+          # Un brouillon tout juste créé met quelques secondes à apparaître dans l'API : sans
+          # identifiant, les builds compileraient sans rien envoyer.
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            id=$(gh api "repos/$RELEASES_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id" || true)
+            [ -n "$id" ] && break
+            sleep 3
+          done
+          if [ -z "$id" ]; then
+            echo "::error::Identifiant de la release $tag introuvable dans $RELEASES_REPO."
+            exit 1
+          fi
+          echo "Release $tag : $id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
