@@ -769,6 +769,8 @@ export const en: Record<string, string> = {
   "L'explorateur déplie les dossiers et montre le fichier de l'onglet actif.": "The explorer expands folders and shows the active tab's file.",
   "Explorateur : montrer le fichier actif": "Explorer: Reveal Active File",
   "Explorateur : filtrer les fichiers": "Explorer: Filter Files",
+  "Utilisées récemment": "Recently used",
+  Autres: "Other",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, on, Show, untrack } from "solid-js";
 import { docSymbols, openWorkspaceSymbol, workspaceSymbols } from "../lib/lsp";
 import { commands } from "../lib/commands";
 import { rank, type FuzzyMatch } from "../lib/fuzzy";
@@ -6,8 +6,21 @@ import type { FileItem } from "../lib/ipc";
 import { baseName, norm } from "../lib/paths";
 import { files } from "../lib/project";
 import { palette, pick, setPalette, setPick } from "../lib/ui";
-import { activePath, goToLine, openFile, setError, tabs, workspace } from "../lib/workspace";
-import { tTitle } from "../lib/i18n";
+import { activate, activePath, closeTab, goToLine, openFile, setError, tabs, workspace } from "../lib/workspace";
+import { t, tTitle } from "../lib/i18n";
+import { categoryOf, orderCommands, pushRecent } from "../lib/paletteLogic";
+import { settings } from "../lib/settings";
+
+const RECENT_KEY = "lumen.recentCommands";
+function recentCommands(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+const noteCommand = (id: string) => localStorage.setItem(RECENT_KEY, JSON.stringify(pushRecent(recentCommands(), id)));
 import { recentFiles } from "../lib/tabSwitcher";
 
 interface Row {
@@ -18,6 +31,10 @@ interface Row {
   match?: FuzzyMatch;
   /** Décalage de `match.positions` dans `label` (le nom affiché est la fin du chemin). */
   offset?: number;
+  /** Intertitre affiché au-dessus de la ligne (début d'un groupe). */
+  group?: string;
+  /** Fichier de la ligne (Ctrl+P), pour l'aperçu. */
+  path?: string;
   run: () => void;
 }
 
@@ -73,6 +90,7 @@ export function CommandPalette() {
 
   /** Fermeture sans choix : une liste de choix annule son aperçu. */
   const close = () => {
+    undoPreview();
     const request = pick();
     setPick(null);
     setPalette(null);
@@ -92,11 +110,25 @@ export function CommandPalette() {
       }));
     }
     if (q.startsWith(">")) {
+      const run = (c: (typeof commands)[number]) => () => {
+        noteCommand(c.id);
+        c.run();
+      };
+      // Sans requête : les commandes récentes, puis toutes, groupées par catégorie.
+      if (!q.slice(1).trim()) {
+        let last: string | null = null;
+        return orderCommands(commands, recentCommands()).map(({ item, recent }) => {
+          const group = recent ? t("Utilisées récemment") : categoryOf(tTitle(item.title)) || t("Autres");
+          const row: Row = { label: tTitle(item.title), detail: item.keys, run: run(item), group: group !== last ? group : undefined };
+          last = group;
+          return row;
+        });
+      }
       return rank(commands, q.slice(1), (c) => tTitle(c.title)).map(({ item, match }) => ({
         label: tTitle(item.title),
         detail: item.keys,
         match,
-        run: item.run,
+        run: run(item),
       }));
     }
     if (q.startsWith("@")) {
@@ -138,11 +170,13 @@ export function CommandPalette() {
     const root = workspace()!;
     // Sans requête : les fichiers utilisés récemment (sauf le fichier actif), les onglets, puis le reste.
     const list = index() ?? [];
-    const known = new Set([...list.map((f) => norm(f.path)), ...tabs.map((t) => norm(t.path))]);
-    const recent = recentFiles().filter((p) => p !== activePath() && known.has(norm(p)));
-    const items: FileItem[] = q.trim()
-      ? list
-      : [...recent, ...tabs.map((t) => t.path)].map((p) => ({ path: p, rel: relTo(root, p) })).concat(list);
+    // Lus sans suivi : l'aperçu change le fichier actif et les onglets, la liste ne doit pas bouger sous le curseur.
+    const { recent, open } = untrack(() => {
+      const open = tabs.map((t) => t.path);
+      const known = new Set([...list.map((f) => norm(f.path)), ...open.map(norm)]);
+      return { open, recent: recentFiles().filter((p) => p !== activePath() && known.has(norm(p))) };
+    });
+    const items: FileItem[] = q.trim() ? list : [...recent, ...open].map((p) => ({ path: p, rel: relTo(root, p) })).concat(list);
     const seen = new Set<string>();
     const out: Row[] = [];
     for (const { item, match } of rank(items, q, (f) => f.rel, 80)) {
@@ -154,6 +188,7 @@ export function CommandPalette() {
         detail: item.rel,
         match,
         offset: item.rel.length - name.length,
+        path: item.path,
         run: () => void openFile(item.path),
       });
       if (out.length >= 60) break;
@@ -163,6 +198,41 @@ export function CommandPalette() {
   });
 
   createEffect(on(query, () => setSelected(0), { defer: true }));
+
+  // Aperçu du fichier (Ctrl+P) : parcourir la liste au clavier montre le fichier dans un onglet d'aperçu.
+  let before: string | null = null;
+  let previewed: string | null = null;
+  let navigated = false;
+  createEffect(
+    on(palette, (p) => {
+      if (p === null) return;
+      before = activePath();
+      previewed = null;
+      shown = null;
+      navigated = false;
+    }),
+  );
+  // Ne dépend que de la ligne choisie : l'aperçu change le fichier actif, donc la liste.
+  let shown: string | null = null;
+  createEffect(
+    on(selected, (i) => {
+      const path = untrack(rows)[i]?.path;
+      if (!navigated || !path || path === shown || untrack(pick) || !settings["workbench.editor.previewTabs"]) return;
+      shown = path;
+      const wasOpen = tabs.some((tab) => tab.path === path);
+      void openFile(path, undefined, { preview: true }).then(() => {
+        if (!wasOpen) previewed = path;
+        input?.focus();
+      });
+    }),
+  );
+  /** Annulation : retour à l'onglet d'avant, sans l'aperçu ouvert par la palette. */
+  const undoPreview = () => {
+    const p = previewed;
+    previewed = null;
+    if (p && tabs.find((tab) => tab.path === p)?.preview) void closeTab(p);
+    if (before && navigated && tabs.some((tab) => tab.path === before)) activate(before);
+  };
 
   // Aperçu de l'élément en surbrillance.
   createEffect(
@@ -175,6 +245,9 @@ export function CommandPalette() {
   const accept = (row?: Row) => {
     const r = row ?? rows()[selected()];
     if (!r) return;
+    // Un autre choix que le fichier en aperçu : l'aperçu se ferme.
+    if (previewed && r.path !== previewed && tabs.find((tab) => tab.path === previewed)?.preview) void closeTab(previewed);
+    previewed = null;
     setPick(null);
     setPalette(null);
     r.run();
@@ -183,8 +256,13 @@ export function CommandPalette() {
   const onKey = (e: KeyboardEvent) => {
     const n = rows().length;
     if (e.key === "Escape") close();
-    else if (e.key === "ArrowDown") setSelected((s) => (s + 1) % Math.max(n, 1));
-    else if (e.key === "ArrowUp") setSelected((s) => (s - 1 + n) % Math.max(n, 1));
+    else if (e.key === "ArrowDown") {
+      navigated = true;
+      setSelected((s) => (s + 1) % Math.max(n, 1));
+    } else if (e.key === "ArrowUp") {
+      navigated = true;
+      setSelected((s) => (s - 1 + n) % Math.max(n, 1));
+    }
     else if (e.key === "Enter") accept();
     else return;
     e.preventDefault();
@@ -211,6 +289,9 @@ export function CommandPalette() {
                   onClick={() => accept(row)}
                   ref={(el) => createEffect(() => i() === selected() && el.scrollIntoView({ block: "nearest" }))}
                 >
+                  <Show when={row.group}>
+                    <div class="palette-group">{row.group}</div>
+                  </Show>
                   <span class="palette-label">
                     <Highlight text={row.label} match={row.match} offset={row.offset} />
                   </span>
