@@ -26,6 +26,8 @@ export interface Settings {
   "editor.bracketPairColorization": boolean;
   "editor.stickyScroll": boolean;
   "editor.minimap": boolean;
+  "editor.spellCheck": boolean;
+  "editor.spellCheckLanguages": "fr,en" | "fr" | "en";
   "editor.autoClosingBrackets": boolean;
   "editor.bracketMatching": boolean;
   "editor.folding": boolean;
@@ -120,6 +122,8 @@ export const DEFAULTS: Settings = {
   "editor.bracketPairColorization": true,
   "editor.stickyScroll": true,
   "editor.minimap": false,
+  "editor.spellCheck": true,
+  "editor.spellCheckLanguages": "fr,en",
   "editor.autoClosingBrackets": true,
   "editor.bracketMatching": true,
   "editor.folding": true,
@@ -258,6 +262,7 @@ export function sanitize(raw: unknown): Settings {
   out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
   if (out["workbench.density"] !== "compact") out["workbench.density"] = "normal";
+  if (!["fr,en", "fr", "en"].includes(out["editor.spellCheckLanguages"])) out["editor.spellCheckLanguages"] = "fr,en";
   if (out["window.titleBarStyle"] !== "native") out["window.titleBarStyle"] = "custom";
   out["workbench.statusBar.hidden"] = Array.isArray(out["workbench.statusBar.hidden"])
     ? out["workbench.statusBar.hidden"].filter((id): id is string => typeof id === "string")

@@ -74,6 +74,7 @@ import { toggleReadOnly } from "./readOnly";
 import { compareActiveWith, compareWithClipboard } from "./compare";
 import { setHelpSheet } from "./help";
 import { showPerfReport } from "./perf";
+import { addToProjectDictionary, flaggedAt, ignoreWord, replaceWord, suggestFor } from "./spell";
 import { setStatsOpen } from "../components/ProjectStats";
 import { copyForSharing, transformLines, transformText } from "./textTransform";
 import { joinLines, lower, reverseLines, sortLines, sortLinesDesc, titleCase, uniqueLines, upper } from "./textTransformLogic";
@@ -357,6 +358,12 @@ export const commands: Command[] = [
   { id: "editor.rename", title: "Éditeur : renommer le symbole", keys: "F2 (dans l'éditeur)", run: renameSymbol },
   { id: "editor.codeActions", title: "Éditeur : actions de code / correctifs rapides", keys: "Ctrl+.", run: showCodeActions },
   { id: "editor.symbols", title: "Éditeur : aller au symbole dans le fichier", keys: "Ctrl+Shift+O", matches: (e) => key(e, "o", true), run: showSymbols },
+  { id: "spell.fix", title: "Orthographe : corriger le mot au curseur", run: fixSpelling },
+  {
+    id: "spell.toggle",
+    title: "Orthographe : activer ou désactiver le correcteur",
+    run: () => void updateSetting("editor.spellCheck", !settings["editor.spellCheck"]),
+  },
   { id: "editor.format", title: "Éditeur : formater le document", keys: "Maj+Alt+F", run: formatDocument },
   { id: "view.problems", title: "Affichage : problèmes", keys: "Ctrl+Shift+M", matches: (e) => key(e, "m", true), run: () => showPanel("problems") },
   { id: "view.output", title: "Affichage : sortie", run: () => showPanel("output") },
@@ -605,6 +612,29 @@ export const commands: Command[] = [
   { id: "view.debug", title: "Affichage : débogage", keys: "Ctrl+Shift+D", matches: (e) => key(e, "d", true), run: () => showSidebar("debug") },
   { id: "view.claude", title: "Affichage : afficher/masquer Claude", keys: "Ctrl+Shift+A", matches: (e) => key(e, "a", true), run: () => setClaudeVisible(!claudeVisible()) },
 ];
+
+/** Corrections du mot souligné au curseur, dans la palette. */
+function fixSpelling() {
+  withView((view) => {
+    const w = flaggedAt(view, view.state.selection.main.head);
+    if (!w) return notifyInfo("Aucune faute d'orthographe au curseur.");
+    void suggestFor(w.word).then((items) =>
+      openPick({
+        placeholder: `« ${w.word} »`,
+        items: [
+          ...items.map((s) => ({ id: `=${s}`, label: s })),
+          { id: "add", label: "Ajouter au dictionnaire du projet", detail: ".lumen/dictionary.txt" },
+          { id: "ignore", label: "Ignorer", detail: "jusqu'à la fermeture de Lumen" },
+        ],
+        onAccept: (id) => {
+          if (id === "add") void addToProjectDictionary(w.word);
+          else if (id === "ignore") ignoreWord(w.word);
+          else replaceWord(view, w, id.slice(1));
+        },
+      }),
+    );
+  });
+}
 
 function withActive(fn: (path: string) => void) {
   const p = activePath();

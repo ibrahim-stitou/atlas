@@ -165,6 +165,12 @@ export interface ListeningPort {
   process: string;
 }
 
+export const spell = {
+  /** Mots inconnus des dictionnaires (langues : "fr", "en"). */
+  check: (words: string[], langs: string[]) => invoke<string[]>("spell_check", { words, langs }),
+  suggest: (word: string, langs: string[]) => invoke<string[]>("spell_suggest", { word, langs }),
+};
+
 export const system = {
   memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
   /** Ports TCP en écoute des processus lancés depuis Lumen. */

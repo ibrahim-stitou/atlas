@@ -208,7 +208,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Visionneuses : images, SVG, PDF, CSV en tableau triable, JSON en arbre repliable |
 | ✅ P1 | S | Liste des TODO, FIXME et HACK du projet, cliquables |
 | P1 | M | Dépendances : paquets npm et composer obsolètes ou vulnérables (`outdated`, `audit`), mise à jour depuis la liste |
-| P1 | S | Correcteur orthographique des commentaires et des chaînes (français et anglais), dictionnaire du projet |
+| ✅ P1 | S | Correcteur orthographique des commentaires et des chaînes (français et anglais), dictionnaire du projet |
 | P2 | M | Aperçu web intégré : `localhost` du serveur de dev dans un onglet, rechargé à l'enregistrement |
 | P2 | M | Vue Ports : ports ouverts par les tâches et les conteneurs, ouverture dans le navigateur |
 | P2 | M | Éditeur de snippets utilisateur, par langage, avec aperçu |

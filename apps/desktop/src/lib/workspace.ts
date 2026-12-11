@@ -44,6 +44,8 @@ import { fs } from "./ipc";
 import { loadLanguage } from "./languages";
 import { baseName, norm } from "./paths";
 import { loadSettings, settings, settingsPath } from "./settings";
+import { spellChecker } from "./spell";
+import { spellLanguages } from "./spellLogic";
 import { setSettingsView } from "./ui";
 import { detectEol, type Eol, normalizeEol } from "./text";
 
@@ -219,6 +221,7 @@ function optionsExt(): Extension {
       sticky: settings["editor.stickyScroll"],
       minimap: settings["editor.minimap"],
     }),
+    spellChecker(settings["editor.spellCheck"], spellLanguages(settings["editor.spellCheckLanguages"]), (s) => s.facet(docPath)),
     settings["editor.autoClosingBrackets"] ? closeBrackets() : [],
     settings["editor.bracketMatching"] ? bracketMatching() : [],
     drawSelection({ cursorBlinkRate: settings["editor.cursorBlinking"] ? 1200 : 0 }),
@@ -384,6 +387,8 @@ createRoot(() => {
         settings["editor.bracketPairColorization"],
         settings["editor.stickyScroll"],
         settings["editor.minimap"],
+        settings["editor.spellCheck"],
+        settings["editor.spellCheckLanguages"],
         settings["editor.autoClosingBrackets"],
         settings["editor.bracketMatching"],
         settings["editor.cursorBlinking"],

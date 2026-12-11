@@ -25,6 +25,7 @@ lumen-term.workspace = true
 lumen-git.workspace = true
 lumen-lsp.workspace = true
 dirs.workspace = true
+spellbook = "0.4"
 
 # Mises à jour : uniquement sur bureau (pas de mise à jour intégrée sur mobile).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

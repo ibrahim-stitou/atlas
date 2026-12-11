@@ -1019,3 +1019,15 @@ button.link:hover { text-decoration: underline; }
 .cm-sticky-num { flex: none; text-align: right; padding-right: 14px; box-sizing: border-box; opacity: 0.5; font-variant-numeric: tabular-nums; }
 .cm-sticky-code { padding-left: 6px; }
 .cm-minimap { position: absolute; right: 0; cursor: pointer; border-left: 1px solid var(--border); }
+
+/* Correcteur orthographique : soulignement discret, distinct des erreurs et avertissements. */
+.cm-spell-error {
+  text-decoration: underline wavy color-mix(in srgb, #3dbf73 75%, transparent);
+  text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-skip-ink: none;
+}
+.cm-spell-tip { padding: 6px 8px; max-width: 360px; font-family: var(--font-ui); font-size: 12.5px; }
+.cm-spell-title { color: var(--muted); margin-bottom: 6px; }
+.cm-spell-suggestions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; color: var(--muted); }
+.cm-spell-suggestions button { color: var(--fg-strong); }
+.cm-spell-actions { display: flex; gap: 6px; border-top: 1px solid var(--border); padding-top: 6px; }
+.cm-spell-actions button { background: none; font-size: 12px; color: var(--accent); border-color: transparent; padding: 1px 4px; }

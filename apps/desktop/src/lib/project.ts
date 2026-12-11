@@ -1,5 +1,6 @@
 // Workspace ouvert : arborescence racine, surveillance disque, index de fichiers.
 import { markWorkspaceOpened } from "./perf";
+import { loadProjectWords } from "./spell";
 import { startupNotice } from "./help";
 import { checkOnStartup } from "./updater";
 import { startAccountTracking } from "./claudeAccount";
@@ -93,6 +94,7 @@ export async function openWorkspace(dir: string) {
       void fs.onChanged(notifyChanged);
     }
     await fs.watch(dir).catch((e) => setError(`Surveillance des fichiers indisponible : ${e}`));
+    void loadProjectWords(dir);
     if (tabs.length === 0) await restoreSession(dir);
     markWorkspaceOpened(performance.now() - t0);
   } catch (e) {

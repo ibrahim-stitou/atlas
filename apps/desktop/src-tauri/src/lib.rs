@@ -4,6 +4,7 @@ mod dap;
 mod fs;
 mod git;
 mod lsp;
+mod spell;
 mod system;
 mod terminal;
 mod updates;
@@ -175,6 +176,8 @@ pub fn run() {
             system::memory_usage,
             system::listening_ports,
             system::process_started,
+            spell::spell_check,
+            spell::spell_suggest,
             claude::claude_sessions,
             claude::claude_start,
             claude::claude_send,
