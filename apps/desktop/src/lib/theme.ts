@@ -118,3 +118,4 @@ function applyUi(theme: ColorTheme) {
 }
 
 createRoot(() => createEffect(() => applyUi(current())));
+createRoot(() => createEffect(() => (document.documentElement.dataset.density = settings["workbench.density"])));

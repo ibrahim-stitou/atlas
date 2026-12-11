@@ -199,6 +199,8 @@ const fontSizeExt = (): Extension =>
     ".cm-scroller": {
       fontSize: `${settings["editor.fontSize"]}px`,
       lineHeight: String(settings["editor.lineHeight"]),
+      fontVariantLigatures: settings["editor.fontLigatures"] ? "normal" : "none",
+      fontFeatureSettings: settings["editor.fontLigatures"] ? '"liga" 1, "calt" 1' : '"liga" 0, "calt" 0',
       ...(settings["editor.fontFamily"].trim() ? { fontFamily: `${settings["editor.fontFamily"]}, var(--font-code)` } : {}),
     },
   });
@@ -366,6 +368,7 @@ createRoot(() => {
         settings["editor.fontSize"],
         settings["editor.fontFamily"],
         settings["editor.lineHeight"],
+        settings["editor.fontLigatures"],
         settings["editor.lineNumbers"],
         settings["editor.folding"],
         settings["editor.highlightActiveLine"],

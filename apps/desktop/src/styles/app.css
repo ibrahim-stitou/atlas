@@ -911,3 +911,18 @@ button.link:hover { text-decoration: underline; }
 .stats-file { display: flex; gap: 8px; width: 100%; justify-content: space-between; background: none; border: none; padding: 2px 4px; color: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
 .stats-file:hover { background: var(--bg-hover); }
 .stats-file > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Densité compacte */
+:root[data-density="compact"] .app { grid-template-rows: 1fr 22px; }
+:root[data-density="compact"] .app.zen { grid-template-rows: 1fr 0; }
+:root[data-density="compact"] .activity-item { height: 36px; }
+:root[data-density="compact"] .tree-row { padding-top: 0; padding-bottom: 0; }
+:root[data-density="compact"] .tabs { min-height: 28px; }
+:root[data-density="compact"] .sidebar-header { padding: 5px 8px; }
+:root[data-density="compact"] .panel-tabs { min-height: 26px; }
+:root[data-density="compact"] .terminal-tabs { min-height: 24px; }
+:root[data-density="compact"] .outline-item,
+:root[data-density="compact"] .hier-item,
+:root[data-density="compact"] .scm-file { height: 20px; }
+:root[data-density="compact"] .breadcrumbs { min-height: 20px; padding-top: 1px; padding-bottom: 1px; }
+:root[data-density="compact"] .statusbar { gap: 12px; }

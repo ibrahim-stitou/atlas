@@ -48,6 +48,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "enum", options: [{ value: "fr", label: "Français" }, { value: "en", label: "English" }] },
   },
   {
+    key: "workbench.density",
+    category: "appearance",
+    label: "Densité",
+    description: "Compacte : lignes de l'explorateur, onglets, barre d'activité et barre d'état plus serrés.",
+    control: { type: "enum", options: [{ value: "normal", label: "Normale" }, { value: "compact", label: "Compacte" }] },
+  },
+  {
     key: "workbench.colorTheme",
     category: "appearance",
     label: "Thème de couleur",
@@ -96,6 +103,13 @@ export const SCHEMA: SettingSpec[] = [
     label: "Hauteur de ligne",
     description: "Multiple de la taille du texte (1 à 3).",
     control: { type: "number", min: 1, max: 3, step: 0.1 },
+  },
+  {
+    key: "editor.fontLigatures",
+    category: "editor",
+    label: "Ligatures",
+    description: "Combine certains symboles (=>, !==, <=…) si la police le permet (Fira Code, Cascadia Code, JetBrains Mono…).",
+    control: bool,
   },
   {
     key: "editor.tabSize",

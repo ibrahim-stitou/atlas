@@ -12,6 +12,8 @@ export interface Settings {
   "editor.fontFamily": string;
   /** Hauteur de ligne, multiple de la taille du texte. */
   "editor.lineHeight": number;
+  "editor.fontLigatures": boolean;
+  "workbench.density": "normal" | "compact";
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
   "editor.lineNumbers": boolean;
@@ -98,6 +100,8 @@ export const DEFAULTS: Settings = {
   "editor.fontSize": 13,
   "editor.fontFamily": "",
   "editor.lineHeight": 1.5,
+  "editor.fontLigatures": false,
+  "workbench.density": "normal",
   "editor.tabSize": 2,
   "editor.wordWrap": false,
   "editor.lineNumbers": true,
@@ -240,6 +244,7 @@ export function sanitize(raw: unknown): Settings {
   out["claude.monthlyBudget"] = Math.max(out["claude.monthlyBudget"], 0);
   out["editor.inlineSuggestDelay"] = Math.min(Math.max(Math.round(out["editor.inlineSuggestDelay"]), 150), 3000);
   out["editor.lineHeight"] = Math.min(Math.max(out["editor.lineHeight"], 1), 3);
+  if (out["workbench.density"] !== "compact") out["workbench.density"] = "normal";
   out["files.autoSaveDelay"] = Math.min(Math.max(Math.round(out["files.autoSaveDelay"]), 100), 60_000);
   out["files.localHistoryMax"] = Math.min(Math.max(Math.round(out["files.localHistoryMax"]), 1), 500);
   out["lsp.servers"] = sanitizeServers(input["lsp.servers"]);

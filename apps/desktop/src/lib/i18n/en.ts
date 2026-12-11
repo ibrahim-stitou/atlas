@@ -613,6 +613,12 @@ export const en: Record<string, string> = {
   "Notifications (Ne pas déranger)": "Notifications (Do not disturb)",
   "ne pas déranger (activer ou désactiver)": "toggle do not disturb",
   "réafficher les messages masqués": "show hidden messages again",
+  "Ligatures": "Ligatures",
+  "Combine certains symboles (=>, !==, <=…) si la police le permet (Fira Code, Cascadia Code, JetBrains Mono…).": "Combines some symbols (=>, !==, <=…) when the font supports it (Fira Code, Cascadia Code, JetBrains Mono…).",
+  "Densité": "Density",
+  "Compacte : lignes de l'explorateur, onglets, barre d'activité et barre d'état plus serrés.": "Compact: tighter explorer rows, tabs, activity bar and status bar.",
+  "Normale": "Normal",
+  "Compacte": "Compact",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
