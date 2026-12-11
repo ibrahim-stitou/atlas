@@ -26,6 +26,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 - **O — Interface, finitions** : section 13.
 - **P — Outils d'un IDE mature** : section 14.
 - **Q — Claude avancé** : section 17.
+- **R — Après la 0.1.0** : section 18, petits éléments à fort effet d'abord.
 
 ---
 
@@ -254,3 +255,22 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P1 | S | Commandes `/` et skills du projet proposés à la saisie dans le panneau |
 | ✅ P1 | S | Édition de `CLAUDE.md` et de la mémoire du projet depuis le panneau |
 | P2 | M | Sous-agents visibles : arbre des agents lancés, leur sortie repliable |
+
+## 18. Après la 0.1.0
+
+Observations faites en publiant et en testant la 0.1.0, et manques relevés à l'usage quotidien.
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | S | Titre de la fenêtre : fichier actif, projet et indicateur « modifié » (barre des tâches, Alt+Tab) |
+| P1 | S | Ctrl+Tab : passer d'un onglet à l'autre dans l'ordre d'utilisation, liste affichée tant que Ctrl est maintenu |
+| P1 | S | Transformations de texte : trier les lignes, supprimer les doublons, majuscules, minuscules, casse de titre, joindre les lignes |
+| P1 | S | Ctrl+P sans saisie : fichiers ouverts récemment en tête |
+| P1 | S | Position du curseur et du défilement retrouvée par fichier à la réouverture (session, onglet rouvert) |
+| P1 | S | « Lumen : signaler un problème » : ticket GitHub prérempli sur le dépôt public (version, système, extrait du journal), rien n'est envoyé sans validation |
+| P1 | S | Historique local des fichiers déplacé hors du dossier d'installation (`%LOCALAPPDATA%\Lumen` est aussi celui de l'installeur NSIS), avec migration automatique |
+| P1 | M | Tests de bout en bout : scénarios d'édition, de recherche, de Git et du panneau Claude (avec un faux `claude`), puis macOS et Linux via WebDriver |
+| P2 | S | Canal de mises à jour « préversions » dans les paramètres |
+| P2 | S | Fichier en lecture seule : verrou dans la barre d'état, bascule, avertissement avant de modifier un fichier protégé |
+| P2 | S | Copier pour partager : sélection en Markdown (chemin, numéros de ligne, bloc de code du bon langage) |
+| P2 | M | Statistiques du projet : lignes par langage, plus gros fichiers, fichiers les plus modifiés (Git) |
