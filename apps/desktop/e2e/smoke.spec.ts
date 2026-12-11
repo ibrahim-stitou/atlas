@@ -49,7 +49,9 @@ test("panneau du bas à onglets", async ({ lumen: { page } }) => {
   await page.keyboard.press("Control+Shift+M");
   await expect(panel).toBeVisible();
   await expect(page.locator(".panel-tab.active")).toContainText("Problèmes");
-  await expect(page.locator(".problems-view")).toBeVisible();
+  await expect(page.locator(".problems-view:not(.todo-view)")).toBeVisible();
+  await page.locator(".panel-tab", { hasText: "TODO" }).click();
+  await expect(page.locator(".todo-view")).toBeVisible();
   await page.locator(".panel-tab", { hasText: "Sortie" }).click();
   await expect(page.locator(".output-view").first()).toBeVisible();
   // Ctrl+J masque puis rouvre le dernier onglet affiché.
