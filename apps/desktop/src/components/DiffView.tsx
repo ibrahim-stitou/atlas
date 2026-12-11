@@ -28,7 +28,11 @@ export type DiffSpec =
   | { kind: "history"; path: string; id: string; label: string }
   | { kind: "revs"; path: string; rel: string; oldRel?: string; a: string | null; b: string | null; label: string }
   | { kind: "stage"; path: string }
-  | { kind: "unstage"; path: string };
+  | { kind: "unstage"; path: string }
+  /** Deux fichiers quelconques : `left` à gauche, `path` à droite. */
+  | { kind: "files"; path: string; left: string }
+  /** Presse-papiers à gauche, fichier à droite. */
+  | { kind: "clipboard"; path: string; text: string };
 
 /** Diff affiché, ou null. */
 export const [diffTarget, setDiffTarget] = createSignal<DiffSpec | null>(null);
@@ -44,6 +48,8 @@ const LABELS = {
   revs: "",
   stage: "Index ↔ arbre de travail",
   unstage: "HEAD ↔ index",
+  files: "",
+  clipboard: "Presse-papiers ↔ fichier",
 };
 
 /** Ouvre le fichier et remplace son contenu par `text`, en une modification annulable. */
@@ -96,6 +102,11 @@ export function DiffView() {
       const head = await git.showText(root, "HEAD", rel).catch(() => null);
       return { a: head, b: index ?? "", raw: index ?? "" };
     }
+    if (spec.kind === "files") {
+      const [a, b] = await Promise.all([fileText(spec.left).catch(() => ""), fileText(spec.path).catch(() => "")]);
+      return { a, b };
+    }
+    if (spec.kind === "clipboard") return { a: spec.text, b: await fileText(spec.path).catch(() => "") };
     if (spec.kind === "proposed") {
       const p = await proposal(spec.request);
       return p && { a: p.before, b: p.after };
@@ -207,6 +218,8 @@ export function DiffView() {
         const n = view.chunks.length;
         const blocks = `${n} bloc${n > 1 ? "s" : ""} modifié${n > 1 ? "s" : ""}`;
         if (spec.kind === "history") return setStats(`version ${spec.label} ↔ maintenant · ${n ? blocks : "identique"}`);
+        if (spec.kind === "files") return setStats(`${baseName(spec.left)} ↔ ${baseName(spec.path)} · ${n ? blocks : "identiques"}`);
+        if (spec.kind === "clipboard") return setStats(n ? blocks : "identiques");
         if (spec.kind === "revs") return setStats(`${spec.label} · ${texts.a === null ? "ajouté" : spec.b === null ? "supprimé" : blocks}`);
         setStats(texts.a === null ? "nouveau fichier" : dirty ? `${blocks} · enregistrez l'onglet pour annuler par bloc` : blocks);
       } catch (e) {

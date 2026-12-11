@@ -147,7 +147,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P1 | S | `.editorconfig` |
 | P1 | M | Encodages (UTF-16, Latin-1) : détection, réouverture et enregistrement dans un autre encodage |
 | P1 | M | Gros fichiers (plus de 10 Mo) : ouverture dégradée, sans coloration |
-| P2 | S | Comparer deux fichiers quelconques, ou avec le presse-papiers |
+| ✅ P2 | S | Comparer deux fichiers quelconques, ou avec le presse-papiers |
 
 ## 10. Plateforme et distribution
 

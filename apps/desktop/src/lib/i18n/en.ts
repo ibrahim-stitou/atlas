@@ -636,6 +636,11 @@ export const en: Record<string, string> = {
   "Travaux en cours": "Work in progress",
   "Tâche": "Task",
   "Installation…": "Installing…",
+  "Ouvrez un fichier à comparer.": "Open a file to compare.",
+  "Comparer {name} avec…": "Compare {name} with…",
+  "Presse-papiers illisible : {error}": "Cannot read the clipboard: {error}",
+  "comparer le fichier actif avec…": "compare active file with…",
+  "comparer le fichier actif avec le presse-papiers": "compare active file with clipboard",
   // Onglet TODO
   "Filtrer (texte, fichier)": "Filter (text, file)",
   "Relancer la recherche": "Search again",
