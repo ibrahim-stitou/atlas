@@ -1,4 +1,4 @@
-import { onCleanup, onMount, Show } from "solid-js";
+import { createEffect, onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ActivityBar } from "./components/ActivityBar";
 import { ClaudePanel } from "./components/ClaudePanel";
@@ -46,10 +46,20 @@ import {
   sidebarWidth,
   zen,
 } from "./lib/ui";
-import { confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
+import { activePath, confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
+import { windowTitle } from "./lib/windowTitleLogic";
 
 export function App() {
   let editorHost!: HTMLDivElement;
+
+  // Titre de la fenêtre (barre des tâches, Alt+Tab) : fichier actif, projet, modifications.
+  createEffect(() => {
+    const path = activePath();
+    const dirty = tabs.find((t) => t.path === path)?.dirty ?? false;
+    const title = windowTitle(path, workspace(), dirty);
+    document.title = title;
+    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => {});
+  });
 
   onMount(() => {
     onCleanup(mountEditor(editorHost));
