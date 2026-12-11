@@ -69,6 +69,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - Terminaux en onglets et découpés, profils PowerShell, Git Bash, WSL, cmd
 - Tâches npm, composer, cargo, artisan et `docker compose` détectées automatiquement
 - Explorateur de tests (pytest, PHPUnit/Pest, vitest/jest, cargo test), couverture dans la marge
+- Panneau du bas à onglets : **Terminal**, **Problèmes** (filtres par gravité, texte et fichier actif, « Corriger avec Claude »), **Sortie** des serveurs de langage, **Console de débogage**
 
 ### 🎨 Une interface soignée
 - Thèmes (sombre, clair, contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized) et thèmes d'icônes
@@ -94,7 +95,8 @@ Lumen se met ensuite à jour tout seul : la nouvelle version est téléchargée 
 > [!NOTE]
 > Les installeurs ne sont pas encore signés. Au premier lancement :
 > - **Windows** : si SmartScreen s'affiche, cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
-> - **macOS** : ouvrez *Réglages système → Confidentialité et sécurité* et cliquez sur *Ouvrir quand même*.
+> - **macOS** : faites un clic droit sur Lumen dans *Applications*, puis *Ouvrir*. Si macOS indique que l'app « est endommagée »,
+>   lancez `xattr -cr /Applications/Lumen.app` dans le Terminal, puis rouvrez-la.
 
 ### Premiers pas
 1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude de Lumen (bouton **Compte**).
@@ -111,41 +113,57 @@ ni dans les journaux, et seulement transmis au processus `claude` en variable d'
 
 ## Développement
 
+> Ce dépôt est **privé** : il contient le code source. Les installeurs sont publiés dans le dépôt public
+> [lumen-releases](https://github.com/ibrahim-stitou/lumen-releases).
+
 Prérequis : Node ≥ 20, pnpm, Rust stable (MSVC sous Windows), [Claude Code](https://code.claude.com).
 
 ```bash
 pnpm install
-pnpm dev        # lance l'application en mode développement
-pnpm build      # construit les installeurs de votre système
-cargo test      # tests du cœur Rust
-pnpm test       # tests de l'interface
+pnpm dev                    # lance l'application en mode développement
+pnpm build                  # construit les installeurs de votre système
+pnpm test                   # tests de l'interface (Vitest)
+cargo test --workspace      # tests du cœur Rust
 ```
+
+### Documentation technique
+
+| Document | Contenu |
+|---|---|
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | installation, commandes, où mettre quoi, tests unitaires et de bout en bout, CI, conventions, dépannage |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | vue d'ensemble, carte du code Rust et interface, données, processus enfants, intégration Claude Code, sécurité |
+| [docs/RELEASING.md](docs/RELEASING.md) | publier une version, workflow de release, secrets, mises à jour automatiques, signature |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | grandes étapes du projet |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | backlog détaillé, priorités et état d'avancement |
 
 ### Publier une version
 
-Les installeurs Windows et macOS sont construits par GitHub Actions ([release.yml](.github/workflows/release.yml)).
-Mettez à jour la version dans `apps/desktop/src-tauri/tauri.conf.json`, puis :
+Montez la version dans `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`, puis poussez un tag :
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-Une release en brouillon est créée avec les installeurs. Relisez-la, puis publiez-la.
+GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans
+[lumen-releases](https://github.com/ibrahim-stitou/lumen-releases/releases). Les installations existantes
+proposent ensuite la mise à jour. Détails et dépannage : [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Structure
 
 ```
-apps/desktop/          application Tauri (interface SolidJS + src-tauri)
-crates/lumen-core/     système de fichiers, recherche (ripgrep), surveillance du disque
-crates/lumen-claude/   pilotage du CLI Claude Code, lecture des sessions
+apps/desktop/
+  src/                 interface SolidJS (components/, lib/, styles)
+  src-tauri/           application Tauri : commandes Rust, configuration, icônes
+  e2e/                 tests de bout en bout Playwright
+crates/lumen-core/     système de fichiers, recherche (ripgrep), surveillance du disque, historique local
+crates/lumen-claude/   pilotage du CLI Claude Code, sessions, identifiants, MCP
 crates/lumen-term/     terminal intégré (pseudo-terminal natif)
-crates/lumen-lsp/      transport des serveurs de langage
-crates/lumen-git/      Git et GitHub
-docs/                  architecture, feuille de route, backlog
+crates/lumen-lsp/      catalogue et installation des serveurs de langage
+crates/lumen-git/      Git et GitHub (CLI git et gh)
+docs/                  documentation technique, feuille de route, backlog
+.github/workflows/     CI (ci.yml) et publication (release.yml)
 ```
-
-Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md) · Backlog détaillé : [docs/BACKLOG.md](docs/BACKLOG.md)
 
 ---
 

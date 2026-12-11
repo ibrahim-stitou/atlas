@@ -548,6 +548,9 @@ export const en: Record<string, string> = {
   "démarrage…": "starting…",
   // Mises à jour automatiques
   "rechercher des mises à jour": "check for updates",
+  "à propos": "about",
+  "Rechercher des mises à jour": "Check for updates",
+  "Copier les informations": "Copy details",
   "Mises à jour automatiques": "Automatic updates",
   "Au démarrage, cherche une nouvelle version de Lumen et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.": "On startup, looks for a new version of Lumen and downloads it in the background; you choose when to restart to install it.",
   "Recherche de mise à jour déjà en cours…": "Already checking for updates…",

@@ -2,6 +2,7 @@
 // (ibrahim-stitou/lumen-releases), télécharge l'installeur signé en arrière-plan, puis propose
 // « Redémarrer pour mettre à jour ». La signature est vérifiée par le plugin avec la clé
 // publique de tauri.conf.json : un fichier modifié est refusé.
+import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { t } from "./i18n";
@@ -69,4 +70,24 @@ async function installAndRestart(update: Update) {
   } catch (e) {
     notifyError(t("La mise à jour a échoué : {error}", { error: String(e) }));
   }
+}
+
+/** Version de Lumen et de son environnement, à joindre à un signalement de problème. */
+export async function aboutText(): Promise<string> {
+  const [version, tauri] = await Promise.all([getVersion(), getTauriVersion()]);
+  return `Lumen ${version} · Tauri ${tauri} · ${navigator.userAgent}`;
+}
+
+/** Affiche la version de Lumen, avec de quoi la copier ou rechercher une mise à jour. */
+export async function showAbout() {
+  const text = await aboutText();
+  const version = await getVersion();
+  notify(t("Lumen {version}", { version }), {
+    kind: "info",
+    timeout: 20_000,
+    actions: [
+      { label: t("Copier les informations"), run: () => void navigator.clipboard.writeText(text) },
+      { label: t("Rechercher des mises à jour"), run: () => void checkForUpdates() },
+    ],
+  });
 }
