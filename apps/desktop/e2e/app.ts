@@ -51,6 +51,12 @@ function diagnostics(child: ChildProcess | undefined, profile: string | undefine
     run('tasklist /fo csv /nh /fi "IMAGENAME eq msedgewebview2.exe"').split("\n").slice(0, 5).join("\n"),
     run('tasklist /fo csv /nh /fi "IMAGENAME eq lumen-desktop.exe"'),
     listening.join("\n") || "aucun port 93xx en écoute",
+    // Le port est-il passé au processus principal de WebView2, ou une stratégie le bloque-t-elle ?
+    run(
+      `powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"name='msedgewebview2.exe'\\" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.CommandLine }"`,
+    ),
+    run("reg query HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge /s"),
+    run("reg query HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2 /s"),
     `profil :\n${profile ? tree(profile, 2).slice(0, 40).join("\n") : "-"}`,
   ].join("\n");
 }
