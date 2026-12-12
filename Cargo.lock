@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-claude"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dirs 6.0.0",
  "keyring",
@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "grep-matcher",
  "grep-regex",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "atlas-claude",
  "atlas-core",
@@ -276,7 +276,7 @@ dependencies = [
 
 [[package]]
 name = "atlas-git"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tempfile",
@@ -285,14 +285,14 @@ dependencies = [
 
 [[package]]
 name = "atlas-lsp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "atlas-term"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "portable-pty",
  "serde",

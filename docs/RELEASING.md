@@ -1,6 +1,6 @@
 # Publier une version
 
-Le code source d'Atlas est dans ce dépôt **privé** ; les installeurs sont publiés dans le dépôt **public**
+Le code source d'Atlas est dans ce dépôt **public** (licence GPL-3.0) ; les installeurs sont publiés dans le dépôt **public**
 [`ibrahim-stitou/atlas-releases`](https://github.com/ibrahim-stitou/atlas-releases). Les utilisateurs téléchargent
 depuis le dépôt public, et l'application installée y consulte `latest.json` pour se mettre à jour.
 
