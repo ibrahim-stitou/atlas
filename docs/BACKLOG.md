@@ -27,6 +27,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 - **P — Outils d'un IDE mature** : section 14.
 - **Q — Claude avancé** : section 17.
 - **R — Après la 0.1.0** : section 18, petits éléments à fort effet d'abord.
+- **S — Agents supervisés** : section 19, dans l'ordre du tableau (worktrees, lot de changements, vérification d'abord).
 
 ---
 
@@ -274,3 +275,23 @@ Observations faites en publiant et en testant la 0.1.0, et manques relevés à l
 | ✅ P2 | S | Fichier en lecture seule : verrou dans la barre d'état, bascule, avertissement avant de modifier un fichier protégé |
 | ✅ P2 | S | Copier pour partager : sélection en Markdown (chemin, numéros de ligne, bloc de code du bon langage) |
 | ✅ P2 | M | Statistiques du projet : lignes par langage, plus gros fichiers, fichiers les plus modifiés (Git) |
+
+## 19. Agents supervisés
+
+Positionnement : l'IDE où l'on lance, encadre, vérifie et valide le travail de plusieurs agents Claude Code.
+Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà les vérifications, n'appliquez que ce que vous avez approuvé ».
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | L | **Agents en parallèle isolés** : chaque tâche a son processus Claude Code dans son propre worktree Git (branche `lumen/tache-…`), la copie de travail n'est jamais touchée ; file d'attente avec un nombre maximum d'agents simultanés (limites d'usage de l'abonnement) ; place disque (store pnpm, liens), ports des serveurs de dev séparés |
+| P1 | M | **Tableau des tâches** : état de chaque agent (en cours, attend un accord, vérification, prêt à relire, échec), coût, durée, fichiers touchés ; ouvrir la conversation, arrêter, relancer |
+| P1 | L | **Lot de changements à valider avant application** : diff fichier par fichier comme une pull request locale, explication de Claude par morceau, accepter ou rejeter chaque morceau, commentaire sur une ligne renvoyé à l'agent, « Appliquer » reporte les morceaux acceptés dans la copie de travail ; conflits via l'éditeur de fusion |
+| P1 | M | **Vérification automatique avant relecture** : `.lumen/checks.json` (typecheck, tests, lint, build) lancé dans le worktree quand l'agent a fini ; échec renvoyé à l'agent (3 essais au plus) ; badge « Vérifié » sur le lot |
+| P1 | M | **Lancer plusieurs tâches d'un coup** : depuis une sélection de problèmes, TODO ou tests en échec (un agent par élément ou par groupe) ; depuis une issue GitHub (PR en brouillon à la fin) |
+| P2 | M | Déclencheurs : CI en échec (logs récupérés, correctif proposé), test qui casse, tâche planifiée (dépendances la nuit) |
+| P2 | S | Modèles de tâches partagés par l'équipe dans `.lumen/recipes/` |
+| P1 | M | **Le plan d'abord** : plan de Claude (mode plan) présenté en étapes modifiables (réordonner, supprimer, préciser), exécution seulement après approbation, progression liée à la liste de tâches |
+| P1 | M | Politique d'autorisations par projet, lisible et partagée (lecture libre, écriture dans certains dossiers, `git push` / publication / réseau sur demande, secrets interdits), appliquée par les permissions et les hooks de Claude Code |
+| P1 | M | Journal d'audit de chaque action des agents (commande, fichier lu ou écrit), consultable et exportable |
+| P2 | S | Budget par tâche (montant ou durée) et choix du modèle selon la tâche (rapide pour les petites corrections, le plus puissant pour planifier) |
+| P2 | M | Chronologie des outils appelés par un agent, avec l'arbre des sous-agents (voir section 17) |
