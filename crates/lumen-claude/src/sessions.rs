@@ -255,8 +255,8 @@ mod tests {
     #[test]
     fn encodes_project_dir_like_claude_code() {
         assert_eq!(
-            project_dir_name(Path::new(r"C:\Users\lenovo")),
-            "C--Users-lenovo"
+            project_dir_name(Path::new(r"C:\Users\alice")),
+            "C--Users-alice"
         );
         assert_eq!(
             project_dir_name(Path::new("/home/me/my_app")),

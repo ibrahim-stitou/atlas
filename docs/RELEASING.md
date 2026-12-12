@@ -51,7 +51,7 @@ d'où les trois machines.
 
 ## Secrets du dépôt
 
-Dans *Settings → Secrets and variables → Actions* du dépôt privé :
+Dans *Settings → Secrets and variables → Actions* du dépôt du code source :
 
 | Secret | Contenu | Utilisé par |
 |---|---|---|

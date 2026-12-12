@@ -16,6 +16,7 @@ dans une application native rapide, avec Claude intégré au cœur de l'éditeur
 ![Rust](https://img.shields.io/badge/Rust-natif-CE422B?logo=rust&logoColor=white)
 ![SolidJS](https://img.shields.io/badge/SolidJS-CodeMirror%206-2C4F7C?logo=solid&logoColor=white)
 ![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
+[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
 <a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo de Lumen : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
 
@@ -133,8 +134,9 @@ ni dans les journaux, et seulement transmis au processus `claude` en variable d'
 
 ## Développement
 
-> Ce dépôt est **privé** : il contient le code source. Les installeurs sont publiés dans le dépôt public
-> [lumen-releases](https://github.com/ibrahim-stitou/lumen-releases).
+> Ce dépôt contient le code source. Les installeurs et les mises à jour sont publiés dans
+> [lumen-releases](https://github.com/ibrahim-stitou/lumen-releases). Les contributions sont bienvenues :
+> voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Prérequis : Node ≥ 20, pnpm, Rust stable (MSVC sous Windows), [Claude Code](https://code.claude.com).
 
@@ -184,6 +186,18 @@ crates/lumen-git/      Git et GitHub (CLI git et gh)
 docs/                  documentation technique, feuille de route, backlog
 .github/workflows/     CI (ci.yml) et publication (release.yml)
 ```
+
+## Licence
+
+Lumen est un logiciel libre, distribué sous licence [GNU GPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser,
+l'étudier, le modifier et le redistribuer, à condition que les versions modifiées que vous distribuez restent
+sous la même licence, avec leur code source.
+
+Les dictionnaires orthographiques fournis gardent leur propre licence : MPL 2.0 pour le français (Dicollecte),
+licence de SCOWL pour l'anglais (voir `apps/desktop/src-tauri/dictionaries/`).
+
+Les mises à jour officielles sont signées par la clé de l'auteur : une version modifiée ne peut pas se faire
+passer pour une mise à jour de Lumen.
 
 ---
 
