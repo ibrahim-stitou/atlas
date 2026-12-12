@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="Logo Lumen" width="112" />
+<img src="docs/assets/logo.png" alt="Logo Atlas" width="112" />
 
-# Lumen
+# Atlas
 
 **L'IDE léger et natif, pensé pour coder avec Claude.**
 
 Tout ce qu'on attend d'un IDE (LSP, terminal, Git, tests, débogage),
 dans une application native rapide, avec Claude intégré au cœur de l'éditeur.
 
-[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)
-[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)
+[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
+[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
 
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-natif-CE422B?logo=rust&logoColor=white)
@@ -18,7 +18,7 @@ dans une application native rapide, avec Claude intégré au cœur de l'éditeur
 ![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo de Lumen : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
+<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo d'Atlas : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
 
 <sub>▶ <a href="docs/assets/demo.mp4">Voir la démo en vidéo (MP4, 55 s)</a></sub>
 
@@ -26,13 +26,13 @@ dans une application native rapide, avec Claude intégré au cœur de l'éditeur
 
 ---
 
-## Pourquoi Lumen
+## Pourquoi Atlas
 
-Les IDE modernes embarquent un navigateur complet et un moteur Node.js. Lumen fait le choix inverse :
+Les IDE modernes embarquent un navigateur complet et un moteur Node.js. Atlas fait le choix inverse :
 un cœur **Rust**, la **WebView du système** et une interface **SolidJS** sans DOM virtuel.
 Résultat : une application qui démarre vite, consomme peu, et laisse la place à ce qui compte, votre code et Claude.
 
-| | IDE Electron classique | **Lumen** |
+| | IDE Electron classique | **Atlas** |
 |---|---|---|
 | Moteur de rendu | Chromium embarqué | WebView du système (WebView2 / WebKit) |
 | Cœur | Node.js | **Rust natif** |
@@ -42,7 +42,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 ## En images
 
 <div align="center">
-<img src="docs/assets/screenshot-claude.png" alt="Lumen : l'éditeur et le panneau Claude, qui vient d'ajouter une méthode et son test" width="900" />
+<img src="docs/assets/screenshot-claude.png" alt="Atlas : l'éditeur et le panneau Claude, qui vient d'ajouter une méthode et son test" width="900" />
 <br /><sub><b>Claude travaille dans votre projet</b> : lecture, modifications et tests visibles pas à pas, à côté du code.</sub>
 </div>
 
@@ -98,44 +98,44 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - Interface en **français** ou en **anglais**, changement sans redémarrage
 
 <div align="center">
-<img src="docs/assets/screenshot-welcome.png" alt="Écran d'accueil de Lumen" width="900" />
+<img src="docs/assets/screenshot-welcome.png" alt="Écran d'accueil d'Atlas" width="900" />
 </div>
 
 ## Installation
 
-Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/lumen-releases/releases/latest)**.
+Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)**.
 
 | Système | Fichier | Configuration requise |
 |---|---|---|
-| **Windows** | `Lumen_x.y.z_x64-setup.exe` (recommandé) ou `.msi` | Windows 10 ou 11, 64 bits |
-| **macOS** | `Lumen_x.y.z_universal.dmg` | macOS 11 Big Sur ou plus récent, Apple Silicon ou Intel |
+| **Windows** | `Atlas_x.y.z_x64-setup.exe` (recommandé) ou `.msi` | Windows 10 ou 11, 64 bits |
+| **macOS** | `Atlas_x.y.z_universal.dmg` | macOS 11 Big Sur ou plus récent, Apple Silicon ou Intel |
 | **Linux** | `.AppImage`, `.deb` ou `.rpm` | x86_64, WebKitGTK 4.1 (Ubuntu 22.04 ou plus récent) |
 
-Lumen se met ensuite à jour tout seul : la nouvelle version est téléchargée en arrière-plan, puis une notification propose **Redémarrer pour mettre à jour** (désactivable dans Paramètres → Fenêtre).
+Atlas se met ensuite à jour tout seul : la nouvelle version est téléchargée en arrière-plan, puis une notification propose **Redémarrer pour mettre à jour** (désactivable dans Paramètres → Fenêtre).
 
 > [!NOTE]
 > Les installeurs ne sont pas encore signés. Au premier lancement :
 > - **Windows** : si SmartScreen s'affiche, cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
-> - **macOS** : faites un clic droit sur Lumen dans *Applications*, puis *Ouvrir*. Si macOS indique que l'app « est endommagée »,
->   lancez `xattr -cr /Applications/Lumen.app` dans le Terminal, puis rouvrez-la.
+> - **macOS** : faites un clic droit sur Atlas dans *Applications*, puis *Ouvrir*. Si macOS indique que l'app « est endommagée »,
+>   lancez `xattr -cr /Applications/Atlas.app` dans le Terminal, puis rouvrez-la.
 
 ### Premiers pas
-1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude de Lumen (bouton **Compte**).
-2. Lancez Lumen et ouvrez un dossier.
+1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude d'Atlas (bouton **Compte**).
+2. Lancez Atlas et ouvrez un dossier.
 3. Ouvrez un fichier : si son serveur de langage manque (pyright, intelephense, typescript-language-server, rust-analyzer…), cliquez sur **Installer** dans la barre d'état.
 
 ## Vos identifiants restent chez vous
 
-Lumen **ne fait pas l'authentification lui-même** : il pilote le CLI `claude` que vous avez installé.
+Atlas **ne fait pas l'authentification lui-même** : il pilote le CLI `claude` que vous avez installé.
 La connexion à un compte Claude se fait par Claude Code, dans votre navigateur. Une clé API Console,
-un jeton longue durée ou une clé de fournisseur cloud saisis dans Lumen vont dans le **coffre du système**
+un jeton longue durée ou une clé de fournisseur cloud saisis dans Atlas vont dans le **coffre du système**
 (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service) : jamais dans `settings.json`
 ni dans les journaux, et seulement transmis au processus `claude` en variable d'environnement. Détails dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
 
 ## Développement
 
 > Ce dépôt contient le code source. Les installeurs et les mises à jour sont publiés dans
-> [lumen-releases](https://github.com/ibrahim-stitou/lumen-releases). Les contributions sont bienvenues :
+> [atlas-releases](https://github.com/ibrahim-stitou/atlas-releases). Les contributions sont bienvenues :
 > voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Prérequis : Node ≥ 20, pnpm, Rust stable (MSVC sous Windows), [Claude Code](https://code.claude.com).
@@ -168,7 +168,7 @@ git push origin v0.2.0
 ```
 
 GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans
-[lumen-releases](https://github.com/ibrahim-stitou/lumen-releases/releases). Les installations existantes
+[atlas-releases](https://github.com/ibrahim-stitou/atlas-releases/releases). Les installations existantes
 proposent ensuite la mise à jour. Détails et dépannage : [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Structure
@@ -178,18 +178,18 @@ apps/desktop/
   src/                 interface SolidJS (components/, lib/, styles)
   src-tauri/           application Tauri : commandes Rust, configuration, icônes
   e2e/                 tests de bout en bout Playwright
-crates/lumen-core/     système de fichiers, recherche (ripgrep), surveillance du disque, historique local
-crates/lumen-claude/   pilotage du CLI Claude Code, sessions, identifiants, MCP
-crates/lumen-term/     terminal intégré (pseudo-terminal natif)
-crates/lumen-lsp/      catalogue et installation des serveurs de langage
-crates/lumen-git/      Git et GitHub (CLI git et gh)
+crates/atlas-core/     système de fichiers, recherche (ripgrep), surveillance du disque, historique local
+crates/atlas-claude/   pilotage du CLI Claude Code, sessions, identifiants, MCP
+crates/atlas-term/     terminal intégré (pseudo-terminal natif)
+crates/atlas-lsp/      catalogue et installation des serveurs de langage
+crates/atlas-git/      Git et GitHub (CLI git et gh)
 docs/                  documentation technique, feuille de route, backlog
 .github/workflows/     CI (ci.yml) et publication (release.yml)
 ```
 
 ## Licence
 
-Lumen est un logiciel libre, distribué sous licence [GNU GPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser,
+Atlas est un logiciel libre, distribué sous licence [GNU GPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser,
 l'étudier, le modifier et le redistribuer, à condition que les versions modifiées que vous distribuez restent
 sous la même licence, avec leur code source.
 
@@ -197,10 +197,10 @@ Les dictionnaires orthographiques fournis gardent leur propre licence : MPL 2.0 
 licence de SCOWL pour l'anglais (voir `apps/desktop/src-tauri/dictionaries/`).
 
 Les mises à jour officielles sont signées par la clé de l'auteur : une version modifiée ne peut pas se faire
-passer pour une mise à jour de Lumen.
+passer pour une mise à jour d'Atlas.
 
 ---
 
 <div align="center">
-<sub>Lumen est un projet indépendant, non affilié à Anthropic. « Claude » est une marque d'Anthropic.</sub>
+<sub>Atlas est un projet indépendant, non affilié à Anthropic. « Claude » est une marque d'Anthropic.</sub>
 </div>

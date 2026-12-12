@@ -31,7 +31,7 @@ const SECRET_LABELS: Record<string, { label: string; placeholder: string; option
 };
 
 const HELP: Record<AuthProvider, string> = {
-  subscription: "Connexion faite par Claude Code dans le navigateur ; Lumen ne voit aucun identifiant.",
+  subscription: "Connexion faite par Claude Code dans le navigateur ; Atlas ne voit aucun identifiant.",
   apiKey: "Facturation à l'usage de la Console Anthropic. La clé est rangée dans le coffre du système, jamais dans settings.json.",
   token: "Pour une machine sans navigateur : générez un jeton avec « claude setup-token » (abonnement requis), puis collez-le ici.",
   bedrock: "Identifiants AWS habituels (profil, variables, SSO) ou clé d'API Bedrock. Région obligatoire.",

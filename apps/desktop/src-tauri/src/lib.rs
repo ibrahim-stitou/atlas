@@ -36,12 +36,12 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
         .expect("fenêtre « main » absente de tauri.conf.json");
     #[allow(unused_mut)]
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
-    // Tests de bout en bout (build de développement, Windows) : `LUMEN_CDP_PORT` ouvre le protocole
+    // Tests de bout en bout (build de développement, Windows) : `ATLAS_CDP_PORT` ouvre le protocole
     // de débogage de Chrome. La variable WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS ne suffit pas : les
     // WebView2 récents lui préfèrent les arguments passés par Tauri. On reprend donc ceux par défaut
     // de Tauri et on ajoute le port.
     #[cfg(all(windows, debug_assertions))]
-    if let Some(port) = std::env::var("LUMEN_CDP_PORT")
+    if let Some(port) = std::env::var("ATLAS_CDP_PORT")
         .ok()
         .and_then(|p| p.parse::<u16>().ok())
     {
@@ -49,7 +49,7 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
         ));
     }
-    // Barre de titre de Lumen (menus) sous Windows : fenêtre sans cadre dès sa création, pour
+    // Barre de titre d'Atlas (menus) sous Windows : fenêtre sans cadre dès sa création, pour
     // éviter l'apparition puis la disparition du cadre natif.
     #[cfg(windows)]
     {
@@ -204,12 +204,12 @@ pub fn run() {
             claude::assist_reset,
         ])
         .setup(|app| {
-            fs::migrate_history();
+            fs::migrate_from_lumen();
             create_main_window(app)?;
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("échec du démarrage de Lumen")
+        .expect("échec du démarrage d'Atlas")
         .run(|app, event| {
             // Sous Windows, les processus enfants survivent au parent : on arrête les serveurs de langage.
             if let tauri::RunEvent::Exit = event {

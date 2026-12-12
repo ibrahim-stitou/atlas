@@ -1,6 +1,6 @@
 //! Connexion de Claude Code.
 //!
-//! Lumen ne fait pas l'authentification lui-même : il lit l'état de Claude Code
+//! Atlas ne fait pas l'authentification lui-même : il lit l'état de Claude Code
 //! (`claude auth status --json`), lance `claude auth login` / `logout`, et passe aux
 //! processus Claude les variables d'environnement de la méthode choisie. Les secrets
 //! (clé API Console, jeton longue durée, clés des fournisseurs cloud) sont rangés dans
@@ -15,11 +15,11 @@ use tokio::process::Command;
 
 use crate::process::resolve_binary;
 
-/// Méthode de connexion choisie dans Lumen.
+/// Méthode de connexion choisie dans Atlas.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
-    /// Connexion faite dans Claude Code (compte Claude ou Console) : Lumen n'ajoute rien.
+    /// Connexion faite dans Claude Code (compte Claude ou Console) : Atlas n'ajoute rien.
     #[default]
     Subscription,
     /// Clé API de la Console Anthropic, passée dans `ANTHROPIC_API_KEY`.
@@ -74,7 +74,9 @@ impl Secret {
     }
 }
 
-const KEYRING_SERVICE: &str = "Lumen";
+const KEYRING_SERVICE: &str = "Atlas";
+/// Service des secrets rangés quand l'application s'appelait Lumen : encore lus, jamais écrits.
+const LEGACY_KEYRING_SERVICE: &str = "Lumen";
 
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {
@@ -87,8 +89,11 @@ pub enum AuthError {
 }
 
 fn entry(secret: Secret) -> Result<keyring::Entry, AuthError> {
-    keyring::Entry::new(KEYRING_SERVICE, secret.account())
-        .map_err(|e| AuthError::Keyring(e.to_string()))
+    service_entry(KEYRING_SERVICE, secret)
+}
+
+fn service_entry(service: &str, secret: Secret) -> Result<keyring::Entry, AuthError> {
+    keyring::Entry::new(service, secret.account()).map_err(|e| AuthError::Keyring(e.to_string()))
 }
 
 /// Range un secret dans le coffre du système (remplace le précédent).
@@ -105,16 +110,22 @@ pub fn set_secret(secret: Secret, value: &str) -> Result<(), AuthError> {
         .map_err(|e| AuthError::Keyring(e.to_string()))
 }
 
-/// Retire un secret du coffre ; sans effet s'il n'y est pas.
+/// Retire un secret du coffre, y compris sa copie de l'époque Lumen ; sans effet s'il n'y est pas.
 pub fn clear_secret(secret: Secret) -> Result<(), AuthError> {
-    match entry(secret)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(AuthError::Keyring(e.to_string())),
+    for service in [KEYRING_SERVICE, LEGACY_KEYRING_SERVICE] {
+        match service_entry(service, secret)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => {}
+            Err(e) => return Err(AuthError::Keyring(e.to_string())),
+        }
     }
+    Ok(())
 }
 
+/// Secret rangé par Atlas, sinon celui rangé par Lumen (ancien nom de l'application).
 fn read_secret(secret: Secret) -> Option<String> {
-    entry(secret).ok()?.get_password().ok()
+    [KEYRING_SERVICE, LEGACY_KEYRING_SERVICE]
+        .iter()
+        .find_map(|service| service_entry(service, secret).ok()?.get_password().ok())
 }
 
 /// Vrai si le secret est rangé dans le coffre (sa valeur n'est jamais renvoyée).
@@ -163,7 +174,7 @@ pub fn provider_env(config: &AuthConfig) -> Vec<(&'static str, String)> {
     env
 }
 
-/// Environnement ajouté à chaque processus `claude` lancé par Lumen.
+/// Environnement ajouté à chaque processus `claude` lancé par Atlas.
 static ENV: RwLock<Vec<(&'static str, String)>> = RwLock::new(Vec::new());
 
 /// Applique une méthode de connexion aux prochains processus Claude.
@@ -202,7 +213,7 @@ pub(crate) fn command(args: &[&str]) -> Option<Command> {
     Some(cmd)
 }
 
-/// État de connexion de Claude Code, tel que l'affiche Lumen.
+/// État de connexion de Claude Code, tel que l'affiche Atlas.
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthStatus {

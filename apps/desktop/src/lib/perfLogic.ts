@@ -8,7 +8,7 @@ export interface PerfReport {
   /** Indexation des fichiers du projet (ouverture rapide, Ctrl+P). */
   indexMs: number | null;
   files: number | null;
-  /** RAM de Lumen et de ses processus (Mo). */
+  /** RAM d'Atlas et de ses processus (Mo). */
   ramMb: number | null;
   processes: number | null;
 }

@@ -137,7 +137,7 @@ export function SessionSheet() {
   };
 
   const exportCsv = async () => {
-    const path = await save({ defaultPath: "lumen-claude-usage.csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
+    const path = await save({ defaultPath: "atlas-claude-usage.csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
     if (!path) return;
     try {
       await fs.writeFile(path, historyCsv(usageHistory()));
@@ -346,7 +346,7 @@ export function SessionSheet() {
                 )}
               </For>
             </section>
-            <p class="muted small">{t("Suivi par Lumen sur cette machine (180 jours), d'après les chiffres de Claude Code.")}</p>
+            <p class="muted small">{t("Suivi par Atlas sur cette machine (180 jours), d'après les chiffres de Claude Code.")}</p>
             <footer class="sheet-actions">
               <button disabled={!usageHistory().length} onClick={() => void exportCsv()}>{t("Exporter en CSV")}</button>
               <button disabled={!usageHistory().length} onClick={clearUsageHistory}>{t("Effacer l'historique")}</button>

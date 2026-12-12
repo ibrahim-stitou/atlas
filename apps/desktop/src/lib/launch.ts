@@ -1,4 +1,4 @@
-// Configurations de lancement : .lumen/launch.json et .vscode/launch.json (format VS Code).
+// Configurations de lancement : .atlas/launch.json et .vscode/launch.json (format VS Code).
 import { createSignal } from "solid-js";
 import { type CustomLaunch, startDebugging } from "./debug";
 import { type LaunchConfig, launchTemplate, type TemplateLanguage, parseLaunchJson, substituteVars } from "./debugLogic";
@@ -17,7 +17,8 @@ export const [launchConfigs, setLaunchConfigs] = createSignal<NamedConfig[]>([])
 export const [selectedConfig, setSelectedConfig] = createSignal<string | null>(null);
 
 const sep = (root: string) => (root.includes("\\") ? "\\" : "/");
-const SOURCES = [".lumen/launch.json", ".vscode/launch.json"];
+// .lumen/ : dossier des projets créés quand l'application s'appelait Lumen.
+const SOURCES = [".atlas/launch.json", ".lumen/launch.json", ".vscode/launch.json"];
 
 export async function loadLaunchConfigs() {
   const root = workspace();
@@ -32,7 +33,7 @@ export async function loadLaunchConfigs() {
 }
 
 editorHooks.saved.push((path) => {
-  if (/[\/]\.(lumen|vscode)[\/]launch\.json$/i.test(path)) void loadLaunchConfigs();
+  if (/[\/]\.(atlas|lumen|vscode)[\/]launch\.json$/i.test(path)) void loadLaunchConfigs();
 });
 
 /** Lance la configuration choisie (F5), ou le fichier actif. */

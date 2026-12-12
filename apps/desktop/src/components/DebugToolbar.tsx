@@ -11,7 +11,7 @@ import {
   stopDebugging,
 } from "../lib/debug";
 
-const KEY = "lumen.debugToolbar.x";
+const KEY = "atlas.debugToolbar.x";
 
 export function DebugToolbar() {
   // Décalage horizontal depuis le centre, réglé en faisant glisser la poignée.

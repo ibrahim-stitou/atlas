@@ -152,9 +152,9 @@ export const fs = {
 };
 
 export interface MemoryUsage {
-  /** Processus Lumen seul. */
+  /** Processus Atlas seul. */
   core: number;
-  /** Lumen + descendants (WebView2, terminaux, Claude…). */
+  /** Atlas + descendants (WebView2, terminaux, Claude…). */
   total: number;
   processes: number;
 }
@@ -174,7 +174,7 @@ export const spell = {
 
 export const system = {
   memoryUsage: () => invoke<MemoryUsage | null>("memory_usage"),
-  /** Ports TCP en écoute des processus lancés depuis Lumen. */
+  /** Ports TCP en écoute des processus lancés depuis Atlas. */
   listeningPorts: () => invoke<ListeningPort[]>("listening_ports"),
   /** Heure de lancement du processus (ms depuis l'époque Unix). */
   processStarted: () => invoke<number>("process_started"),

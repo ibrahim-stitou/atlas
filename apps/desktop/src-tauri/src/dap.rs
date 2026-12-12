@@ -1,12 +1,12 @@
 //! Adaptateurs de débogage (Debug Adapter Protocol). Le cadrage `Content-Length` est celui du
-//! LSP : on réutilise le transport de `lumen-lsp`, le protocole est géré côté interface.
+//! LSP : on réutilise le transport de `atlas-lsp`, le protocole est géré côté interface.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lumen_lsp::Server;
+use atlas_lsp::Server;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 

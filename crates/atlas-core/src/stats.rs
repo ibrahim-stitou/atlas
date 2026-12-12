@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn groups_by_extension_and_respects_gitignore() {
-        let dir = std::env::temp_dir().join(format!("lumen-stats-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atlas-stats-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::create_dir_all(dir.join("target")).unwrap();

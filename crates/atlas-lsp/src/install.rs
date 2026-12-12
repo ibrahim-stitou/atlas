@@ -118,12 +118,12 @@ mod tests {
     fn finds_tools_outside_path() {
         let dir = tempfile::tempdir().unwrap();
         let name = if cfg!(windows) {
-            "outil-lumen.exe"
+            "outil-atlas.exe"
         } else {
-            "outil-lumen"
+            "outil-atlas"
         };
         std::fs::write(dir.path().join(name), "").unwrap();
-        assert!(crate::which_in("outil-lumen", vec![dir.path().to_path_buf()]).is_some());
-        assert!(crate::which_in("absent-lumen", vec![dir.path().to_path_buf()]).is_none());
+        assert!(crate::which_in("outil-atlas", vec![dir.path().to_path_buf()]).is_some());
+        assert!(crate::which_in("absent-atlas", vec![dir.path().to_path_buf()]).is_none());
     }
 }

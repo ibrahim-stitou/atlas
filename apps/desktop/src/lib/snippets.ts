@@ -9,7 +9,7 @@ import { norm } from "./paths";
 import { parseJsonc } from "./settings";
 import { docPath, editorHooks, openFile, setError } from "./workspace";
 
-/** Fichiers lus récemment : relus après quelques secondes (modifiés hors de Lumen, créés depuis). */
+/** Fichiers lus récemment : relus après quelques secondes (modifiés hors d'Atlas, créés depuis). */
 const cache = new Map<string, { at: number; snippets: Promise<UserSnippet[]> }>();
 const CACHE_MS = 5000;
 

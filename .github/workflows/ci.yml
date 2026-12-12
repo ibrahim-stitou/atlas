@@ -22,9 +22,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm --filter @lumen/desktop build:web
+      - run: pnpm --filter @atlas/desktop build:web
 
-  # Tests de bout en bout dans le vrai Lumen : WebView2 expose CDP, donc Windows seulement.
+  # Tests de bout en bout dans le vrai Atlas : WebView2 expose CDP, donc Windows seulement.
   e2e:
     runs-on: windows-latest
     steps:
@@ -40,8 +40,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Exécutable de débogage avec l'interface embarquée (pas de serveur Vite), sans installeur.
-      - run: pnpm --filter @lumen/desktop tauri build --debug --no-bundle
-      - run: pnpm --filter @lumen/desktop e2e
+      - run: pnpm --filter @atlas/desktop tauri build --debug --no-bundle
+      - run: pnpm --filter @atlas/desktop e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -74,7 +74,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @lumen/desktop build:web
+      - run: pnpm --filter @atlas/desktop build:web
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

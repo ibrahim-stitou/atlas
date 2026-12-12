@@ -76,9 +76,9 @@ export interface PanelSize {
   max: () => number;
 }
 
-export const SIDEBAR: PanelSize = { key: "lumen.size.sidebar", initial: 240, min: 170, max: () => window.innerWidth * 0.45 };
-export const CLAUDE: PanelSize = { key: "lumen.size.claude", initial: 380, min: 280, max: () => window.innerWidth * 0.6 };
-export const TERMINAL: PanelSize = { key: "lumen.size.terminal", initial: 260, min: 90, max: () => window.innerHeight * 0.8 };
+export const SIDEBAR: PanelSize = { key: "atlas.size.sidebar", initial: 240, min: 170, max: () => window.innerWidth * 0.45 };
+export const CLAUDE: PanelSize = { key: "atlas.size.claude", initial: 380, min: 280, max: () => window.innerWidth * 0.6 };
+export const TERMINAL: PanelSize = { key: "atlas.size.terminal", initial: 260, min: 90, max: () => window.innerHeight * 0.8 };
 
 export function clampSize(panel: PanelSize, value: number): number {
   return Math.round(Math.max(panel.min, Math.min(panel.max(), value)));

@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn deplace_dans_un_dossier() {
-        let root = std::env::temp_dir().join(format!("lumen-move-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("atlas-move-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("a/sous")).unwrap();
         fs::create_dir_all(root.join("b")).unwrap();

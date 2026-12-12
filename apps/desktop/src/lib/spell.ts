@@ -1,6 +1,6 @@
 // Correcteur orthographique de l'éditeur : commentaires et chaînes « en phrase » du code, tout le
 // texte en Markdown et en texte brut. Dictionnaires Hunspell côté Rust (français, anglais) ;
-// dictionnaire du projet dans .lumen/dictionary.txt (et les mots de cspell.json).
+// dictionnaire du projet dans .atlas/dictionary.txt (et les mots de cspell.json).
 
 import { language, syntaxTree } from "@codemirror/language";
 import { StateEffect, type EditorState, type Extension } from "@codemirror/state";
@@ -174,9 +174,9 @@ export function ignoreWord(word: string) {
   refreshAll();
 }
 
-const dictionaryPath = (root: string) => `${root}/.lumen/dictionary.txt`;
+const dictionaryPath = (root: string) => `${root}/.atlas/dictionary.txt`;
 
-/** Ajoute le mot au dictionnaire du projet (.lumen/dictionary.txt, créé au besoin). */
+/** Ajoute le mot au dictionnaire du projet (.atlas/dictionary.txt, créé au besoin). */
 export async function addToProjectDictionary(word: string) {
   projectWords.add(word.toLowerCase());
   refreshAll();
@@ -184,18 +184,19 @@ export async function addToProjectDictionary(word: string) {
   if (!root) return;
   const path = dictionaryPath(root);
   const current = await fs.readFile(path).catch(() => null);
-  if (current === null) await fs.createDir(root, ".lumen").catch(() => {});
+  if (current === null) await fs.createDir(root, ".atlas").catch(() => {});
   await fs.writeFile(path, addToWordList(current ?? "", word));
 }
 
-/** Charge les mots du projet ouvert : .lumen/dictionary.txt, cspell.json, .cspell.json. */
+/** Charge les mots du projet ouvert : .atlas/dictionary.txt, cspell.json, .cspell.json. */
 export async function loadProjectWords(root: string | null) {
   projectRoot = root;
   const words = new Set<string>();
   if (root) {
     const read = (p: string) => fs.readFile(`${root}/${p}`).catch(() => "");
-    const [own, ...cspell] = await Promise.all([read(".lumen/dictionary.txt"), read("cspell.json"), read(".cspell.json"), read("cspell.config.json")]);
-    for (const w of parseWordList(own)) words.add(w.toLowerCase());
+    // .lumen/ : dossier du projet du temps où l'application s'appelait Lumen.
+    const [own, legacy, ...cspell] = await Promise.all([read(".atlas/dictionary.txt"), read(".lumen/dictionary.txt"), read("cspell.json"), read(".cspell.json"), read("cspell.config.json")]);
+    for (const w of [...parseWordList(own), ...parseWordList(legacy)]) words.add(w.toLowerCase());
     for (const text of cspell) for (const w of cspellWords(text)) words.add(w.toLowerCase());
   }
   projectWords = words;

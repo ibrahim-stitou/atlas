@@ -8,7 +8,7 @@ import { baseName, relativeTo } from "./paths";
 import { openPick } from "./ui";
 import { activePath, docPath, eachView, editorHooks, fileText, openFile, withView, workspace } from "./workspace";
 
-const storageKey = () => `lumen.bookmarks:${workspace() ?? ""}`;
+const storageKey = () => `atlas.bookmarks:${workspace() ?? ""}`;
 
 function load(): BookmarkMap {
   try {

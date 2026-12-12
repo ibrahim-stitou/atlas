@@ -28,7 +28,7 @@ fn is_noisy(root: &Path, path: &Path) -> bool {
     // → /private/var sous macOS), on examine le chemin complet plutôt que de l'ignorer.
     let rel = path.strip_prefix(root).unwrap_or(path);
     // Fichier temporaire de l'écriture atomique (voir fs::write_text) : seul le renommage compte.
-    let temp = path.extension().is_some_and(|e| e == "lumen-tmp");
+    let temp = path.extension().is_some_and(|e| e == "atlas-tmp");
     temp || rel
         .components()
         .any(|c| NOISY.iter().any(|n| c.as_os_str() == *n))
@@ -82,7 +82,7 @@ mod tests {
         assert!(!is_noisy(root, Path::new("/private/w/src/a.rs")));
         assert!(!is_noisy(root, Path::new("/w/src/main.rs")));
         assert!(!is_noisy(root, Path::new("/w/targets.md")));
-        assert!(is_noisy(root, Path::new("/w/src/.a.rs.lumen-tmp")));
+        assert!(is_noisy(root, Path::new("/w/src/.a.rs.atlas-tmp")));
     }
 
     #[test]

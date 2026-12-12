@@ -4,9 +4,9 @@ Objectif : un IDE au niveau de VS Code / JetBrains / Zed pour le travail quotidi
 avec deux différences assumées : **une empreinte mémoire minimale** et **Claude intégré
 en profondeur** (sessions Claude Code partagées avec le terminal).
 
-## Où en est Lumen face aux IDE existants
+## Où en est Atlas face aux IDE existants
 
-| Domaine | VS Code / JetBrains / Zed | Lumen | Lot |
+| Domaine | VS Code / JetBrains / Zed | Atlas | Lot |
 |---|---|---|---|
 | Édition (multi-curseur, pliage, recherche/remplacement, coloration) | ✅ | ✅ CodeMirror 6 | — |
 | Explorateur : créer, renommer, supprimer, menu contextuel | ✅ | ✅ | A |
@@ -28,7 +28,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [x] Monorepo pnpm + Cargo, fenêtre Tauri, éditeur CodeMirror 6 avec onglets
 - [x] Panneau Claude en streaming, reprise des sessions Claude Code, dialogue de confiance
 - [x] CI GitHub Actions (lint, tests sur Windows/macOS/Linux)
-- [x] Mémoire réelle : Lumen + processus enfants (WebView2, terminaux, Claude)
+- [x] Mémoire réelle : Atlas + processus enfants (WebView2, terminaux, Claude)
 - [ ] Benchmark mémoire en build release
 
 ## Phase 1 — IDE de base ✅
@@ -57,7 +57,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [ ] Stash, historique
 
 ## Lot C — Intelligence de code (LSP) ✅
-- [x] Crate `lumen-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace,
+- [x] Crate `atlas-lsp` : JSON-RPC sur stdio, un serveur par langage et par workspace,
       arrêtés à la fermeture (pas d'orphelins sous Windows)
 - [x] Détection des serveurs installés (rust-analyzer, typescript-language-server, pyright,
       intelephense, gopls, clangd, CSS/HTML/JSON) avec la commande d'installation sinon
@@ -77,7 +77,7 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 ## Lot E — Claude, en profondeur ✅
 - [x] Revue des modifications de Claude en diff : aperçu avant d'autoriser une écriture, puis
       « avant Claude ↔ maintenant » avec annulation par bloc, garder / tout annuler
-- [x] Serveur MCP « lumen » hébergé par Lumen (protocole de contrôle, sans processus) :
+- [x] Serveur MCP « atlas » hébergé par Atlas (protocole de contrôle, sans processus) :
       `get_editor_state`, `get_diagnostics`, `read_editor_buffer`
 - [x] Permissions interactives (`--permission-prompt-tool stdio`) : autoriser, toujours (règles
       proposées par Claude Code), refuser ; interruption du tour en cours
@@ -91,6 +91,6 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 - [ ] Autres adaptateurs : PHP (Xdebug), Node (js-debug), Rust (CodeLLDB) ; launch.json
 - [ ] Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM (wasmtime + WIT)
 - [ ] Installeurs signés et mise à jour automatique (tauri-plugin-updater)
-      — releases publiées dans le dépôt public `ibrahim-stitou/lumen-releases`
+      — releases publiées dans le dépôt public `ibrahim-stitou/atlas-releases`
 
 La suite (UX, suggestions de code, Claude en ligne, parité avec les grands IDE) : [BACKLOG](BACKLOG.md).

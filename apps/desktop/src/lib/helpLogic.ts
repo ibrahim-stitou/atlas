@@ -24,4 +24,4 @@ export function startupMessage(previous: string | null, current: string): "welco
   return previous !== current ? "updated" : null;
 }
 
-export const releaseNotesUrl = (version: string) => `https://github.com/ibrahim-stitou/lumen-releases/releases/tag/v${version}`;
+export const releaseNotesUrl = (version: string) => `https://github.com/ibrahim-stitou/atlas-releases/releases/tag/v${version}`;

@@ -1,4 +1,4 @@
-// Tests de bout en bout dans le vrai Lumen (voir e2e/app.ts). Windows seulement.
+// Tests de bout en bout dans le vrai Atlas (voir e2e/app.ts). Windows seulement.
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({

@@ -196,7 +196,7 @@ export interface ContextBlock {
   lang?: string;
 }
 
-const CONTEXT_MARK = "\n\n---\nContexte joint par Lumen :\n\n";
+const CONTEXT_MARK = "\n\n---\nContexte joint par Atlas :\n\n";
 
 /** Message envoyé : le texte tapé suivi du contexte des mentions. */
 export function withContext(text: string, blocks: ContextBlock[]): string {

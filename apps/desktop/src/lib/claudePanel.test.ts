@@ -32,7 +32,7 @@ describe("Mentions du panneau", () => {
   it("joint le contexte après le texte, avec une clôture qui résiste aux ```", () => {
     expect(withContext("salut", [])).toBe("salut");
     const msg = withContext("explique", [{ title: "Fichier `a.md` :", body: "```js\nx\n```", lang: "md" }]);
-    expect(msg).toContain("Contexte joint par Lumen :");
+    expect(msg).toContain("Contexte joint par Atlas :");
     expect(msg).toContain("````md\n```js\nx\n```\n````");
   });
 });

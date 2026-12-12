@@ -28,7 +28,7 @@ describe("thèmes de couleur", () => {
   it("résolvent « system » avec le thème préféré du bon mode", () => {
     expect(resolveTheme("system", true, "nord", "github-light").id).toBe("nord");
     expect(resolveTheme("system", false, "nord", "github-light").id).toBe("github-light");
-    // Thème préféré du mauvais mode : thème Lumen du mode demandé.
+    // Thème préféré du mauvais mode : thème Atlas du mode demandé.
     expect(resolveTheme("system", false, "nord", "dracula").id).toBe("light");
     expect(resolveTheme("dracula", false, "dark", "light").id).toBe("dracula");
     expect(resolveTheme("inconnu", true, "dark", "light").id).toBe("dark");

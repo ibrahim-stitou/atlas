@@ -1,10 +1,10 @@
-// Fixture des tests de bout en bout : lance le vrai Lumen (exécutable Tauri, WebView2) avec le
+// Fixture des tests de bout en bout : lance le vrai Atlas (exécutable Tauri, WebView2) avec le
 // port de débogage CDP ouvert, et s'y connecte avec Playwright. Windows uniquement : c'est
 // WebView2 qui expose CDP (WebKitGTK et WKWebView ne le font pas).
 //
 // Variables :
-// - LUMEN_EXE : exécutable à lancer (défaut : target/debug/lumen-desktop.exe) ;
-// - LUMEN_CDP : URL d'un Lumen déjà lancé (ex. http://localhost:9222, l'app de `pnpm tauri dev`) ;
+// - ATLAS_EXE : exécutable à lancer (défaut : target/debug/atlas-desktop.exe) ;
+// - ATLAS_CDP : URL d'un Atlas déjà lancé (ex. http://localhost:9222, l'app de `pnpm tauri dev`) ;
 //   rien n'est lancé ni arrêté dans ce cas, et les tests qui modifient les paramètres sont sautés.
 import { test as base, chromium, type Browser, type Page } from "@playwright/test";
 import { execSync, spawn, type ChildProcess } from "node:child_process";
@@ -19,7 +19,7 @@ async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, 
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     if (child && child.exitCode !== null)
-      throw new Error(`Lumen s'est arrêté (code ${child.exitCode}) avant d'ouvrir ${url} :\n${log?.join("") ?? ""}`);
+      throw new Error(`Atlas s'est arrêté (code ${child.exitCode}) avant d'ouvrir ${url} :\n${log?.join("") ?? ""}`);
     try {
       if ((await fetch(`${url}/json/version`)).ok) return;
     } catch {
@@ -27,7 +27,7 @@ async function waitForCdp(url: string, timeoutMs: number, child?: ChildProcess, 
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`Lumen n'a pas ouvert ${url} en ${timeoutMs / 1000} s. Sortie :\n${log?.join("").slice(-4000) ?? ""}\n${diagnose?.() ?? ""}`);
+  throw new Error(`Atlas n'a pas ouvert ${url} en ${timeoutMs / 1000} s. Sortie :\n${log?.join("").slice(-4000) ?? ""}\n${diagnose?.() ?? ""}`);
 }
 
 /** État du lancement quand CDP ne répond pas : processus WebView2, ports ouverts, profil créé. */
@@ -49,7 +49,7 @@ function diagnostics(child: ChildProcess | undefined, profile: string | undefine
   return [
     `pid ${child?.pid ?? "?"}, code ${child?.exitCode ?? "en cours"}`,
     run('tasklist /fo csv /nh /fi "IMAGENAME eq msedgewebview2.exe"').split("\n").slice(0, 5).join("\n"),
-    run('tasklist /fo csv /nh /fi "IMAGENAME eq lumen-desktop.exe"'),
+    run('tasklist /fo csv /nh /fi "IMAGENAME eq atlas-desktop.exe"'),
     listening.join("\n") || "aucun port 93xx en écoute",
     // Le port est-il passé au processus principal de WebView2, ou une stratégie le bloque-t-elle ?
     run(
@@ -61,37 +61,37 @@ function diagnostics(child: ChildProcess | undefined, profile: string | undefine
   ].join("\n");
 }
 
-export interface LumenApp {
+export interface AtlasApp {
   page: Page;
   /** Copie jetable de e2e/fixture, ouverte comme dossier de travail. */
   workspace: string;
 }
 
-export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
+export const test = base.extend<{ atlas: AtlasApp }, { app: AtlasApp }>({
   app: [
     async ({}, use) => {
-      const workspace = mkdtempSync(join(tmpdir(), "lumen-e2e-"));
+      const workspace = mkdtempSync(join(tmpdir(), "atlas-e2e-"));
       cpSync(join(import.meta.dirname, "fixture"), workspace, { recursive: true });
 
       let child: ChildProcess | undefined;
       const log: string[] = [];
       let profile: string | undefined;
-      let url = process.env.LUMEN_CDP;
+      let url = process.env.ATLAS_CDP;
       if (!url) {
         url = `http://127.0.0.1:${PORT}`;
         // Profil à part : localStorage, paramètres et caches vierges, rien de partagé avec le
-        // Lumen de l'utilisateur.
-        profile = mkdtempSync(join(tmpdir(), "lumen-e2e-profile-"));
-        child = spawn(process.env.LUMEN_EXE ?? join(ROOT, "target/debug/lumen-desktop.exe"), [], {
+        // Atlas de l'utilisateur.
+        profile = mkdtempSync(join(tmpdir(), "atlas-e2e-profile-"));
+        child = spawn(process.env.ATLAS_EXE ?? join(ROOT, "target/debug/atlas-desktop.exe"), [], {
           env: {
             ...process.env,
-            // Lu par Lumen (create_main_window, lib.rs), qui ouvre le port CDP de WebView2 ; la
+            // Lu par Atlas (create_main_window, lib.rs), qui ouvre le port CDP de WebView2 ; la
             // variable WebView2 reste pour les WebView2 qui l'honorent encore.
-            LUMEN_CDP_PORT: String(PORT),
+            ATLAS_CDP_PORT: String(PORT),
             WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
             WEBVIEW2_USER_DATA_FOLDER: profile,
-            // Paramètres et historique local jetables (voir lumen_dir dans fs.rs).
-            LUMEN_USER_DIR: join(profile, "lumen"),
+            // Paramètres et historique local jetables (voir atlas_dir dans fs.rs).
+            ATLAS_USER_DIR: join(profile, "atlas"),
           },
           stdio: ["ignore", "pipe", "pipe"],
         });
@@ -104,12 +104,12 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
       const browser: Browser = await chromium.connectOverCDP(url);
       const page = await findPage(browser);
 
-      // Laisse Lumen relever sa durée de démarrage (perf.ts) avant le rechargement.
+      // Laisse Atlas relever sa durée de démarrage (perf.ts) avant le rechargement.
       await page.locator(".statusbar").waitFor({ timeout: 30_000 });
-      await page.waitForFunction(() => sessionStorage.getItem("lumen.startupMs"), null, { timeout: 5_000 }).catch(() => {});
+      await page.waitForFunction(() => sessionStorage.getItem("atlas.startupMs"), null, { timeout: 5_000 }).catch(() => {});
 
-      // Ouvre le dossier comme au démarrage : Lumen rouvre le dernier dossier de travail.
-      await page.evaluate((dir) => localStorage.setItem("lumen.lastWorkspace", dir), workspace);
+      // Ouvre le dossier comme au démarrage : Atlas rouvre le dernier dossier de travail.
+      await page.evaluate((dir) => localStorage.setItem("atlas.lastWorkspace", dir), workspace);
       await page.reload();
       await page.locator(".tree-row", { hasText: "hello.ts" }).waitFor({ timeout: 30_000 });
 
@@ -119,12 +119,12 @@ export const test = base.extend<{ lumen: LumenApp }, { app: LumenApp }>({
       child?.kill();
       // Laisse WebView2 relâcher ses fichiers avant de nettoyer.
       await new Promise((r) => setTimeout(r, 1000));
-      // Avec LUMEN_CDP, le Lumen lancé garde le dossier ouvert : il restera dans %TEMP%.
+      // Avec ATLAS_CDP, l'Atlas lancé garde le dossier ouvert : il restera dans %TEMP%.
       for (const dir of [workspace, profile]) if (dir) try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch {}
     },
     { scope: "worker", timeout: 240_000 },
   ],
-  lumen: async ({ app }, use) => {
+  atlas: async ({ app }, use) => {
     // Chaque test part d'un état connu : palettes fermées, onglets fermés.
     await app.page.keyboard.press("Escape");
     await use(app);
@@ -138,13 +138,13 @@ async function findPage(browser: Browser): Promise<Page> {
       for (const page of context.pages()) if (/^(https?|tauri):/.test(page.url()) && !page.url().includes("devtools")) return page;
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error("page de Lumen introuvable");
+  throw new Error("page d'Atlas introuvable");
 }
 
 export const expect = test.expect;
 
-/** Faux quand on pilote un Lumen déjà lancé : ses paramètres sont ceux de l'utilisateur. */
-export const isolated = !process.env.LUMEN_CDP;
+/** Faux quand on pilote un Atlas déjà lancé : ses paramètres sont ceux de l'utilisateur. */
+export const isolated = !process.env.ATLAS_CDP;
 
 /** Lance une commande de la palette par son titre. */
 export async function command(page: Page, title: string) {

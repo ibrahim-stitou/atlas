@@ -130,7 +130,7 @@ async function ensureDir(root: string, ...parts: string[]) {
 }
 
 async function runFramework(root: string, fw: Framework, opts: RunOptions) {
-  const dir = await ensureDir(root, ".lumen", "tests");
+  const dir = await ensureDir(root, ".atlas", "tests");
   // Rapports et couverture : jamais suivis par git.
   await fs.writeFile(`${dir}${sep(root)}.gitignore`, "*\n").catch(() => {});
   const report = `${dir}${sep(root)}${fw}.${fw === "jest" ? "json" : "xml"}`;

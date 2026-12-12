@@ -13,10 +13,10 @@ const lookup = (id: string) => {
   return c && { title: tTitle(c.title), keys: c.keys };
 };
 
-/** Barre de Lumen sous Windows, sauf réglage « Système » (cadre natif). */
+/** Barre d'Atlas sous Windows, sauf réglage « Système » (cadre natif). */
 export const customTitleBar = () => typeof navigator !== "undefined" && /win/i.test(navigator.platform) && settings["window.titleBarStyle"] !== "native";
 
-/** Barre de titre de Lumen (Windows, fenêtre sans cadre) : menus, titre, boutons de la fenêtre. */
+/** Barre de titre d'Atlas (Windows, fenêtre sans cadre) : menus, titre, boutons de la fenêtre. */
 export function TitleBar() {
   const [open, setOpen] = createSignal<number | null>(null);
   const [focused, setFocused] = createSignal(-1);

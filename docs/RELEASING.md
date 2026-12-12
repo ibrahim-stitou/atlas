@@ -1,7 +1,7 @@
 # Publier une version
 
-Le code source de Lumen est dans ce dépôt **privé** ; les installeurs sont publiés dans le dépôt **public**
-[`ibrahim-stitou/lumen-releases`](https://github.com/ibrahim-stitou/lumen-releases). Les utilisateurs téléchargent
+Le code source d'Atlas est dans ce dépôt **privé** ; les installeurs sont publiés dans le dépôt **public**
+[`ibrahim-stitou/atlas-releases`](https://github.com/ibrahim-stitou/atlas-releases). Les utilisateurs téléchargent
 depuis le dépôt public, et l'application installée y consulte `latest.json` pour se mettre à jour.
 
 ## En bref
@@ -32,13 +32,13 @@ create-release ──► build (Windows) ──┐
 ```
 
 1. **create-release** vérifie que le tag correspond à la version de `tauri.conf.json`, puis crée un **brouillon**
-   dans `lumen-releases` (ou réutilise le brouillon existant si on relance). Il attend que GitHub expose son identifiant.
+   dans `atlas-releases` (ou réutilise le brouillon existant si on relance). Il attend que GitHub expose son identifiant.
 2. **build** compile sur trois machines GitHub en parallèle, chacune pour son système, avec `tauri-action` :
 
    | Machine | Fichiers produits |
    |---|---|
-   | `windows-latest` | `Lumen_x.y.z_x64-setup.exe` (NSIS), `Lumen_x.y.z_x64_fr-FR.msi` |
-   | `macos-latest` | `Lumen_x.y.z_universal.dmg`, `Lumen_universal.app.tar.gz` (binaire universel Intel + Apple Silicon) |
+   | `windows-latest` | `Atlas_x.y.z_x64-setup.exe` (NSIS), `Atlas_x.y.z_x64_fr-FR.msi` |
+   | `macos-latest` | `Atlas_x.y.z_universal.dmg`, `Atlas_universal.app.tar.gz` (binaire universel Intel + Apple Silicon) |
    | `ubuntu-22.04` | `.AppImage`, `.deb`, `.rpm` |
 
    Chaque archive de mise à jour est **signée** avec la clé privée de mise à jour (fichiers `.sig`),
@@ -55,18 +55,18 @@ Dans *Settings → Secrets and variables → Actions* du dépôt du code source 
 
 | Secret | Contenu | Utilisé par |
 |---|---|---|
-| `RELEASES_TOKEN` | jeton GitHub **à grain fin**, limité au dépôt `lumen-releases`, permission *Contents : read and write* | création, envoi des fichiers, publication |
+| `RELEASES_TOKEN` | jeton GitHub **à grain fin**, limité au dépôt `atlas-releases`, permission *Contents : read and write* | création, envoi des fichiers, publication |
 | `TAURI_SIGNING_PRIVATE_KEY` | contenu de `~/.tauri/lumen-updater.key` | signature des mises à jour |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | mot de passe de cette clé (vide si aucun) | idem |
 
 Le jeton par défaut des Actions (`GITHUB_TOKEN`) ne peut écrire que dans le dépôt qui exécute le workflow :
-d'où le jeton dédié, volontairement limité à `lumen-releases`. Il expire : le renouveler avant son échéance.
+d'où le jeton dédié, volontairement limité à `atlas-releases`. Il expire : le renouveler avant son échéance.
 
 ## Mises à jour automatiques
 
 - La **clé publique** est dans `plugins.updater.pubkey` de `tauri.conf.json` ; elle est compilée dans l'application.
-- L'application lit `https://github.com/ibrahim-stitou/lumen-releases/releases/latest/download/latest.json`
-  10 secondes après son lancement (`src/lib/updater.ts`), ou à la demande (palette : « Lumen : rechercher des mises à jour »).
+- L'application lit `https://github.com/ibrahim-stitou/atlas-releases/releases/latest/download/latest.json`
+  10 secondes après son lancement (`src/lib/updater.ts`), ou à la demande (palette : « Atlas : rechercher des mises à jour »).
 - Si la version annoncée est plus récente, l'archive est téléchargée et sa signature vérifiée avec la clé publique :
   une archive non signée par **votre** clé privée est refusée. Puis une notification propose de redémarrer.
 - Sous Windows, la mise à jour passe par l'installeur NSIS (installation par utilisateur, sans droits administrateur).
@@ -87,14 +87,14 @@ d'où le jeton dédié, volontairement limité à `lumen-releases`. Il expire : 
 > [!CAUTION]
 > La clé privée `~/.tauri/lumen-updater.key` ne doit **jamais** être commitée. Sauvegardez-la (gestionnaire de mots
 > de passe). Si elle est perdue, les installations existantes ne pourront plus jamais être mises à jour : il faudra
-> générer une nouvelle clé et faire réinstaller Lumen à tout le monde.
+> générer une nouvelle clé et faire réinstaller Atlas à tout le monde.
 
 ## Signature des installeurs (pas encore en place)
 
 Les installeurs ne sont pas signés par un certificat de développeur. Conséquences pour les utilisateurs :
 
 - **Windows** : SmartScreen avertit au premier lancement (*Informations complémentaires → Exécuter quand même*).
-- **macOS** : Gatekeeper bloque l'ouverture (*clic droit → Ouvrir*, ou `xattr -cr /Applications/Lumen.app`).
+- **macOS** : Gatekeeper bloque l'ouverture (*clic droit → Ouvrir*, ou `xattr -cr /Applications/Atlas.app`).
 
 Pour signer plus tard :
 
@@ -109,7 +109,7 @@ Pour signer plus tard :
 |---|---|
 | `create-release` : « Le tag … ne correspond pas à la version » | le tag et `tauri.conf.json` divergent : corriger la version, supprimer le tag (`git push --delete origin vX`) et recommencer |
 | `create-release` : « La release … est déjà publiée » | une version publiée ne se republie pas : monter la version |
-| 401 / 403 / 404 sur `lumen-releases` | `RELEASES_TOKEN` absent, expiré ou sans accès au dépôt |
+| 401 / 403 / 404 sur `atlas-releases` | `RELEASES_TOKEN` absent, expiré ou sans accès au dépôt |
 | Un build échoue | relancer seulement les jobs échoués (*Re-run failed jobs*) : le brouillon est réutilisé |
 | `latest.json` absent | `TAURI_SIGNING_PRIVATE_KEY` absent ou mauvais mot de passe : aucune archive n'est signée |
 | Les installations ne voient pas la mise à jour | la release est restée en brouillon (job `publish`), ou la version n'a pas été montée |
@@ -117,6 +117,6 @@ Pour signer plus tard :
 Vérifier une release publiée :
 
 ```bash
-gh release view v0.2.0 --repo ibrahim-stitou/lumen-releases
-curl -sL https://github.com/ibrahim-stitou/lumen-releases/releases/latest/download/latest.json
+gh release view v0.2.0 --repo ibrahim-stitou/atlas-releases
+curl -sL https://github.com/ibrahim-stitou/atlas-releases/releases/latest/download/latest.json
 ```

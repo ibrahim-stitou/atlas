@@ -1,6 +1,6 @@
 # Sécurité
 
-Lumen pilote Claude Code, exécute des commandes dans vos projets et range des identifiants dans le coffre
+Atlas pilote Claude Code, exécute des commandes dans vos projets et range des identifiants dans le coffre
 du système : les failles de sécurité sont prises au sérieux.
 
 ## Signaler une faille
@@ -8,14 +8,14 @@ du système : les failles de sécurité sont prises au sérieux.
 **N'ouvrez pas d'issue publique.** Utilisez le signalement privé de GitHub :
 onglet **Security** du dépôt, puis **Report a vulnerability**.
 
-Indiquez la version de Lumen, votre système, les étapes pour reproduire et l'impact possible.
+Indiquez la version d'Atlas, votre système, les étapes pour reproduire et l'impact possible.
 Vous recevrez une première réponse sous une semaine. Une fois le correctif publié, le signalement
 peut être rendu public, avec votre nom si vous le souhaitez.
 
 ## Versions suivies
 
 Seule la dernière version publiée reçoit des correctifs de sécurité. Les installations existantes
-se mettent à jour automatiquement : chaque mise à jour est signée, et Lumen refuse toute archive
+se mettent à jour automatiquement : chaque mise à jour est signée, et Atlas refuse toute archive
 qui n'est pas signée par la clé de l'auteur.
 
 ## Périmètre

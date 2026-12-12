@@ -1,4 +1,4 @@
-# Architecture de Lumen
+# Architecture d'Atlas
 
 ## Vue d'ensemble
 
@@ -10,17 +10,17 @@
                      invoke() / events (IPC Tauri)
 ┌───────────────────────────────┴───────────────────────────────────────┐
 │ src-tauri (Rust) : commandes, état de l'application                   │
-│  ├─ lumen-core    fs, arborescence (ignore), recherche, watcher       │
-│  ├─ lumen-claude  processus `claude` en stream-json, sessions .jsonl  │
-│  ├─ lumen-term    terminaux intégrés (portable-pty, ConPTY sous Win)  │
-│  ├─ lumen-lsp     installation des serveurs de langage                │
-│  ├─ lumen-git     Git (CLI `git`) et GitHub (CLI `gh`)                │
+│  ├─ atlas-core    fs, arborescence (ignore), recherche, watcher       │
+│  ├─ atlas-claude  processus `claude` en stream-json, sessions .jsonl  │
+│  ├─ atlas-term    terminaux intégrés (portable-pty, ConPTY sous Win)  │
+│  ├─ atlas-lsp     installation des serveurs de langage                │
+│  ├─ atlas-git     Git (CLI `git`) et GitHub (CLI `gh`)                │
 │  └─ dap.rs        relais des adaptateurs de débogage (DAP)            │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
 Les serveurs de langage, les adaptateurs de débogage, `git`, `gh` et `claude` sont des **processus enfants** :
-Lumen les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus besoin.
+Atlas les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus besoin.
 
 ### Principes
 
@@ -38,17 +38,17 @@ Lumen les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus
 |---|---|---|
 | `apps/desktop/src-tauri/src/lib.rs` | démarrage, plugins, enregistrement de toutes les commandes | `run()` |
 | `src-tauri/src/fs.rs` | 17 commandes : lecture, écriture atomique, arborescence, recherche, remplacement, corbeille, historique local, paramètres | `read_file`, `write_file`, `search`… |
-| `src-tauri/src/git.rs` | 36 commandes : statut, diff, index, commit, branches, stash, tags, rebase, blame, journal, pull requests | délègue à `lumen-git` |
-| `src-tauri/src/claude.rs` | 22 commandes : sessions `claude`, compte et identifiants, MCP, mémoire (`CLAUDE.md`), consommation | délègue à `lumen-claude` |
+| `src-tauri/src/git.rs` | 36 commandes : statut, diff, index, commit, branches, stash, tags, rebase, blame, journal, pull requests | délègue à `atlas-git` |
+| `src-tauri/src/claude.rs` | 22 commandes : sessions `claude`, compte et identifiants, MCP, mémoire (`CLAUDE.md`), consommation | délègue à `atlas-claude` |
 | `src-tauri/src/lsp.rs` | 8 commandes : lancement des serveurs de langage, relais JSON-RPC, recherche et installation | événements `lsp://…` |
 | `src-tauri/src/dap.rs` | 4 commandes : lancement des adaptateurs de débogage (stdio ou TCP) et relais des messages DAP | événements `dap://…` |
 | `src-tauri/src/terminal.rs` | 5 commandes : création, écriture, redimensionnement, fermeture des terminaux | événements `term://output`, `term://exit` |
 | `src-tauri/src/system.rs` | informations système (mémoire, version) | |
-| `crates/lumen-core` | système de fichiers (`fs`), recherche ripgrep (`search`), remplacement (`replace`), surveillance du disque (`watch`), historique local (`history`), opérations de fichiers (`ops`) | |
-| `crates/lumen-claude` | processus `claude` en `stream-json` (`process`), lecture des sessions `.jsonl` (`sessions`), coffre du système (`auth`, crate `keyring`), serveurs MCP (`mcp`) | |
-| `crates/lumen-term` | pseudo-terminal natif (`portable-pty`, ConPTY sous Windows) | |
-| `crates/lumen-git` | appels au CLI `git` (`ops`, `log`, `blame`) et `gh` (`github`), analyse de leur sortie | |
-| `crates/lumen-lsp` | catalogue et installation des serveurs de langage (`install`) | |
+| `crates/atlas-core` | système de fichiers (`fs`), recherche ripgrep (`search`), remplacement (`replace`), surveillance du disque (`watch`), historique local (`history`), opérations de fichiers (`ops`) | |
+| `crates/atlas-claude` | processus `claude` en `stream-json` (`process`), lecture des sessions `.jsonl` (`sessions`), coffre du système (`auth`, crate `keyring`), serveurs MCP (`mcp`) | |
+| `crates/atlas-term` | pseudo-terminal natif (`portable-pty`, ConPTY sous Windows) | |
+| `crates/atlas-git` | appels au CLI `git` (`ops`, `log`, `blame`) et `gh` (`github`), analyse de leur sortie | |
+| `crates/atlas-lsp` | catalogue et installation des serveurs de langage (`install`) | |
 
 ### Côté interface (`apps/desktop/src`)
 
@@ -72,14 +72,14 @@ Lumen les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus
 | `lib/*Logic.ts` + `*.test.ts` | logique pure, testée par Vitest |
 | `e2e/` | tests de bout en bout Playwright, pilotage de l'application réelle par CDP |
 
-### Où Lumen range ses données
+### Où Atlas range ses données
 
 | Donnée | Emplacement |
 |---|---|
-| Paramètres (`settings.json`), projets récents | dossier de configuration, sous-dossier `Lumen` (`%APPDATA%\Lumen` sous Windows, `~/Library/Application Support/Lumen` sous macOS, `~/.config/Lumen` sous Linux) |
-| Historique local des fichiers | dossier de données locales de l'application, `io.github.ibrahimstitou.lumen/history` (`%LOCALAPPDATA%\io.github.ibrahimstitou.lumen\history` sous Windows ; l'ancien `%LOCALAPPDATA%\Lumen\history`, qui est aussi le dossier d'installation, est déplacé au démarrage) |
-| Tests E2E | `LUMEN_USER_DIR` remplace les deux dossiers ci-dessus |
-| Serveurs de langage installés depuis Lumen | dossiers habituels de leur gestionnaire de paquets (npm, pip, cargo, go), que Lumen ajoute à sa recherche |
+| Paramètres (`settings.json`), projets récents | dossier de configuration, sous-dossier `Atlas` (`%APPDATA%\Atlas` sous Windows, `~/Library/Application Support/Atlas` sous macOS, `~/.config/Atlas` sous Linux) |
+| Historique local des fichiers | dossier de données locales de l'application, `io.github.ibrahimstitou.atlas/history` (`%LOCALAPPDATA%\io.github.ibrahimstitou.atlas\history` sous Windows ; l'ancien `%LOCALAPPDATA%\Atlas\history`, qui est aussi le dossier d'installation, est déplacé au démarrage) |
+| Tests E2E | `ATLAS_USER_DIR` remplace les deux dossiers ci-dessus |
+| Serveurs de langage installés depuis Atlas | dossiers habituels de leur gestionnaire de paquets (npm, pip, cargo, go), qu'Atlas ajoute à sa recherche |
 | Identifiants (clés API, jetons) | coffre du système, jamais sur disque en clair |
 | Sessions Claude | celles de Claude Code (`~/.claude/projects/…`), lues sans être copiées |
 | Configuration de débogage | `.vscode/launch.json` du projet (format VS Code) |
@@ -103,7 +103,7 @@ Lumen les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus
 | Par serveur LSP | selon le serveur, arrêté après 10 min d'inactivité |
 | `claude` | lancé à la demande, arrêté à la fermeture du panneau |
 
-La barre d'état affiche la mémoire du processus Lumen en continu : on mesure, on ne suppose pas.
+La barre d'état affiche la mémoire du processus Atlas en continu : on mesure, on ne suppose pas.
 
 ## Intégration Claude Code
 
@@ -112,11 +112,11 @@ La barre d'état affiche la mémoire du processus Lumen en continu : on mesure, 
 La documentation de l'Agent SDK précise : *« Unless previously approved, Anthropic does not allow
 third party developers to offer claude.ai login or rate limits for their products »*.
 
-Ce que fait Lumen (module `lumen-claude::auth`, sections 15 et 16 du backlog) :
+Ce que fait Atlas (module `atlas-claude::auth`, sections 15 et 16 du backlog) :
 
 - L'état vient de `claude auth status --json` ; la connexion à un compte se fait par **Claude Code
-  lui-même** : Lumen ouvre un terminal qui exécute `claude auth login` (ou `setup-token`), comme si
-  l'utilisateur le tapait. Lumen ne voit ni ne stocke les jetons de cette connexion.
+  lui-même** : Atlas ouvre un terminal qui exécute `claude auth login` (ou `setup-token`), comme si
+  l'utilisateur le tapait. Atlas ne voit ni ne stocke les jetons de cette connexion.
 - Clé API Console, jeton `setup-token` collé par l'utilisateur, clés Bedrock / Foundry : rangés dans
   le coffre du système (crate `keyring`), jamais renvoyés à l'interface, transmis au seul processus
   `claude` en variable d'environnement (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`,
@@ -130,7 +130,7 @@ connecter dans Claude Code lui-même.
 
 ### Protocole
 
-Lumen lance `claude -p --input-format stream-json --output-format stream-json --verbose
+Atlas lance `claude -p --input-format stream-json --output-format stream-json --verbose
 --include-partial-messages` dans le dossier du workspace :
 
 - **stdin** : une ligne JSON par message utilisateur
@@ -142,7 +142,7 @@ Lumen lance `claude -p --input-format stream-json --output-format stream-json --
 ### Sécurité : confiance du workspace
 
 Sans `--bare`, `claude -p` exécute les hooks de `.claude/settings.json` et les serveurs MCP de
-`.mcp.json` **sans dialogue de confiance**. Lumen doit donc demander une confirmation explicite
+`.mcp.json` **sans dialogue de confiance**. Atlas doit donc demander une confirmation explicite
 avant de lancer Claude dans un dossier qu'il n'a jamais ouvert (mémorisée par dossier).
 
 ### Sessions
@@ -150,25 +150,25 @@ avant de lancer Claude dans un dossier qu'il n'a jamais ouvert (mémorisée par 
 Les transcriptions se trouvent dans `~/.claude/projects/<chemin-encodé>/<session_id>.jsonl`,
 où le chemin est encodé en remplaçant tout caractère non alphanumérique par `-`
 (ex. `C:\Users\me\app` → `C--Users-me-app`). Ce format **n'est pas documenté publiquement** :
-le lecteur de Lumen est tolérant. Il ne lit que `ai-title`, `last-prompt`, `timestamp` et `cwd`,
+le lecteur d'Atlas est tolérant. Il ne lit que `ai-title`, `last-prompt`, `timestamp` et `cwd`,
 il ignore toute ligne inconnue, et il ne lit jamais les métadonnées de compte.
 
 ### Permissions (feuille de route)
 
 - v0 : `--permission-mode` réglable (`default`, `acceptEdits`, `plan`) dans le panneau.
-- v1 : `--permission-prompt-tool` vers un serveur MCP interne à Lumen, pour afficher chaque
+- v1 : `--permission-prompt-tool` vers un serveur MCP interne à Atlas, pour afficher chaque
   demande (modification, commande) dans l'UI, avec un diff à accepter ou refuser.
 
 ## Extensions
 
 Deux niveaux :
 
-1. **Déclaratives** (`lumen-extension.toml`) : thèmes, grammaires, snippets, configuration LSP
+1. **Déclaratives** (`atlas-extension.toml`) : thèmes, grammaires, snippets, configuration LSP
    et formateurs. Aucun code exécuté.
 2. **WASM** (wasmtime, composant WIT) : commandes, panneaux, fournisseurs. Elles sont isolées,
    n'ont que les capacités déclarées (fs en lecture du workspace, réseau…) et une mémoire plafonnée.
 
 ## Marque
 
-Le nom du produit est « Lumen ». La mention « Powered by Claude » est autorisée. Il ne faut pas
+Le nom du produit est « Atlas ». La mention « Powered by Claude » est autorisée. Il ne faut pas
 utiliser « Claude Code » dans le nom ni reprendre des éléments visuels de Claude Code.

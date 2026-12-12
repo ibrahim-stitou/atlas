@@ -11,7 +11,7 @@ import { t, tTitle } from "../lib/i18n";
 import { categoryOf, orderCommands, pushRecent } from "../lib/paletteLogic";
 import { settings } from "../lib/settings";
 
-const RECENT_KEY = "lumen.recentCommands";
+const RECENT_KEY = "atlas.recentCommands";
 function recentCommands(): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");

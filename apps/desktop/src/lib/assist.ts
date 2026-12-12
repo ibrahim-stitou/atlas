@@ -75,7 +75,7 @@ class Worker {
         request.resolve(null);
       } else if (this.current === request) {
         // La réponse en cours s'arrête ; son résultat (vide) libère le processus.
-        void assist.interrupt(this.channel, `lumen-assist-${nextRequest++}`).catch(() => {});
+        void assist.interrupt(this.channel, `atlas-assist-${nextRequest++}`).catch(() => {});
       }
     };
     return { promise, cancel };

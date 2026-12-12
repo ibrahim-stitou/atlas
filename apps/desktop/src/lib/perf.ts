@@ -1,13 +1,13 @@
 // Mesures de performance suivies : démarrage, ouverture du dossier, indexation, RAM.
 // Relevé par la commande « Aide : mesures de performance » et par les tests de bout en bout
-// (window.__lumenPerf), qui les publient dans le résumé de la CI.
+// (window.__atlasPerf), qui les publient dans le résumé de la CI.
 import { fs, system } from "./ipc";
 import { appendOutput, setOutputChannel } from "./output";
 import { formatPerf, type PerfReport } from "./perfLogic";
 import { showPanel } from "./ui";
 import { workspace } from "./workspace";
 
-const STARTUP_KEY = "lumen.startupMs";
+const STARTUP_KEY = "atlas.startupMs";
 
 const marks: { startupMs: number | null; workspaceMs: number | null } = { startupMs: null, workspaceMs: null };
 
@@ -53,4 +53,4 @@ export async function showPerfReport() {
   showPanel("output");
 }
 
-(window as unknown as { __lumenPerf: typeof perfReport }).__lumenPerf = perfReport;
+(window as unknown as { __atlasPerf: typeof perfReport }).__atlasPerf = perfReport;

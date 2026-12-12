@@ -1,7 +1,7 @@
 name: Release
 
 # Construit les installeurs Windows, macOS et Linux et les publie dans le dépôt public
-# ibrahim-stitou/lumen-releases (le code source reste privé), avec `latest.json` signé
+# ibrahim-stitou/atlas-releases (le code source reste privé), avec `latest.json` signé
 # que lit le programme de mise à jour intégré.
 #
 # Déclenchement : pousser un tag `v*` égal à la version de tauri.conf.json
@@ -13,7 +13,7 @@ name: Release
 # `latest.json` de la release fixe `preversions`, que lit ce canal.
 #
 # Secrets du dépôt :
-# - RELEASES_TOKEN : jeton GitHub à accès fin, limité au dépôt lumen-releases,
+# - RELEASES_TOKEN : jeton GitHub à accès fin, limité au dépôt atlas-releases,
 #   permission « Contents : read and write » ;
 # - TAURI_SIGNING_PRIVATE_KEY : contenu de la clé privée de mise à jour
 #   (`pnpm tauri signer generate`), dont la clé publique est dans tauri.conf.json ;
@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 env:
-  RELEASES_REPO: ibrahim-stitou/lumen-releases
+  RELEASES_REPO: ibrahim-stitou/atlas-releases
 
 jobs:
   # Release en brouillon d'abord : les trois builds y déposent leurs fichiers, puis on la
@@ -70,7 +70,7 @@ jobs:
             fi
             echo "Brouillon $tag existant, réutilisé."
           else
-            gh release create "$tag" --repo "$RELEASES_REPO" --draft --title "Lumen $tag" --notes-file .github/release-notes.md
+            gh release create "$tag" --repo "$RELEASES_REPO" --draft --title "Atlas $tag" --notes-file .github/release-notes.md
           fi
           # Un brouillon tout juste créé met quelques secondes à apparaître dans l'API : sans
           # identifiant, les builds compileraient sans rien envoyer.
@@ -130,7 +130,7 @@ jobs:
         with:
           projectPath: apps/desktop
           owner: ibrahim-stitou
-          repo: lumen-releases
+          repo: atlas-releases
           releaseId: ${{ needs.create-release.outputs.release_id }}
           # Windows : mise à jour par l'installeur NSIS (installation par utilisateur).
           updaterJsonPreferNsis: true
@@ -158,6 +158,6 @@ jobs:
           if ! gh release view preversions --repo "$RELEASES_REPO" >/dev/null 2>&1; then
             gh release create preversions --repo "$RELEASES_REPO" --prerelease --latest=false \
               --title "Canal préversions" \
-              --notes "Fichier technique lu par le canal « Préversions » de Lumen : il décrit la version la plus récente, préversion ou non. Les installeurs sont dans les releases numérotées."
+              --notes "Fichier technique lu par le canal « Préversions » d'Atlas : il décrit la version la plus récente, préversion ou non. Les installeurs sont dans les releases numérotées."
           fi
           gh release upload preversions channel/latest.json --repo "$RELEASES_REPO" --clobber

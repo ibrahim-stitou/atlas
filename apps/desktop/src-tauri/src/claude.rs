@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use lumen_claude::{
+use atlas_claude::{
     AssistOptions, ClaudeEvent, ClaudeOptions, ClaudeProcess, ImageAttachment, SessionInfo,
     TranscriptItem,
 };
@@ -16,7 +16,7 @@ pub struct ClaudeState(Mutex<Option<ClaudeProcess>>);
 
 #[tauri::command]
 pub async fn claude_sessions(workspace: PathBuf) -> Vec<SessionInfo> {
-    blocking(move || lumen_claude::list_sessions(&workspace))
+    blocking(move || atlas_claude::list_sessions(&workspace))
         .await
         .unwrap_or_default()
 }
@@ -56,7 +56,7 @@ pub async fn claude_send(
 /// Messages d'une session passée, pour les réafficher à la reprise.
 #[tauri::command]
 pub async fn claude_transcript(workspace: PathBuf, id: String) -> Vec<TranscriptItem> {
-    blocking(move || lumen_claude::read_transcript(&workspace, &id))
+    blocking(move || atlas_claude::read_transcript(&workspace, &id))
         .await
         .unwrap_or_default()
 }
@@ -64,13 +64,13 @@ pub async fn claude_transcript(workspace: PathBuf, id: String) -> Vec<Transcript
 /// Fichier de transcription d'une session, pour l'ouvrir depuis la fiche Session.
 #[tauri::command]
 pub async fn claude_transcript_path(workspace: PathBuf, id: String) -> Option<PathBuf> {
-    blocking(move || lumen_claude::transcript_path(&workspace, &id))
+    blocking(move || atlas_claude::transcript_path(&workspace, &id))
         .await
         .ok()
         .flatten()
 }
 
-/// Réponses de Lumen au protocole de contrôle (autorisations, serveur MCP) et interruptions.
+/// Réponses d'Atlas au protocole de contrôle (autorisations, serveur MCP) et interruptions.
 #[tauri::command]
 pub async fn claude_control(
     state: State<'_, ClaudeState>,
@@ -205,63 +205,63 @@ pub async fn assist_stop(state: State<'_, AssistState>, channel: String) -> CmdR
 
 /// État de connexion de Claude Code (non installé, non connecté, connecté et comment).
 #[tauri::command]
-pub async fn claude_auth_status() -> lumen_claude::AuthStatus {
-    lumen_claude::auth::status().await
+pub async fn claude_auth_status() -> atlas_claude::AuthStatus {
+    atlas_claude::auth::status().await
 }
 
 /// Méthode de connexion choisie dans les paramètres ; s'applique aux prochains processus.
 #[tauri::command]
-pub async fn claude_auth_configure(config: lumen_claude::AuthConfig) -> CmdResult<()> {
-    blocking(move || lumen_claude::auth::configure(&config)).await
+pub async fn claude_auth_configure(config: atlas_claude::AuthConfig) -> CmdResult<()> {
+    blocking(move || atlas_claude::auth::configure(&config)).await
 }
 
-/// Chemin du CLI `claude`, pour lancer `claude auth login` dans un terminal de Lumen.
+/// Chemin du CLI `claude`, pour lancer `claude auth login` dans un terminal d'Atlas.
 #[tauri::command]
 pub fn claude_binary() -> Option<PathBuf> {
-    lumen_claude::process::resolve_binary()
+    atlas_claude::process::resolve_binary()
 }
 
 #[tauri::command]
 pub async fn claude_auth_logout() -> CmdResult<()> {
-    lumen_claude::auth::logout().await.map_err(err)
+    atlas_claude::auth::logout().await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn claude_mcp_add(
     cwd: PathBuf,
-    spec: lumen_claude::mcp::McpServerSpec,
+    spec: atlas_claude::mcp::McpServerSpec,
 ) -> CmdResult<String> {
-    lumen_claude::mcp::add(&cwd, &spec).await.map_err(err)
+    atlas_claude::mcp::add(&cwd, &spec).await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn claude_mcp_remove(cwd: PathBuf, name: String, scope: String) -> CmdResult<String> {
-    lumen_claude::mcp::remove(&cwd, &name, &scope)
+    atlas_claude::mcp::remove(&cwd, &name, &scope)
         .await
         .map_err(err)
 }
 
 #[tauri::command]
-pub async fn claude_auth_test() -> lumen_claude::TestReport {
-    lumen_claude::auth::test_connection().await
+pub async fn claude_auth_test() -> atlas_claude::TestReport {
+    atlas_claude::auth::test_connection().await
 }
 
 /// Range un secret dans le coffre du système ; la valeur ne revient jamais vers l'interface.
 #[tauri::command]
-pub async fn claude_secret_set(secret: lumen_claude::Secret, value: String) -> CmdResult<()> {
-    blocking(move || lumen_claude::auth::set_secret(secret, &value))
+pub async fn claude_secret_set(secret: atlas_claude::Secret, value: String) -> CmdResult<()> {
+    blocking(move || atlas_claude::auth::set_secret(secret, &value))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
-pub async fn claude_secret_clear(secret: lumen_claude::Secret) -> CmdResult<()> {
-    blocking(move || lumen_claude::auth::clear_secret(secret))
+pub async fn claude_secret_clear(secret: atlas_claude::Secret) -> CmdResult<()> {
+    blocking(move || atlas_claude::auth::clear_secret(secret))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
-pub async fn claude_secret_has(secret: lumen_claude::Secret) -> CmdResult<bool> {
-    blocking(move || lumen_claude::auth::has_secret(secret)).await
+pub async fn claude_secret_has(secret: atlas_claude::Secret) -> CmdResult<bool> {
+    blocking(move || atlas_claude::auth::has_secret(secret)).await
 }

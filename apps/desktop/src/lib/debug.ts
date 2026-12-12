@@ -74,16 +74,16 @@ const readJson = <T,>(key: string, fallback: T): T => {
     return fallback;
   }
 };
-export const [exceptionFilters, setExceptionFilters] = createSignal<ExceptionFilter[]>(readJson("lumen.exceptionFilters", []));
+export const [exceptionFilters, setExceptionFilters] = createSignal<ExceptionFilter[]>(readJson("atlas.exceptionFilters", []));
 /** Filtres cochés ; null tant que l'utilisateur n'a rien choisi (valeurs par défaut de l'adaptateur). */
-const [chosenFilters, setChosenFilters] = createSignal<string[] | null>(readJson("lumen.exceptionFilters.enabled", null));
+const [chosenFilters, setChosenFilters] = createSignal<string[] | null>(readJson("atlas.exceptionFilters.enabled", null));
 export const enabledFilters = () => chosenFilters() ?? exceptionFilters().filter((f) => f.default).map((f) => f.filter);
 
 export function toggleExceptionFilter(filter: string) {
   const cur = enabledFilters();
   const next = cur.includes(filter) ? cur.filter((f) => f !== filter) : [...cur, filter];
   setChosenFilters(next);
-  localStorage.setItem("lumen.exceptionFilters.enabled", JSON.stringify(next));
+  localStorage.setItem("atlas.exceptionFilters.enabled", JSON.stringify(next));
   if (session) void sendExceptionFilters(session).catch(() => {});
 }
 
@@ -94,7 +94,7 @@ function noteCapabilities(caps: typeof capabilities & { exceptionBreakpointFilte
   capabilities = caps;
   const filters = (caps.exceptionBreakpointFilters ?? []).map(({ filter, label, default: d }) => ({ filter, label, default: d }));
   setExceptionFilters(filters);
-  localStorage.setItem("lumen.exceptionFilters", JSON.stringify(filters));
+  localStorage.setItem("atlas.exceptionFilters", JSON.stringify(filters));
 }
 
 async function sendExceptionFilters(s: Session) {
@@ -151,7 +151,7 @@ class Session {
       request_seq: request.seq,
       command: request.command,
       success,
-      ...(success ? {} : { message: "non pris en charge par Lumen" }),
+      ...(success ? {} : { message: "non pris en charge par Atlas" }),
     });
     void invoke("dap_send", { id: this.id, message }).catch(() => {});
   }
@@ -267,10 +267,10 @@ async function findExtensionScript(ext: NonNullable<Adapter["extension"]>): Prom
   const configured = settings[ext.setting].trim();
   if (configured) return invoke<string | null>("lsp_find", { names: [configured] });
   const home = await homeDir();
-  for (const dir of [[".lumen", "adapters"], ...[".vscode", ".cursor", ".vscode-oss", ".windsurf", ".vscode-insiders"].map((d) => [d, "extensions"])]) {
+  for (const dir of [[".atlas", "adapters"], [".lumen", "adapters"], ...[".vscode", ".cursor", ".vscode-oss", ".windsurf", ".vscode-insiders"].map((d) => [d, "extensions"])]) {
     const root = await join(home, ...dir);
     const names = await fs.listDir(root).then((es) => es.map((e) => e.name), () => [] as string[]);
-    // Dossier versionné d'extension (id-1.2.3), ou décompressé sous son nom (~/.lumen/adapters/js-debug).
+    // Dossier versionné d'extension (id-1.2.3), ou décompressé sous son nom (~/.atlas/adapters/js-debug).
     for (const found of [latestExtension(names, ext.id), names.find((n) => n.toLowerCase() === ext.id)]) {
       if (!found) continue;
       const file = await join(root, found, ...ext.file.split("/"));
@@ -402,8 +402,8 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
 }
 
 const INITIALIZE = (adapterID: string) => ({
-  clientID: "lumen",
-  clientName: "Lumen",
+  clientID: "atlas",
+  clientName: "Atlas",
   adapterID,
   locale: "fr",
   linesStartAt1: true,
@@ -546,10 +546,10 @@ export const [variablesVersion, setVariablesVersion] = createSignal(0);
 const bumpVariables = () => setVariablesVersion((n) => n + 1);
 
 // Expressions surveillées, gardées d'une session à l'autre.
-export const [watches, setWatches] = createSignal<string[]>(readJson("lumen.watches", []));
+export const [watches, setWatches] = createSignal<string[]>(readJson("atlas.watches", []));
 function saveWatches(list: string[]) {
   setWatches(list);
-  localStorage.setItem("lumen.watches", JSON.stringify(list));
+  localStorage.setItem("atlas.watches", JSON.stringify(list));
 }
 export async function addWatch(initial = "") {
   const expr = (await promptText("Expression à surveiller", initial))?.trim();
@@ -586,7 +586,7 @@ async function sendBreakpoints(path: string) {
   await session.request("setBreakpoints", { source: { path }, breakpoints: items, lines });
 }
 
-const storageKey = () => `lumen.breakpoints:${workspace()}`;
+const storageKey = () => `atlas.breakpoints:${workspace()}`;
 function persist() {
   const data = Object.fromEntries(Object.entries(breakpoints).filter(([, l]) => l.length));
   localStorage.setItem(storageKey(), JSON.stringify(data));

@@ -1,9 +1,9 @@
-//! Intégration de Lumen avec Claude Code.
+//! Intégration d'Atlas avec Claude Code.
 //!
 //! - [`process`] pilote le CLI `claude` installé par l'utilisateur, en `stream-json`.
-//!   Lumen ne gère aucun identifiant : il utilise la connexion faite par l'utilisateur
+//!   Atlas ne gère aucun identifiant : il utilise la connexion faite par l'utilisateur
 //!   dans Claude Code, ou sa clé API Console.
-//! - [`auth`] lit l'état de connexion et passe la méthode choisie dans Lumen
+//! - [`auth`] lit l'état de connexion et passe la méthode choisie dans Atlas
 //!   (clé API, jeton, fournisseur cloud ; secrets dans le coffre du système).
 //! - [`sessions`] liste les sessions Claude Code d'un workspace pour les reprendre.
 

@@ -1,5 +1,5 @@
 [package]
-name = "lumen-core"
+name = "atlas-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

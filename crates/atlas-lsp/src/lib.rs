@@ -223,7 +223,7 @@ mod tests {
         );
     }
 
-    /// Échange réel avec rust-analyzer : `cargo test -p lumen-lsp -- --ignored`.
+    /// Échange réel avec rust-analyzer : `cargo test -p atlas-lsp -- --ignored`.
     #[test]
     #[ignore]
     fn initialize_rust_analyzer() {
@@ -253,6 +253,6 @@ mod tests {
     #[test]
     fn finds_git_in_path() {
         assert!(which("git").is_some());
-        assert!(which("introuvable-lumen-xyz").is_none());
+        assert!(which("introuvable-atlas-xyz").is_none());
     }
 }

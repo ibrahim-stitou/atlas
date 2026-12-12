@@ -1,6 +1,6 @@
-# Backlog Lumen
+# Backlog Atlas
 
-Ce qui manque pour qu'un développeur puisse passer à Lumen depuis VS Code, PhpStorm ou Cursor.
+Ce qui manque pour qu'un développeur puisse passer à Atlas depuis VS Code, PhpStorm ou Cursor.
 Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 **Priorité**
@@ -54,7 +54,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | L | **Modification en ligne (Ctrl+K)** : on sélectionne du code et on écrit une consigne. Claude réécrit les lignes concernées, le diff s'affiche dans l'éditeur, on accepte ou refuse bloc par bloc, ou tout d'un coup (Ctrl+Entrée, Échap). Le modèle est celui des paramètres Claude
 | ✅ P1 | M | Mentions dans le panneau : `@fichier`, `@sélection`, `@problèmes`, `@terminal`, `@changements` (diff Git). Liste proposée en tapant `@` (flèches, Entrée, Tab). À l'envoi, le contenu de chaque mention est joint au message ; une mention qui ne donne rien est signalée |
 | ✅ P1 | M | Blocs de code de la réponse avec boutons Copier, Insérer au curseur, Appliquer au fichier. Appliquer passe par la revue en diff du Ctrl+K : la sélection, ou le fichier entier s'il n'y en a pas |
-| ✅ P1 | M | Historique des conversations du projet : recherche dans la palette, renommage (nom gardé par Lumen), reprise avec les messages réaffichés depuis la transcription |
+| ✅ P1 | M | Historique des conversations du projet : recherche dans la palette, renommage (nom gardé par Atlas), reprise avec les messages réaffichés depuis la transcription |
 | ✅ P1 | S | Images dans le panneau : capture collée (PNG, JPEG, GIF, WebP, 5 Mo et 5 images au plus), vignettes avant l'envoi |
 | ✅ P1 | S | Message de commit généré par Claude dans la vue Git : diff de l'index (ou de tout ce qui sera validé), même langue et même style que les derniers commits. Le message s'affiche au fil de l'écriture ; un second clic arrête la rédaction |
 | ✅ P2 | M | « Expliquer » et « Écrire les tests » au-dessus des fonctions, méthodes et classes (code lens, d'après les symboles du serveur de langage), réglable dans les paramètres |
@@ -154,7 +154,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 
 | Prio | Taille | Élément |
 |---|---|---|
-| ✅ P0 | M | CI GitHub Actions : build Windows, macOS et Linux, publication dans `ibrahim-stitou/lumen-releases` |
+| ✅ P0 | M | CI GitHub Actions : build Windows, macOS et Linux, publication dans `ibrahim-stitou/atlas-releases` |
 | ✅ P0 | M | Mises à jour automatiques (tauri-plugin-updater) : clé de signature, `latest.json`, invite « redémarrer pour mettre à jour » |
 | P1 | M | Signature de code Windows et macOS (certificats à acheter) |
 | P1 | M | Restauration après plantage, fichiers non enregistrés conservés (hot exit) |
@@ -190,7 +190,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | P1 | M | Disposition libre : déplacer une vue (Plan, Git, Recherche…) entre la barre latérale, la barre secondaire et le panneau du bas ; réinitialiser la disposition |
 | ✅ P1 | S | Indicateur de progression global (indexation des serveurs de langage, tâches, Git distant) dans la barre d'état, avec le détail au survol |
 | ✅ P1 | S | Barre d'état personnalisable : masquer ou réordonner les éléments, chaque élément cliquable |
-| P1 | M | Paramètres par projet (`.lumen/settings.json`) au-dessus des paramètres utilisateur, avec un onglet « Projet » dans l'écran Paramètres |
+| P1 | M | Paramètres par projet (`.atlas/settings.json`) au-dessus des paramètres utilisateur, avec un onglet « Projet » dans l'écran Paramètres |
 | ✅ P1 | S | Changer de projet vite (Ctrl+R) : projets récents avec branche Git (l'ouverture dans une nouvelle fenêtre attend « Plusieurs fenêtres ») |
 | P1 | M | Import depuis VS Code et PhpStorm : thèmes de couleur, raccourcis (jeux de touches prêts à l'emploi), paramètres courants |
 | ✅ P1 | S | Aide intégrée : fiche des raccourcis (Ctrl+K Ctrl+S en lecture), visite guidée au premier lancement, notes de version après une mise à jour |
@@ -221,7 +221,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 |---|---|---|
 | ✅ P0 | S | Détecter l'état de connexion de Claude Code au démarrage (non installé, non connecté, connecté) et afficher la méthode utilisée (`apiKeySource` du message d'initialisation) |
 | ✅ P0 | M | Écran de connexion dans le panneau Claude quand rien n'est configuré, avec le choix de la méthode et un bouton « Tester la connexion » |
-| ✅ P0 | M | Compte Claude (Pro, Max, Team, Enterprise) : connexion OAuth de Claude Code lancée depuis Lumen, navigateur ouvert, retour automatique une fois connecté |
+| ✅ P0 | M | Compte Claude (Pro, Max, Team, Enterprise) : connexion OAuth de Claude Code lancée depuis Atlas, navigateur ouvert, retour automatique une fois connecté |
 | ✅ P0 | M | Clé API de la Console Anthropic : saisie masquée, rangée dans le coffre du système (Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service), jamais dans `settings.json` ni dans les journaux ; passée au processus Claude en variable d'environnement |
 | ✅ P1 | S | Jeton longue durée (`claude setup-token`) pour les machines sans navigateur |
 | ✅ P1 | M | Fournisseurs cloud : Amazon Bedrock, Google Vertex AI, Microsoft Foundry (région, projet, identifiants), avec les variables d'environnement de Claude Code |
@@ -235,7 +235,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | S | Vérifier ce que Claude Code expose : `usage` et `modelUsage` du message `result`, événements de limite d'usage en stream-json, sortie de `/usage`, `/cost` et `/context`. Le reste de la section en dépend |
 | ✅ P0 | M | Tokens consommés par la session : entrée, sortie, cache lu et écrit, par modèle, et coût en dollars ; mis à jour à chaque tour |
 | ✅ P0 | M | Jauge de contexte : tokens utilisés sur la fenêtre du modèle (200 k ou 1 M), seuil de compaction automatique, alerte à 80 % |
-| ✅ P0 | M | Tokens restants : pour un abonnement, quota de la fenêtre de 5 h et de la semaine (pourcentage, heure de réinitialisation) ; pour une clé API, budget fixé par l'utilisateur moins la dépense suivie par Lumen |
+| ✅ P0 | M | Tokens restants : pour un abonnement, quota de la fenêtre de 5 h et de la semaine (pourcentage, heure de réinitialisation) ; pour une clé API, budget fixé par l'utilisateur moins la dépense suivie par Atlas |
 | ✅ P0 | S | Réinitialiser la session : arrêter le processus, vider le contexte et les autorisations accordées pour la session, repartir sur une nouvelle session ; confirmation si un tour est en cours |
 | ✅ P1 | M | Fiche « Session » : identifiant (copiable), modèle, mode d'autorisation, dossier, version de Claude Code, outils et serveurs MCP actifs, nombre de tours, durée totale et temps d'API, lien vers la transcription |
 | ✅ P1 | S | Compacter la conversation (`/compact`, consigne facultative) depuis le panneau et depuis la jauge de contexte |
@@ -268,8 +268,8 @@ Observations faites en publiant et en testant la 0.1.0, et manques relevés à l
 | ✅ P1 | S | Transformations de texte : trier les lignes, supprimer les doublons, majuscules, minuscules, casse de titre, joindre les lignes |
 | ✅ P1 | S | Ctrl+P sans saisie : fichiers ouverts récemment en tête |
 | ✅ P1 | S | Position du curseur et du défilement retrouvée par fichier à la réouverture (session, onglet rouvert) |
-| ✅ P1 | S | « Lumen : signaler un problème » : ticket GitHub prérempli sur le dépôt public (version, système ; pas d'extrait du journal, qui contient des chemins), rien n'est envoyé sans validation |
-| ✅ P1 | S | Historique local des fichiers déplacé hors du dossier d'installation (`%LOCALAPPDATA%\Lumen` est aussi celui de l'installeur NSIS), avec migration automatique |
+| ✅ P1 | S | « Atlas : signaler un problème » : ticket GitHub prérempli sur le dépôt public (version, système ; pas d'extrait du journal, qui contient des chemins), rien n'est envoyé sans validation |
+| ✅ P1 | S | Historique local des fichiers déplacé hors du dossier d'installation (`%LOCALAPPDATA%\Atlas` est aussi celui de l'installeur NSIS), avec migration automatique |
 | P1 | M | Tests de bout en bout : scénarios d'édition, de recherche, de Git et du panneau Claude (avec un faux `claude`), puis macOS et Linux via WebDriver |
 | ✅ P2 | S | Canal de mises à jour « préversions » dans les paramètres |
 | ✅ P2 | S | Fichier en lecture seule : verrou dans la barre d'état, bascule, avertissement avant de modifier un fichier protégé |
@@ -283,13 +283,13 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P1 | L | **Agents en parallèle isolés** : chaque tâche a son processus Claude Code dans son propre worktree Git (branche `lumen/tache-…`), la copie de travail n'est jamais touchée ; file d'attente avec un nombre maximum d'agents simultanés (limites d'usage de l'abonnement) ; place disque (store pnpm, liens), ports des serveurs de dev séparés |
+| P1 | L | **Agents en parallèle isolés** : chaque tâche a son processus Claude Code dans son propre worktree Git (branche `atlas/tache-…`), la copie de travail n'est jamais touchée ; file d'attente avec un nombre maximum d'agents simultanés (limites d'usage de l'abonnement) ; place disque (store pnpm, liens), ports des serveurs de dev séparés |
 | P1 | M | **Tableau des tâches** : état de chaque agent (en cours, attend un accord, vérification, prêt à relire, échec), coût, durée, fichiers touchés ; ouvrir la conversation, arrêter, relancer |
 | P1 | L | **Lot de changements à valider avant application** : diff fichier par fichier comme une pull request locale, explication de Claude par morceau, accepter ou rejeter chaque morceau, commentaire sur une ligne renvoyé à l'agent, « Appliquer » reporte les morceaux acceptés dans la copie de travail ; conflits via l'éditeur de fusion |
-| P1 | M | **Vérification automatique avant relecture** : `.lumen/checks.json` (typecheck, tests, lint, build) lancé dans le worktree quand l'agent a fini ; échec renvoyé à l'agent (3 essais au plus) ; badge « Vérifié » sur le lot |
+| P1 | M | **Vérification automatique avant relecture** : `.atlas/checks.json` (typecheck, tests, lint, build) lancé dans le worktree quand l'agent a fini ; échec renvoyé à l'agent (3 essais au plus) ; badge « Vérifié » sur le lot |
 | P1 | M | **Lancer plusieurs tâches d'un coup** : depuis une sélection de problèmes, TODO ou tests en échec (un agent par élément ou par groupe) ; depuis une issue GitHub (PR en brouillon à la fin) |
 | P2 | M | Déclencheurs : CI en échec (logs récupérés, correctif proposé), test qui casse, tâche planifiée (dépendances la nuit) |
-| P2 | S | Modèles de tâches partagés par l'équipe dans `.lumen/recipes/` |
+| P2 | S | Modèles de tâches partagés par l'équipe dans `.atlas/recipes/` |
 | P1 | M | **Le plan d'abord** : plan de Claude (mode plan) présenté en étapes modifiables (réordonner, supprimer, préciser), exécution seulement après approbation, progression liée à la liste de tâches |
 | P1 | M | Politique d'autorisations par projet, lisible et partagée (lecture libre, écriture dans certains dossiers, `git push` / publication / réseau sur demande, secrets interdits), appliquée par les permissions et les hooks de Claude Code |
 | P1 | M | Journal d'audit de chaque action des agents (commande, fichier lu ou écrit), consultable et exportable |

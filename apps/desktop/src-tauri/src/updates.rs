@@ -11,7 +11,7 @@ use crate::{CmdResult, err};
 /// Release fixe du dépôt public, dont le `latest.json` décrit la version la plus récente,
 /// préversion ou non (remplacé à chaque publication par le workflow Release).
 pub const PREVIEW_ENDPOINT: &str =
-    "https://github.com/ibrahim-stitou/lumen-releases/releases/download/preversions/latest.json";
+    "https://github.com/ibrahim-stitou/atlas-releases/releases/download/preversions/latest.json";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,6 +52,6 @@ mod tests {
     fn preview_endpoint_is_a_valid_url_on_the_public_repo() {
         let url = tauri::Url::parse(super::PREVIEW_ENDPOINT).unwrap();
         assert_eq!(url.host_str(), Some("github.com"));
-        assert!(url.path().starts_with("/ibrahim-stitou/lumen-releases/"));
+        assert!(url.path().starts_with("/ibrahim-stitou/atlas-releases/"));
     }
 }

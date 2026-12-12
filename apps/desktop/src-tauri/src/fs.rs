@@ -1,28 +1,28 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use lumen_core::{Entry, FileItem, SearchOptions, SearchResult, WorkspaceWatcher};
+use atlas_core::{Entry, FileItem, SearchOptions, SearchResult, WorkspaceWatcher};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::{CmdResult, blocking, err};
 
 #[tauri::command]
 pub async fn list_dir(path: PathBuf) -> CmdResult<Vec<Entry>> {
-    blocking(move || lumen_core::list_dir(&path))
+    blocking(move || atlas_core::list_dir(&path))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn read_file(path: PathBuf) -> CmdResult<String> {
-    blocking(move || lumen_core::read_text(&path))
+    blocking(move || atlas_core::read_text(&path))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn write_file(path: PathBuf, content: String) -> CmdResult<()> {
-    blocking(move || lumen_core::write_text(&path, &content))
+    blocking(move || atlas_core::write_text(&path, &content))
         .await?
         .map_err(err)
 }
@@ -65,18 +65,18 @@ fn set_readonly_flag(perms: &mut std::fs::Permissions, readonly: bool) {
 
 #[tauri::command]
 pub async fn list_files(root: PathBuf) -> CmdResult<Vec<FileItem>> {
-    blocking(move || lumen_core::list_files(&root)).await
+    blocking(move || atlas_core::list_files(&root)).await
 }
 
 /// Lignes par extension et plus gros fichiers du dossier (respecte .gitignore).
 #[tauri::command]
-pub async fn project_stats(root: PathBuf) -> CmdResult<lumen_core::stats::ProjectStats> {
-    blocking(move || lumen_core::stats::project_stats(&root, 15)).await
+pub async fn project_stats(root: PathBuf) -> CmdResult<atlas_core::stats::ProjectStats> {
+    blocking(move || atlas_core::stats::project_stats(&root, 15)).await
 }
 
 #[tauri::command]
 pub async fn search_text(root: PathBuf, options: SearchOptions) -> CmdResult<SearchResult> {
-    blocking(move || lumen_core::search(&root, &options))
+    blocking(move || atlas_core::search(&root, &options))
         .await?
         .map_err(err)
 }
@@ -86,8 +86,8 @@ pub async fn replace_in_files(
     paths: Vec<PathBuf>,
     options: SearchOptions,
     replacement: String,
-) -> CmdResult<lumen_core::replace::ReplaceResult> {
-    blocking(move || lumen_core::replace::replace_in_files(&paths, &options, &replacement))
+) -> CmdResult<atlas_core::replace::ReplaceResult> {
+    blocking(move || atlas_core::replace::replace_in_files(&paths, &options, &replacement))
         .await?
         .map_err(err)
 }
@@ -118,35 +118,35 @@ pub fn watch_workspace(
 
 #[tauri::command]
 pub async fn create_file(dir: PathBuf, name: String) -> CmdResult<PathBuf> {
-    blocking(move || lumen_core::ops::create_file(&dir, &name))
+    blocking(move || atlas_core::ops::create_file(&dir, &name))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn create_dir(dir: PathBuf, name: String) -> CmdResult<PathBuf> {
-    blocking(move || lumen_core::ops::create_dir(&dir, &name))
+    blocking(move || atlas_core::ops::create_dir(&dir, &name))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn rename_path(path: PathBuf, name: String) -> CmdResult<PathBuf> {
-    blocking(move || lumen_core::ops::rename(&path, &name))
+    blocking(move || atlas_core::ops::rename(&path, &name))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn move_path(path: PathBuf, dir: PathBuf) -> CmdResult<PathBuf> {
-    blocking(move || lumen_core::ops::move_into(&path, &dir))
+    blocking(move || atlas_core::ops::move_into(&path, &dir))
         .await?
         .map_err(err)
 }
 
 #[tauri::command]
 pub async fn trash_path(path: PathBuf) -> CmdResult<()> {
-    blocking(move || lumen_core::ops::trash(&path))
+    blocking(move || atlas_core::ops::trash(&path))
         .await?
         .map_err(err)
 }
@@ -176,11 +176,11 @@ pub fn reveal_path(path: PathBuf) -> CmdResult<()> {
 #[tauri::command]
 pub async fn settings_path() -> CmdResult<PathBuf> {
     blocking(|| {
-        let dir = lumen_dir(dirs::config_dir(), "dossier de configuration introuvable")?;
+        let dir = atlas_dir(dirs::config_dir(), "dossier de configuration introuvable")?;
         let path = dir.join("settings.json");
         if !path.exists() {
             std::fs::create_dir_all(&dir).map_err(err)?;
-            lumen_core::write_text(&path, DEFAULT_SETTINGS).map_err(err)?;
+            atlas_core::write_text(&path, DEFAULT_SETTINGS).map_err(err)?;
         }
         Ok(path)
     })
@@ -188,7 +188,7 @@ pub async fn settings_path() -> CmdResult<PathBuf> {
 }
 
 const DEFAULT_SETTINGS: &str = r#"{
-  // Paramètres de Lumen : écran Paramètres (Ctrl+,) ou ce fichier (Ctrl+S pour appliquer).
+  // Paramètres d'Atlas : écran Paramètres (Ctrl+,) ou ce fichier (Ctrl+S pour appliquer).
   // Seules les valeurs modifiées ont besoin de figurer ici ; les autres gardent leur valeur par défaut.
   "workbench.colorTheme": "dark",
 
@@ -201,12 +201,12 @@ const DEFAULT_SETTINGS: &str = r#"{
 // ── Historique local ─────────────────────────────────────────────────────────
 
 /// Identifiant de l'application (`identifier` de tauri.conf.json) : nom du dossier de données.
-const APP_ID: &str = "io.github.ibrahimstitou.lumen";
+const APP_ID: &str = "io.github.ibrahimstitou.atlas";
 
-/// Historique dans le dossier de données de l'application, et non dans `%LOCALAPPDATA%\Lumen` :
+/// Historique dans le dossier de données de l'application, et non dans `%LOCALAPPDATA%\Atlas` :
 /// sous Windows, ce dernier est le dossier d'installation, vidé à la désinstallation.
 fn history_dir() -> CmdResult<PathBuf> {
-    if let Some(dir) = std::env::var_os("LUMEN_USER_DIR") {
+    if let Some(dir) = std::env::var_os("ATLAS_USER_DIR") {
         return Ok(PathBuf::from(dir).join("history"));
     }
     Ok(dirs::data_local_dir()
@@ -215,38 +215,47 @@ fn history_dir() -> CmdResult<PathBuf> {
         .join("history"))
 }
 
-/// Au démarrage : déplace l'historique de son ancien emplacement (`<données locales>/Lumen/history`).
-pub fn migrate_history() {
-    if std::env::var_os("LUMEN_USER_DIR").is_some() {
+/// Identifiant de l'application quand elle s'appelait Lumen (dossiers repris au premier lancement).
+const LEGACY_APP_ID: &str = "io.github.ibrahimstitou.lumen";
+
+/// Au démarrage : reprend les réglages et l'historique laissés par Lumen, l'ancien nom de l'application.
+/// Copie sans rien supprimer (une installation de Lumen peut encore s'en servir), et seulement
+/// si Atlas n'a pas encore ses propres dossiers.
+pub fn migrate_from_lumen() {
+    if std::env::var_os("ATLAS_USER_DIR").is_some() {
         return;
     }
-    let Some(base) = dirs::data_local_dir() else {
-        return;
-    };
-    let old = base.join("Lumen").join("history");
-    let new = base.join(APP_ID).join("history");
-    if let Err(e) = move_dir(&old, &new) {
-        eprintln!(
-            "Lumen : historique local non déplacé ({}) : {e}",
-            old.display()
+    if let Some(config) = dirs::config_dir() {
+        copy_once(&[config.join("Lumen")], &config.join("Atlas"));
+    }
+    if let Some(base) = dirs::data_local_dir() {
+        copy_once(
+            &[
+                base.join(LEGACY_APP_ID).join("history"),
+                base.join("Lumen").join("history"),
+            ],
+            &base.join(APP_ID).join("history"),
         );
     }
 }
 
-/// Déplace le dossier `from` vers `to` s'il existe et que `to` n'existe pas encore ;
-/// copie puis supprime si le renommage échoue (autre volume). Vrai si un dossier a été déplacé.
-fn move_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<bool> {
-    if !from.is_dir() || to.exists() {
-        return Ok(false);
+/// Copie le premier dossier existant de `sources` vers `to`, si `to` n'existe pas encore.
+/// Vrai si une copie a eu lieu ; un échec est journalisé et laisse `to` absent.
+fn copy_once(sources: &[PathBuf], to: &std::path::Path) -> bool {
+    if to.exists() {
+        return false;
     }
-    if let Some(parent) = to.parent() {
-        std::fs::create_dir_all(parent)?;
+    let Some(from) = sources.iter().find(|d| d.is_dir()) else {
+        return false;
+    };
+    match copy_dir(from, to) {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("Atlas : {} non repris ({e})", from.display());
+            let _ = std::fs::remove_dir_all(to);
+            false
+        }
     }
-    if std::fs::rename(from, to).is_err() {
-        copy_dir(from, to)?;
-        std::fs::remove_dir_all(from)?;
-    }
-    Ok(true)
 }
 
 fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
@@ -275,27 +284,31 @@ mod history_tests {
     }
 
     #[test]
-    fn move_dir_moves_once_and_never_overwrites() {
-        let base = std::env::temp_dir().join(format!("lumen-move-dir-{}", std::process::id()));
+    fn copy_once_copies_first_source_and_never_overwrites() {
+        let base = std::env::temp_dir().join(format!("atlas-copy-once-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let (from, to) = (
-            base.join("old").join("history"),
-            base.join("new").join("history"),
-        );
-        std::fs::create_dir_all(from.join("abc")).unwrap();
-        std::fs::write(from.join("abc").join("1.txt"), "v1").unwrap();
+        let (missing, old, to) = (base.join("absent"), base.join("old"), base.join("new"));
+        std::fs::create_dir_all(old.join("abc")).unwrap();
+        std::fs::write(old.join("abc").join("1.txt"), "v1").unwrap();
 
-        assert!(move_dir(&from, &to).unwrap());
-        assert!(!from.exists());
+        assert!(copy_once(&[missing.clone(), old.clone()], &to));
+        assert!(
+            old.join("abc").join("1.txt").exists(),
+            "la source reste en place"
+        );
         assert_eq!(
             std::fs::read_to_string(to.join("abc").join("1.txt")).unwrap(),
             "v1"
         );
 
-        // Ancien dossier recréé : le nouveau n'est jamais écrasé.
-        std::fs::create_dir_all(&from).unwrap();
-        assert!(!move_dir(&from, &to).unwrap());
-        assert!(to.join("abc").exists());
+        // Destination déjà là : jamais écrasée.
+        std::fs::write(old.join("abc").join("1.txt"), "v2").unwrap();
+        assert!(!copy_once(std::slice::from_ref(&old), &to));
+        assert_eq!(
+            std::fs::read_to_string(to.join("abc").join("1.txt")).unwrap(),
+            "v1"
+        );
+        assert!(!copy_once(&[missing], &base.join("other")));
         std::fs::remove_dir_all(&base).unwrap();
     }
 }
@@ -303,37 +316,37 @@ mod history_tests {
 /// Fichier de paramètres utilisateur, sans le créer (lu avant l'ouverture de la fenêtre).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn user_settings_file() -> Option<PathBuf> {
-    lumen_dir(dirs::config_dir(), "")
+    atlas_dir(dirs::config_dir(), "")
         .ok()
         .map(|d| d.join("settings.json"))
 }
 
-/// Dossier de Lumen dans `base` ; `LUMEN_USER_DIR` le remplace (tests de bout en bout :
+/// Dossier d'Atlas dans `base` ; `ATLAS_USER_DIR` le remplace (tests de bout en bout :
 /// paramètres et historique jetables, sans toucher à ceux de l'utilisateur).
-fn lumen_dir(base: Option<PathBuf>, missing: &str) -> CmdResult<PathBuf> {
-    if let Some(dir) = std::env::var_os("LUMEN_USER_DIR") {
+fn atlas_dir(base: Option<PathBuf>, missing: &str) -> CmdResult<PathBuf> {
+    if let Some(dir) = std::env::var_os("ATLAS_USER_DIR") {
         return Ok(PathBuf::from(dir));
     }
-    Ok(base.ok_or(missing)?.join("Lumen"))
+    Ok(base.ok_or(missing)?.join("Atlas"))
 }
 
 /// Copie le contenu enregistré dans l'historique local ; vrai si une version a été ajoutée.
 #[tauri::command]
 pub async fn history_save(path: PathBuf, text: String, max: usize) -> CmdResult<bool> {
     blocking(move || {
-        lumen_core::history::save(&history_dir()?, &path, &text, max.min(500)).map_err(err)
+        atlas_core::history::save(&history_dir()?, &path, &text, max.min(500)).map_err(err)
     })
     .await?
 }
 
 #[tauri::command]
-pub async fn history_list(path: PathBuf) -> CmdResult<Vec<lumen_core::history::HistoryEntry>> {
-    blocking(move || lumen_core::history::list(&history_dir()?, &path).map_err(err)).await?
+pub async fn history_list(path: PathBuf) -> CmdResult<Vec<atlas_core::history::HistoryEntry>> {
+    blocking(move || atlas_core::history::list(&history_dir()?, &path).map_err(err)).await?
 }
 
 #[tauri::command]
 pub async fn history_read(path: PathBuf, id: String) -> CmdResult<String> {
-    blocking(move || lumen_core::history::read(&history_dir()?, &path, &id).map_err(err)).await?
+    blocking(move || atlas_core::history::read(&history_dir()?, &path, &id).map_err(err)).await?
 }
 
 /// Ouvre une adresse web dans le navigateur par défaut ; seuls http et https sont acceptés.

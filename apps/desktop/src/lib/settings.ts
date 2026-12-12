@@ -9,7 +9,7 @@ export type PermissionModeSetting = "default" | "acceptEdits" | "plan";
 
 export interface Settings {
   "editor.fontSize": number;
-  /** Police de l'éditeur ; vide = police par défaut de Lumen. */
+  /** Police de l'éditeur ; vide = police par défaut d'Atlas. */
   "editor.fontFamily": string;
   /** Hauteur de ligne, multiple de la taille du texte. */
   "editor.lineHeight": number;
@@ -59,7 +59,7 @@ export interface Settings {
   "lsp.enabled": boolean;
   /** Chemin de phpDebug.js (extension PHP Debug) ; vide = recherche dans les extensions de VS Code. */
   "debug.php.adapterPath": string;
-  /** Chemin de src/dapDebugServer.js (js-debug) ; vide = ~/.lumen/adapters/js-debug. */
+  /** Chemin de src/dapDebugServer.js (js-debug) ; vide = ~/.atlas/adapters/js-debug. */
   "debug.node.adapterPath": string;
   /** Chemin de adapter/codelldb (CodeLLDB) ; vide = recherche dans les extensions de VS Code. */
   "debug.rust.adapterPath": string;

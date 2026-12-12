@@ -38,7 +38,7 @@ export const ADAPTERS: Record<string, Adapter> = {
     launch: (program, cwd) => ({
       type: "python",
       request: "launch",
-      name: "Lumen",
+      name: "Atlas",
       program,
       cwd,
       console: "internalConsole",
@@ -54,7 +54,7 @@ export const ADAPTERS: Record<string, Adapter> = {
     launch: (program, cwd) => ({
       type: "php",
       request: "launch",
-      name: "Lumen",
+      name: "Atlas",
       program,
       cwd,
       // port 0 : l'adaptateur choisit un port libre et remplace ${port} par celui-ci.
@@ -70,12 +70,12 @@ const NODE: Adapter = {
   commands: ["node"],
   args: [],
   install:
-    "Téléchargez js-debug-dap (github.com/microsoft/vscode-js-debug, page Releases), décompressez-le dans ~/.lumen/adapters (dossier js-debug), ou indiquez le chemin de src/dapDebugServer.js dans le réglage « Adaptateur Node.js (js-debug) ».",
+    "Téléchargez js-debug-dap (github.com/microsoft/vscode-js-debug, page Releases), décompressez-le dans ~/.atlas/adapters (dossier js-debug), ou indiquez le chemin de src/dapDebugServer.js dans le réglage « Adaptateur Node.js (js-debug) ».",
   extension: { id: "js-debug", file: "src/dapDebugServer.js", setting: "debug.node.adapterPath", bridge: "jsdebug" },
   launch: (program, cwd) => ({
     type: "pwa-node",
     request: "launch",
-    name: "Lumen",
+    name: "Atlas",
     program,
     cwd,
     console: "internalConsole",
@@ -92,7 +92,7 @@ const RUST: Adapter = {
   extension: { id: "vadimcn.vscode-lldb", file: "adapter/codelldb", setting: "debug.rust.adapterPath", bridge: "listen", serverArgs: ["--connect", "{port}"] },
   build: "cargo",
   // terminal « console » : la sortie du programme va dans la console de débogage.
-  launch: (program, cwd) => ({ type: "lldb", request: "launch", name: "Lumen", program, cwd, args: [], sourceLanguages: ["rust"], terminal: "console" }),
+  launch: (program, cwd) => ({ type: "lldb", request: "launch", name: "Atlas", program, cwd, args: [], sourceLanguages: ["rust"], terminal: "console" }),
 };
 
 for (const ext of ["js", "mjs", "cjs", "ts", "mts", "cts"]) ADAPTERS[ext] = NODE;

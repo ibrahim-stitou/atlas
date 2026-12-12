@@ -1,5 +1,5 @@
-// Mises à jour automatiques : Lumen lit `latest.json` dans la dernière release publique
-// (ibrahim-stitou/lumen-releases), télécharge l'installeur signé en arrière-plan, puis propose
+// Mises à jour automatiques : Atlas lit `latest.json` dans la dernière release publique
+// (ibrahim-stitou/atlas-releases), télécharge l'installeur signé en arrière-plan, puis propose
 // « Redémarrer pour mettre à jour ». La signature est vérifiée par le plugin avec la clé
 // publique de tauri.conf.json : un fichier modifié est refusé.
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
@@ -35,10 +35,10 @@ export async function checkForUpdates(manual = true): Promise<void> {
   try {
     const update = await findUpdate();
     if (!update) {
-      if (manual) notifyInfo(t("Lumen est à jour."));
+      if (manual) notifyInfo(t("Atlas est à jour."));
       return;
     }
-    const progress = manual ? notifyInfo(t("Téléchargement de Lumen {version}…", { version: update.version })) : null;
+    const progress = manual ? notifyInfo(t("Téléchargement d'Atlas {version}…", { version: update.version })) : null;
     await update.download();
     if (progress !== null) dismiss(progress);
     ready = update;
@@ -65,7 +65,7 @@ async function findUpdate(): Promise<Update | null> {
 }
 
 function offerRestart(update: Update) {
-  notify(t("Lumen {version} est prêt à être installé.", { version: update.version }), {
+  notify(t("Atlas {version} est prêt à être installé.", { version: update.version }), {
     kind: "info",
     timeout: 60_000,
     actions: [
@@ -79,7 +79,7 @@ async function installAndRestart(update: Update) {
   // Fichiers modifiés : enregistrer ou abandonner d'abord, comme à la fermeture.
   if (!(await confirmQuit())) return;
   try {
-    // Sous Windows, l'installeur ferme Lumen lui-même et le relance à la fin.
+    // Sous Windows, l'installeur ferme Atlas lui-même et le relance à la fin.
     await update.install();
     await relaunch();
   } catch (e) {
@@ -87,10 +87,10 @@ async function installAndRestart(update: Update) {
   }
 }
 
-/** Version de Lumen et de son environnement, à joindre à un signalement de problème. */
+/** Version d'Atlas et de son environnement, à joindre à un signalement de problème. */
 export async function aboutText(): Promise<string> {
   const [version, tauri] = await Promise.all([getVersion(), getTauriVersion()]);
-  return `Lumen ${version} · Tauri ${tauri} · ${navigator.userAgent}`;
+  return `Atlas ${version} · Tauri ${tauri} · ${navigator.userAgent}`;
 }
 
 /** Ouvre dans le navigateur un ticket prérempli (version, plateforme) sur le dépôt public. */
@@ -98,11 +98,11 @@ export async function reportIssue() {
   await fs.openExternal(issueUrl(await aboutText()));
 }
 
-/** Affiche la version de Lumen, avec de quoi la copier ou rechercher une mise à jour. */
+/** Affiche la version d'Atlas, avec de quoi la copier ou rechercher une mise à jour. */
 export async function showAbout() {
   const text = await aboutText();
   const version = await getVersion();
-  notify(t("Lumen {version}", { version }), {
+  notify(t("Atlas {version}", { version }), {
     kind: "info",
     timeout: 20_000,
     actions: [

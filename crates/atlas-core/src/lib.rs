@@ -1,4 +1,4 @@
-//! Cœur de Lumen : système de fichiers, opérations de l'explorateur, recherche et surveillance.
+//! Cœur d'Atlas : système de fichiers, opérations de l'explorateur, recherche et surveillance.
 
 pub mod fs;
 pub mod history;

@@ -10,16 +10,16 @@ import { expect, test } from "./app";
 const DIRS = 200;
 const PER_DIR = 100;
 
-test("mesures de performance", async ({ lumen: { page, workspace } }) => {
+test("mesures de performance", async ({ atlas: { page, workspace } }) => {
   test.setTimeout(180_000);
-  const report = () => page.evaluate(() => (window as unknown as { __lumenPerf: () => Promise<PerfReport> }).__lumenPerf());
+  const report = () => page.evaluate(() => (window as unknown as { __atlasPerf: () => Promise<PerfReport> }).__atlasPerf());
 
   // Démarrage et RAM au repos, dans le petit dossier de travail.
   await page.waitForTimeout(5_000);
   const idle = await report();
 
   // Gros projet : 20 000 fichiers répartis dans 200 dossiers.
-  const big = mkdtempSync(join(tmpdir(), "lumen-perf-"));
+  const big = mkdtempSync(join(tmpdir(), "atlas-perf-"));
   try {
     for (let d = 0; d < DIRS; d++) {
       const dir = join(big, `module${String(d).padStart(3, "0")}`);
@@ -27,7 +27,7 @@ test("mesures de performance", async ({ lumen: { page, workspace } }) => {
       for (let f = 0; f < PER_DIR; f++) writeFileSync(join(dir, `fichier${f}.ts`), `export const v${f} = ${f};\n`);
     }
     writeFileSync(join(big, "LISEZMOI.md"), "# Gros projet\n");
-    await page.evaluate((dir) => localStorage.setItem("lumen.lastWorkspace", dir), big);
+    await page.evaluate((dir) => localStorage.setItem("atlas.lastWorkspace", dir), big);
     const t0 = Date.now();
     await page.reload();
     await page.locator(".tree-row", { hasText: "module199" }).waitFor({ timeout: 60_000 });
@@ -52,8 +52,8 @@ test("mesures de performance", async ({ lumen: { page, workspace } }) => {
         `### Performances\n\n${perfMarkdown(result)}\n| Gros projet, rechargement → arborescence | ${openedMs} ms |\n| Ouverture rapide (Ctrl+P) | ${quickOpenMs} ms |\n\n`,
       );
 
-    // Avec LUMEN_CDP, Lumen tourne déjà (souvent `pnpm tauri dev`, servi par Vite) : pas un démarrage à froid.
-    if (!process.env.LUMEN_CDP) expect.soft(result.startupMs ?? 0, "démarrage").toBeLessThan(20_000);
+    // Avec ATLAS_CDP, Atlas tourne déjà (souvent `pnpm tauri dev`, servi par Vite) : pas un démarrage à froid.
+    if (!process.env.ATLAS_CDP) expect.soft(result.startupMs ?? 0, "démarrage").toBeLessThan(20_000);
     expect.soft(result.ramMb ?? 0, "RAM au repos (Mo)").toBeLessThan(1_500);
     expect.soft(result.files, "fichiers indexés").toBeGreaterThanOrEqual(DIRS * PER_DIR);
     expect.soft(result.indexMs ?? 0, "indexation").toBeLessThan(10_000);
@@ -61,7 +61,7 @@ test("mesures de performance", async ({ lumen: { page, workspace } }) => {
   } finally {
     // Les autres tests attendent le dossier de travail habituel.
     await page.keyboard.press("Escape");
-    await page.evaluate((dir) => localStorage.setItem("lumen.lastWorkspace", dir), workspace);
+    await page.evaluate((dir) => localStorage.setItem("atlas.lastWorkspace", dir), workspace);
     await page.reload();
     await page.locator(".tree-row", { hasText: "hello.ts" }).waitFor({ timeout: 30_000 });
     try {

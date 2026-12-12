@@ -32,8 +32,8 @@ export const [history, setHistory] = createSignal<Notice[]>([]);
 export const [unread, setUnread] = createSignal(0);
 export const [centerOpen, setCenterOpen] = createSignal(false);
 
-const MUTED_KEY = "lumen.mutedNotices";
-const DND_KEY = "lumen.doNotDisturb";
+const MUTED_KEY = "atlas.mutedNotices";
+const DND_KEY = "atlas.doNotDisturb";
 const muted = parseMuted(localStorage.getItem(MUTED_KEY));
 /** Ne pas déranger : avertissements et informations vont dans l'historique sans bulle. */
 export const [doNotDisturb, setDnd] = createSignal(localStorage.getItem(DND_KEY) === "1");

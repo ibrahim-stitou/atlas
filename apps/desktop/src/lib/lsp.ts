@@ -164,7 +164,7 @@ export class Client {
     const initializationOptions = await spec.initializationOptions?.(root).catch(() => undefined);
     const result = await this.request("initialize", {
       processId: null,
-      clientInfo: { name: "Lumen" },
+      clientInfo: { name: "Atlas" },
       initializationOptions,
       rootUri: toUri(root),
       workspaceFolders: [{ uri: toUri(root), name: root.split(/[\\/]/).pop() }],
@@ -1210,7 +1210,7 @@ async function runInstall(name: string) {
   if (!found) setLspStatus(name, "stopped");
   const client = found ? await clients.get(name) : null;
   if (found && !client && lspStatus[name] === "missing")
-    notifyWarning(t("{name} est installé mais reste introuvable : redémarrez Lumen pour relire le PATH.", { name }));
+    notifyWarning(t("{name} est installé mais reste introuvable : redémarrez Atlas pour relire le PATH.", { name }));
   else notifyInfo(t("{name} est installé.", { name }));
 }
 

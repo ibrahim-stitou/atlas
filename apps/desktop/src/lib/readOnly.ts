@@ -1,4 +1,4 @@
-// Fichiers en lecture seule : attribut du fichier sur le disque, ou verrou posé dans Lumen.
+// Fichiers en lecture seule : attribut du fichier sur le disque, ou verrou posé dans Atlas.
 // Les modifications au clavier sont refusées avec un avertissement qui propose de rendre le fichier modifiable.
 import { EditorState, Transaction } from "@codemirror/state";
 import { createEffect, createRoot, on } from "solid-js";
@@ -9,7 +9,7 @@ import { notifyError, notifyWarning } from "./notify";
 import { baseName, norm } from "./paths";
 import { docPath, editorHooks, tabs } from "./workspace";
 
-/** `file` : attribut du fichier ; `user` : verrou posé dans Lumen (le fichier n'est pas touché). */
+/** `file` : attribut du fichier ; `user` : verrou posé dans Atlas (le fichier n'est pas touché). */
 export type Lock = "file" | "user";
 
 const [locks, setLocks] = createStore<Record<string, Lock>>({});
@@ -44,7 +44,7 @@ export async function unlock(path: string) {
   setLock(path, null);
 }
 
-/** Verrouille ou déverrouille le fichier dans Lumen. */
+/** Verrouille ou déverrouille le fichier dans Atlas. */
 export function toggleReadOnly(path: string) {
   if (lockOf(path)) void unlock(path);
   else setLock(path, "user");

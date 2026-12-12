@@ -43,7 +43,7 @@ button:hover { border-color: var(--accent); }
   height: 100%;
 }
 
-/* Barre de titre de Lumen (Windows, fenêtre sans cadre) au-dessus de la grille. */
+/* Barre de titre d'Atlas (Windows, fenêtre sans cadre) au-dessus de la grille. */
 .window-frame { display: flex; flex-direction: column; height: 100%; }
 .window-frame > .app { flex: 1; min-height: 0; height: auto; }
 .titlebar {

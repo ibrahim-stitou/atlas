@@ -185,7 +185,7 @@ export function StatusBar() {
               {(lock) => (
                 <button
                   class="status-item readonly-lock"
-                  title={lock() === "file" ? t("Fichier en lecture seule sur le disque : cliquer pour le rendre modifiable") : t("Verrouillé dans Lumen : cliquer pour déverrouiller")}
+                  title={lock() === "file" ? t("Fichier en lecture seule sur le disque : cliquer pour le rendre modifiable") : t("Verrouillé dans Atlas : cliquer pour déverrouiller")}
                   onClick={() => toggleReadOnly(tab().path)}
                 >
                   🔒 {t("Lecture seule")}
@@ -253,7 +253,7 @@ export function StatusBar() {
         {(m) => (
           <span
             title={
-              `Cœur Lumen : ${mb(m().core)}\n` +
+              `Cœur Atlas : ${mb(m().core)}\n` +
               `Total avec ${m().processes - 1} processus enfants (WebView2, terminaux, Claude…) : ${mb(m().total)}\n` +
               "Mémoire privée (comme le Gestionnaire des tâches) ; RSS hors Windows."
             }

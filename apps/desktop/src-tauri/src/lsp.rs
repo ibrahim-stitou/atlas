@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lumen_lsp::Server;
+use atlas_lsp::Server;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -30,7 +30,7 @@ struct Message {
 /// TypeScript global à utiliser quand le projet n'a pas le sien.
 #[tauri::command]
 pub fn lsp_tsserver(root: PathBuf) -> Option<String> {
-    lumen_lsp::global_tsserver(&root).map(|p| p.to_string_lossy().into_owned())
+    atlas_lsp::global_tsserver(&root).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Chemin du premier exécutable trouvé parmi `names` (PATH, puis dossiers d'outils connus).
@@ -44,7 +44,7 @@ pub fn lsp_find(names: Vec<String>) -> Option<String> {
             if path.is_absolute() {
                 path.is_file().then(|| path.to_path_buf())
             } else {
-                lumen_lsp::install::find_tool(n)
+                atlas_lsp::install::find_tool(n)
             }
         })
         .map(|p| p.to_string_lossy().into_owned())
@@ -98,16 +98,16 @@ pub fn lsp_stop_all(servers: State<'_, LspServers>) {
 /// Commande d'installation du serveur `name`, pour la montrer avant de la lancer.
 #[tauri::command]
 pub fn lsp_install_plan(name: String) -> Option<String> {
-    lumen_lsp::install::plan(&name).map(|p| p.display())
+    atlas_lsp::install::plan(&name).map(|p| p.display())
 }
 
 /// Installe le serveur `name` du catalogue ; renvoie la fin de la sortie de l'installeur.
 #[tauri::command]
 pub async fn lsp_install(name: String) -> CmdResult<String> {
     use std::time::Duration;
-    let plan = lumen_lsp::install::plan(&name)
+    let plan = atlas_lsp::install::plan(&name)
         .ok_or("installation automatique indisponible pour ce serveur")?;
-    let program = lumen_lsp::install::find_tool(plan.program).ok_or_else(|| {
+    let program = atlas_lsp::install::find_tool(plan.program).ok_or_else(|| {
         format!(
             "« {} » est introuvable : installez d'abord {}.",
             plan.program, plan.requires

@@ -91,7 +91,7 @@ pub fn write_text(path: &Path, content: &str) -> Result<(), FsError> {
         .file_name()
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
-    let tmp = dir.join(format!(".{file_name}.lumen-tmp"));
+    let tmp = dir.join(format!(".{file_name}.atlas-tmp"));
     let result = (|| {
         let mut f = fs::File::create(&tmp)?;
         f.write_all(content.as_bytes())?;
@@ -135,7 +135,7 @@ mod tests {
         let p = t.path().join("hello.rs");
         write_text(&p, "fn main() {}\n").unwrap();
         assert_eq!(read_text(&p).unwrap(), "fn main() {}\n");
-        assert!(!t.path().join(".hello.rs.lumen-tmp").exists());
+        assert!(!t.path().join(".hello.rs.atlas-tmp").exists());
     }
 
     #[test]

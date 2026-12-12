@@ -1,12 +1,12 @@
-# Contribuer à Lumen
+# Contribuer à Atlas
 
 Merci de votre intérêt ! Corrections, nouveaux langages, traductions, tests sous macOS et Linux :
 toute aide est bienvenue.
 
 ## Avant de commencer
 
-- **Bug** : ouvrez une [issue](https://github.com/ibrahim-stitou/lumen/issues) avec votre système, la version
-  de Lumen (palette de commandes, **Lumen : à propos**), les étapes pour reproduire et, si possible,
+- **Bug** : ouvrez une [issue](https://github.com/ibrahim-stitou/atlas/issues) avec votre système, la version
+  d'Atlas (palette de commandes, **Atlas : à propos**), les étapes pour reproduire et, si possible,
   le contenu de la vue **Sortie**.
 - **Nouvelle fonctionnalité** : ouvrez d'abord une issue pour en discuter. Le [backlog](docs/BACKLOG.md)
   donne les priorités du moment ; une idée qui y figure déjà a plus de chances d'être acceptée vite.
@@ -47,5 +47,5 @@ pnpm dev
 
 ## Licence
 
-Lumen est sous licence [GPL-3.0-or-later](LICENSE). En proposant une contribution, vous acceptez
+Atlas est sous licence [GPL-3.0-or-later](LICENSE). En proposant une contribution, vous acceptez
 qu'elle soit distribuée sous cette même licence.

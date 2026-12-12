@@ -178,7 +178,7 @@ impl Terminal {
         cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
-        cmd.env("LUMEN_TERMINAL", "1");
+        cmd.env("ATLAS_TERMINAL", "1");
 
         let mut child = pair.slave.spawn_command(cmd).map_err(term_err)?;
         drop(pair.slave);
@@ -187,7 +187,7 @@ impl Terminal {
         let writer = pair.master.take_writer().map_err(term_err)?;
 
         std::thread::Builder::new()
-            .name("lumen-term-read".into())
+            .name("atlas-term-read".into())
             .spawn(move || {
                 let mut buf = [0u8; 8192];
                 let mut decoder = Utf8Stream::default();
@@ -204,7 +204,7 @@ impl Terminal {
             .map_err(term_err)?;
 
         std::thread::Builder::new()
-            .name("lumen-term-wait".into())
+            .name("atlas-term-wait".into())
             .spawn(move || {
                 let code = child.wait().ok().map(|s| s.exit_code());
                 on_exit(code);
@@ -308,7 +308,7 @@ mod tests {
         assert!(list.iter().all(|p| p.shell.program.is_file()));
         let name = if cfg!(windows) { "cmd" } else { "sh" };
         assert!(find_program(name).is_some());
-        assert!(find_program("lumen-programme-inexistant").is_none());
+        assert!(find_program("atlas-programme-inexistant").is_none());
     }
 
     #[test]
@@ -333,7 +333,7 @@ mod tests {
         let mut seen = String::new();
         while start.elapsed() < Duration::from_secs(20) {
             if !sent && start.elapsed() > Duration::from_secs(2) {
-                term.write("echo lumen-ok\r").unwrap();
+                term.write("echo atlas-ok\r").unwrap();
                 sent = true;
             }
             if let Ok(s) = rx.recv_timeout(Duration::from_millis(200)) {
@@ -346,7 +346,7 @@ mod tests {
                 // La commande est renvoyée en écho : on attend aussi sa sortie. Avec une longue
                 // invite (runners macOS), l'écho est coupé par le retour à la ligne
                 // (« echo lum\ren-ok ») : la sortie seule, en début de ligne, suffit alors.
-                if seen.matches("lumen-ok").count() >= 2 || seen.contains("\nlumen-ok") {
+                if seen.matches("atlas-ok").count() >= 2 || seen.contains("\natlas-ok") {
                     return;
                 }
             }

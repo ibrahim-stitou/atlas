@@ -1,6 +1,6 @@
 # Guide de développement
 
-Ce document explique comment installer, lancer, tester et faire évoluer Lumen.
+Ce document explique comment installer, lancer, tester et faire évoluer Atlas.
 Pour l'organisation du code, voir [ARCHITECTURE.md](ARCHITECTURE.md) ; pour publier une version, [RELEASING.md](RELEASING.md).
 
 ## Prérequis
@@ -18,7 +18,7 @@ Pour l'organisation du code, voir [ARCHITECTURE.md](ARCHITECTURE.md) ; pour publ
 
 ```bash
 pnpm install
-pnpm dev                      # = pnpm --filter @lumen/desktop tauri dev
+pnpm dev                      # = pnpm --filter @atlas/desktop tauri dev
 ```
 
 `tauri dev` lance Vite (interface, rechargement à chaud sur le port 1420) puis compile et démarre le binaire Rust.
@@ -55,7 +55,7 @@ Avant chaque commit : `pnpm typecheck`, `npx vitest run`, `cargo fmt --all --che
 - **État et effets** : `src/lib/xxx.ts` (signaux et stores Solid, appels `ipc`).
 - **Affichage** : `src/components/Xxx.tsx`, sans logique métier.
 - **Accès au système** (fichiers, processus, Git, réseau) : une commande Tauri dans `src-tauri/src/<domaine>.rs`,
-  qui délègue au crate correspondant (`crates/lumen-*`) dès que le code dépasse quelques lignes.
+  qui délègue au crate correspondant (`crates/atlas-*`) dès que le code dépasse quelques lignes.
 - **Commande de la palette ou raccourci** : `src/lib/commands.ts` (un identifiant, un titre traduit, un raccourci facultatif).
 - **Paramètre utilisateur** : `src/lib/settingsSchema.ts` (type, valeur par défaut, description) ; il apparaît alors dans l'écran Paramètres.
 
@@ -81,16 +81,16 @@ Seul WebView2 (Windows) expose ce protocole : les E2E tournent donc sous Windows
 
 ```bash
 cd apps/desktop
-pnpm tauri build --debug --no-bundle            # construit target/debug/lumen-desktop.exe
+pnpm tauri build --debug --no-bundle            # construit target/debug/atlas-desktop.exe
 pnpm e2e                                        # le lance dans une instance isolée et joue les tests
-LUMEN_CDP=http://127.0.0.1:9222 npx playwright test   # ou : se brancher sur une instance déjà lancée
+ATLAS_CDP=http://127.0.0.1:9222 npx playwright test   # ou : se brancher sur une instance déjà lancée
 ```
 
 L'instance isolée utilise ses propres dossiers, sans toucher à votre configuration :
 
 | Variable | Rôle |
 |---|---|
-| `LUMEN_USER_DIR` | remplace le dossier de paramètres de Lumen |
+| `ATLAS_USER_DIR` | remplace le dossier de paramètres d'Atlas |
 | `WEBVIEW2_USER_DATA_FOLDER` | profil WebView2 jetable |
 | `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` | ouvre le port CDP |
 
@@ -125,4 +125,4 @@ Un nouveau push annule le run précédent de la même branche (`concurrency: can
 | Fenêtre blanche en développement | Vite pas encore prêt ou port 1420 occupé |
 | « Aucun serveur de langage » | serveur non installé : bouton **Installer** dans la barre d'état |
 | Le panneau Claude reste vide | `claude` absent du `PATH`, ou pas connecté (`claude` puis `/login`) |
-| Les E2E n'atteignent pas le port CDP | une autre instance WebView2 utilise le même profil : fermer Lumen ou changer `WEBVIEW2_USER_DATA_FOLDER` |
+| Les E2E n'atteignent pas le port CDP | une autre instance WebView2 utilise le même profil : fermer Atlas ou changer `WEBVIEW2_USER_DATA_FOLDER` |

@@ -24,8 +24,8 @@ const SCOPES: Record<string, string> = {
   project: "Projet (.mcp.json, partagé)",
   user: "Utilisateur (tous vos projets)",
   claudeai: "Connecteur claude.ai",
-  dynamic: "Lumen",
-  sdk: "Lumen",
+  dynamic: "Atlas",
+  sdk: "Atlas",
   plugin: "Plugin",
   enterprise: "Organisation",
   managed: "Organisation",
@@ -47,7 +47,7 @@ async function writeLocalSettings(dir: string, text: string) {
 
 /**
  * Avant de lancer Claude Code : en mode non interactif, il démarre les serveurs du
- * `.mcp.json` du projet sans demander. Lumen pose donc la question, comme le fait Claude
+ * `.mcp.json` du projet sans demander. Atlas pose donc la question, comme le fait Claude
  * Code dans un terminal, et retient la réponse dans `.claude/settings.local.json`.
  */
 export async function reviewProjectServers(dir: string): Promise<void> {
@@ -177,7 +177,7 @@ export function McpSheet() {
     const dir = workspace();
     if (!dir || !server.scope) return;
     const ok = await ask(t("Retirer le serveur MCP « {name} » ({scope}) ?", { name: server.name, scope: t(SCOPES[server.scope] ?? server.scope) }), {
-      title: "Lumen",
+      title: "Atlas",
       kind: "warning",
       okLabel: t("Retirer"),
       cancelLabel: t("Annuler"),

@@ -1,5 +1,5 @@
-// Connexion de Claude Code vue depuis Lumen : état (`claude auth status`), méthode choisie
-// dans les paramètres (appliquée aux prochains processus), connexion dans un terminal de Lumen.
+// Connexion de Claude Code vue depuis Atlas : état (`claude auth status`), méthode choisie
+// dans les paramètres (appliquée aux prochains processus), connexion dans un terminal d'Atlas.
 import { createRoot, createSignal, on, createEffect } from "solid-js";
 import { homeDir } from "@tauri-apps/api/path";
 import { assist, claudeAuth, type AuthConfig, type AuthProvider, type AuthStatus, type SecretKind, type TestReport } from "./ipc";
@@ -95,7 +95,7 @@ export async function testConnection(): Promise<TestReport> {
 }
 
 /**
- * Lance `claude auth login` (ou `setup-token`) dans un terminal de Lumen : Claude Code ouvre
+ * Lance `claude auth login` (ou `setup-token`) dans un terminal d'Atlas : Claude Code ouvre
  * le navigateur ; l'état est relu quand le terminal se termine.
  */
 export async function loginInTerminal(kind: "claudeai" | "console" | "setupToken") {

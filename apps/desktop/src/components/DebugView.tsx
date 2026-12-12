@@ -134,7 +134,7 @@ export function DebugView() {
                 value={selectedConfig() ?? ""}
                 onChange={(e) => {
                   const v = e.currentTarget.value;
-                  if (v === "__lumen_edit__") {
+                  if (v === "__atlas_edit__") {
                     e.currentTarget.value = selectedConfig() ?? "";
                     void openLaunchJson();
                   } else setSelectedConfig(v || null);
@@ -142,7 +142,7 @@ export function DebugView() {
               >
                 <option value="">Fichier actif{activePath() ? ` (${baseName(activePath()!)})` : ""}</option>
                 <For each={launchConfigs()}>{(c) => <option value={c.name}>{c.name}</option>}</For>
-                <option value={"__lumen_edit__"}>{launchConfigs().length ? "Modifier launch.json…" : "Ajouter une configuration…"}</option>
+                <option value={"__atlas_edit__"}>{launchConfigs().length ? "Modifier launch.json…" : "Ajouter une configuration…"}</option>
               </select>
             </div>
           }

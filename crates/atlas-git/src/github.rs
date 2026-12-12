@@ -89,10 +89,10 @@ pub struct PrRevisions {
     pub base: String,
 }
 
-/// Récupère la tête de la PR et sa branche cible sous `refs/lumen/`, sans toucher aux branches locales.
+/// Récupère la tête de la PR et sa branche cible sous `refs/atlas/`, sans toucher aux branches locales.
 pub fn pr_fetch(root: &Path, number: u32, base_branch: &str) -> Result<PrRevisions> {
-    let head = format!("refs/lumen/pr/{number}");
-    let base_ref = format!("refs/lumen/pr/{number}-base");
+    let head = format!("refs/atlas/pr/{number}");
+    let base_ref = format!("refs/atlas/pr/{number}-base");
     let mut cmd = git(root);
     cmd.args(["fetch", "--no-tags", "origin"])
         .arg(format!("+refs/pull/{number}/head:{head}"))

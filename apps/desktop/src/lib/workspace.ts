@@ -85,7 +85,7 @@ const docs = new Map<string, Doc>();
 
 // ── Position par fichier (curseur et défilement), retrouvée à la réouverture ─
 
-const POSITIONS_KEY = (root: string) => `lumen.positions:${norm(root).toLowerCase()}`;
+const POSITIONS_KEY = (root: string) => `atlas.positions:${norm(root).toLowerCase()}`;
 
 function savePosition(path: string, v: EditorView) {
   const root = workspace();
@@ -666,7 +666,7 @@ async function confirmDiscard(paths: string[]): Promise<boolean> {
   const names = dirty.map(baseName);
   const what = dirty.length === 1 ? `« ${names[0]} »` : `${dirty.length} fichiers (${names.slice(0, 5).join(", ")}${dirty.length > 5 ? "…" : ""})`;
   const choice = await message(`Enregistrer les modifications de ${what} ?`, {
-    title: "Lumen",
+    title: "Atlas",
     kind: "warning",
     buttons: { yes: "Enregistrer", no: "Ne pas enregistrer", cancel: "Annuler" },
   });
@@ -852,7 +852,7 @@ export function closeDeleted(path: string) {
 
 // ── Session ─────────────────────────────────────────────────────────────────
 
-const SESSION_KEY = (root: string) => `lumen.session:${norm(root)}`;
+const SESSION_KEY = (root: string) => `atlas.session:${norm(root)}`;
 let restoring = false;
 
 function persistSession() {

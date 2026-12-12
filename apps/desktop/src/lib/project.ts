@@ -15,8 +15,8 @@ import { openPick, promptText } from "./ui";
 import { dismiss, notify, notifyError } from "./notify";
 import { closeAll, reloadCleanTabs, reloadEditorConfigs, restoreSession, setError, setWorkspace, tabs, workspace } from "./workspace";
 
-const LAST_WORKSPACE = "lumen.lastWorkspace";
-const RECENT = "lumen.recentWorkspaces";
+const LAST_WORKSPACE = "atlas.lastWorkspace";
+const RECENT = "atlas.recentWorkspaces";
 
 export const [rootEntries, setRootEntries] = createSignal<Entry[]>([]);
 

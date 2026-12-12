@@ -1,5 +1,5 @@
 [package]
-name = "lumen-git"
+name = "atlas-git"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

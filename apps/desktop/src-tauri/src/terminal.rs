@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use lumen_term::{Profile, Shell, Terminal};
+use atlas_term::{Profile, Shell, Terminal};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -89,5 +89,5 @@ pub fn term_kill(terms: State<'_, Terminals>, id: u32) {
 
 #[tauri::command]
 pub fn term_profiles() -> Vec<Profile> {
-    lumen_term::profiles()
+    atlas_term::profiles()
 }

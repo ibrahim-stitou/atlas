@@ -65,8 +65,8 @@ const MAX_IMAGES = 5;
 const MAX_IMAGE_BASE64 = Math.floor((5 * 1024 * 1024 * 4) / 3);
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
-// Noms donnés aux conversations dans Lumen (Claude Code n'a pas de champ prévu pour ça).
-const NAMES_KEY = "lumen.sessionNames";
+// Noms donnés aux conversations dans Atlas (Claude Code n'a pas de champ prévu pour ça).
+const NAMES_KEY = "atlas.sessionNames";
 const sessionNames = (): Record<string, string> => JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}");
 function renameSession(id: string, name: string) {
   const names = sessionNames();
@@ -155,7 +155,7 @@ type Item =
 
 type Status = "stopped" | "starting" | "idle" | "busy";
 
-const TRUST_KEY = "lumen.trustedWorkspaces";
+const TRUST_KEY = "atlas.trustedWorkspaces";
 
 function isTrusted(dir: string): boolean {
   const list: string[] = JSON.parse(localStorage.getItem(TRUST_KEY) ?? "[]");
@@ -347,14 +347,14 @@ export function ClaudePanel() {
     if (!isTrusted(dir)) {
       const ok = await ask(
         `Claude Code va s'exécuter dans :\n${dir}\n\nLes hooks (.claude/settings.json) et serveurs MCP (.mcp.json) de ce dossier seront chargés. Faites-vous confiance à ce dossier ?`,
-        { title: "Lumen — confiance du dossier", kind: "warning", okLabel: "Faire confiance", cancelLabel: "Annuler" },
+        { title: "Atlas — confiance du dossier", kind: "warning", okLabel: "Faire confiance", cancelLabel: "Annuler" },
       );
       if (!ok) return false;
       trust(dir);
     }
     setStatus("starting");
     try {
-      // « Accepter les modifications » est appliqué par Lumen, qui garde ainsi l'original de chaque fichier.
+      // « Accepter les modifications » est appliqué par Atlas, qui garde ainsi l'original de chaque fichier.
       await reviewProjectServers(dir);
       await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode(),
         model: model() === "default" ? undefined : model(),
@@ -487,7 +487,7 @@ export function ClaudePanel() {
   const reset = async () => {
     if (status() === "busy") {
       const ok = await ask(t("Une réponse est en cours. L'arrêter et repartir d'une nouvelle session ?"), {
-        title: "Lumen", kind: "warning", okLabel: t("Nouvelle session"), cancelLabel: t("Annuler"),
+        title: "Atlas", kind: "warning", okLabel: t("Nouvelle session"), cancelLabel: t("Annuler"),
       });
       if (!ok) return;
     }
@@ -720,8 +720,8 @@ export function ClaudePanel() {
       <div class="claude-messages" ref={scroller}>
         <Show when={items.length === 0}>
           <p class="hint">
-            Lumen utilise votre installation de Claude Code et la connexion que vous y avez faite. Rien n'est
-            stocké par Lumen.
+            Atlas utilise votre installation de Claude Code et la connexion que vous y avez faite. Rien n'est
+            stocké par Atlas.
           </p>
         </Show>
         <For each={items}>
@@ -768,7 +768,7 @@ export function ClaudePanel() {
               title="Rétablir tous les fichiers tels qu'avant Claude"
               onClick={async () => {
                 const ok = await ask(`Annuler les modifications de Claude dans ${claudeChanges.length} fichier(s) ?`, {
-                  title: "Lumen",
+                  title: "Atlas",
                   kind: "warning",
                   okLabel: "Tout annuler",
                   cancelLabel: "Garder",

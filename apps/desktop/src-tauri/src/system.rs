@@ -11,7 +11,7 @@ pub struct Probe(Mutex<Option<System>>);
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryUsage {
-    /// Processus Lumen (cœur Rust).
+    /// Processus Atlas (cœur Rust).
     pub core: u64,
     /// Cœur + tous ses descendants (WebView2, terminaux, Claude, serveurs de langage…).
     pub total: u64,
@@ -29,7 +29,7 @@ fn own_memory(p: &Process) -> u64 {
     }
 }
 
-/// Mémoire de Lumen et de tout son arbre de processus (WebView2 compris).
+/// Mémoire d'Atlas et de tout son arbre de processus (WebView2 compris).
 #[tauri::command]
 pub fn memory_usage(probe: State<'_, Probe>) -> Option<MemoryUsage> {
     let me = Pid::from_u32(std::process::id());
@@ -187,7 +187,7 @@ fn listening_sockets() -> Vec<Socket> {
     found
 }
 
-/// Ports TCP en écoute ouverts par les processus lancés depuis Lumen (terminaux, tâches…),
+/// Ports TCP en écoute ouverts par les processus lancés depuis Atlas (terminaux, tâches…),
 /// un par couple port/processus, triés par port.
 #[tauri::command]
 pub async fn listening_ports() -> Vec<ListeningPort> {

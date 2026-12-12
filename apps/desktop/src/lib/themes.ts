@@ -42,7 +42,7 @@ export interface ColorTheme {
 export const THEMES: ColorTheme[] = [
   {
     id: "dark",
-    name: "Lumen sombre",
+    name: "Atlas sombre",
     dark: true,
     ui: { bg: "#1e2127", bgAlt: "#181a1f", bgHover: "#2c313a", border: "#2f343d", fg: "#abb2bf", fgStrong: "#e6e6e6", accent: "#d97757", ok: "#98c379", err: "#e06c75", warn: "#e5a44a" },
     editor: { selection: "#3e4451", activeLine: "#2c313a80", cursor: "#528bff" },
@@ -50,7 +50,7 @@ export const THEMES: ColorTheme[] = [
   },
   {
     id: "light",
-    name: "Lumen clair",
+    name: "Atlas clair",
     dark: false,
     ui: { bg: "#ffffff", bgAlt: "#f3f3f3", bgHover: "#e4e6eb", border: "#d9dce1", fg: "#3b3f46", fgStrong: "#16181c", accent: "#c15f3c", ok: "#2e7d32", err: "#c62828", warn: "#b26a00" },
     editor: { selection: "#d7e2f5", activeLine: "#f2f4f8", cursor: "#526fff" },

@@ -23,9 +23,9 @@ describe("orthographe", () => {
   });
 
   it("lit et complète le dictionnaire du projet", () => {
-    expect(parseWordList("# mots\nLumen\n\n tauri \r\n")).toEqual(["Lumen", "tauri"]);
-    expect(addToWordList("Lumen", "tauri")).toBe("Lumen\ntauri\n");
-    expect(addToWordList("Lumen\n", "lumen")).toBe("Lumen\n");
+    expect(parseWordList("# mots\nAtlas\n\n tauri \r\n")).toEqual(["Atlas", "tauri"]);
+    expect(addToWordList("Atlas", "tauri")).toBe("Atlas\ntauri\n");
+    expect(addToWordList("Atlas\n", "atlas")).toBe("Atlas\n");
     expect(addToWordList("", "x")).toBe("x\n");
     expect(cspellWords('{"words":["serde",3,"tokio"]}')).toEqual(["serde", "tokio"]);
     expect(cspellWords("pas du json")).toEqual([]);

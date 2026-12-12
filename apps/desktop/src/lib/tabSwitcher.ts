@@ -8,7 +8,7 @@ import { activate, activePath, tabs, workspace } from "./workspace";
 
 // Ordre d'utilisation des fichiers (onglets fermés compris), gardé par projet pour Ctrl+P.
 let order: string[] = [];
-const storeKey = (root: string) => `lumen.recentFiles:${norm(root).toLowerCase()}`;
+const storeKey = (root: string) => `atlas.recentFiles:${norm(root).toLowerCase()}`;
 createRoot(() => {
   createEffect(
     on(workspace, (root) => {

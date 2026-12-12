@@ -9,7 +9,7 @@ use tokio::process::{Child, ChildStdin, Command};
 #[derive(Debug, thiserror::Error)]
 pub enum ClaudeError {
     #[error(
-        "Claude Code est introuvable. Installez-le (https://code.claude.com) puis connectez-vous avec `claude` et `/login`, ou définissez LUMEN_CLAUDE_PATH."
+        "Claude Code est introuvable. Installez-le (https://code.claude.com) puis connectez-vous avec `claude` et `/login`, ou définissez ATLAS_CLAUDE_PATH."
     )]
     NotInstalled,
     #[error("identifiant de session invalide")]
@@ -31,7 +31,7 @@ pub enum ClaudeError {
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum PermissionMode {
-    /// Claude Code demande l'autorisation ; l'hôte (Lumen) répond via le protocole de contrôle.
+    /// Claude Code demande l'autorisation ; l'hôte (Atlas) répond via le protocole de contrôle.
     #[default]
     Default,
     /// Claude modifie les fichiers sans demander.
@@ -91,10 +91,10 @@ pub struct ClaudeProcess {
     stdin: Option<ChildStdin>,
 }
 
-/// Cherche le binaire `claude` : `LUMEN_CLAUDE_PATH`, puis le PATH
+/// Cherche le binaire `claude` : `ATLAS_CLAUDE_PATH`, puis le PATH
 /// (sous Windows, une installation npm fournit `claude.cmd`).
 pub fn resolve_binary() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("LUMEN_CLAUDE_PATH") {
+    if let Some(p) = std::env::var_os("ATLAS_CLAUDE_PATH") {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
@@ -151,13 +151,13 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
         "--include-partial-messages",
         "--permission-mode",
         opts.permission_mode.as_flag(),
-        // Les demandes d'autorisation et le serveur MCP « lumen » passent par
-        // le protocole de contrôle sur stdin/stdout : Lumen y répond.
+        // Les demandes d'autorisation et le serveur MCP « atlas » passent par
+        // le protocole de contrôle sur stdin/stdout : Atlas y répond.
         "--permission-prompt-tool",
         "stdio",
-        // Outils du serveur MCP de Lumen : lecture seule (éditeur, diagnostics).
+        // Outils du serveur MCP d'Atlas : lecture seule (éditeur, diagnostics).
         "--allowedTools",
-        "mcp__lumen",
+        "mcp__atlas",
     ]
     .map(String::from)
     .to_vec();
@@ -290,7 +290,7 @@ impl ClaudeProcess {
     ) -> Result<Self, ClaudeError> {
         let bin = resolve_binary().ok_or(ClaudeError::NotInstalled)?;
         // Outils de liste de tâches (TaskCreate / TaskUpdate), absents par défaut en mode
-        // non interactif : le panneau de Lumen affiche cette liste.
+        // non interactif : le panneau d'Atlas affiche cette liste.
         Self::spawn_with(
             &bin,
             &build_args(opts)?,
@@ -441,7 +441,7 @@ mod tests {
         assert!(args.contains("--output-format stream-json"));
         assert!(args.contains("--permission-mode acceptEdits"));
         assert!(args.contains("--permission-prompt-tool stdio"));
-        assert!(args.contains("--allowedTools mcp__lumen"));
+        assert!(args.contains("--allowedTools mcp__atlas"));
         assert!(args.ends_with("--resume 1518b389-d60a-4916-beed-d78d3ec45276"));
     }
 
@@ -513,7 +513,7 @@ mod tests {
 
     #[test]
     fn prefers_native_binary_behind_npm_shim() {
-        let dir = std::env::temp_dir().join(format!("lumen-shim-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("atlas-shim-{}", std::process::id()));
         let bin = dir.join("node_modules/@anthropic-ai/claude-code/bin");
         std::fs::create_dir_all(&bin).unwrap();
         let shim = dir.join("claude.cmd");

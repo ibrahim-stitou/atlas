@@ -38,7 +38,7 @@ export async function detectTasks(root: string): Promise<Task[]> {
   const names = (await fs.listDir(root).catch(() => [])).filter((e) => !e.isDir).map((e) => e.name);
   const at = (n: string) => `${root}${sep(root)}${n}`;
   const out: Task[] = [];
-  for (const dir of [".lumen", ".vscode"]) {
+  for (const dir of [".atlas", ".vscode"]) {
     const text = await read(at(`${dir}${sep(root)}tasks.json`));
     if (text) out.push(...tasksJsonTasks(text, root, `${dir}/tasks.json`));
   }

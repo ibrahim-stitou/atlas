@@ -37,7 +37,7 @@ export function Welcome() {
     <div class="welcome">
       <div class="welcome-inner">
         <header class="welcome-header">
-          <h1>Lumen</h1>
+          <h1>Atlas</h1>
           <p>{t("Éditeur de code, avec Claude à vos côtés")}</p>
         </header>
         <div class="welcome-cols">

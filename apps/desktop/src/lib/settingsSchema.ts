@@ -138,7 +138,7 @@ export const SCHEMA: SettingSpec[] = [
     key: "editor.spellCheck",
     category: "editor",
     label: "Correcteur orthographique",
-    description: "Souligne les fautes des commentaires, des chaînes en forme de phrase, du Markdown et du texte brut. Mots propres au projet : .lumen/dictionary.txt (et cspell.json).",
+    description: "Souligne les fautes des commentaires, des chaînes en forme de phrase, du Markdown et du texte brut. Mots propres au projet : .atlas/dictionary.txt (et cspell.json).",
     control: bool,
   },
   {
@@ -228,7 +228,7 @@ export const SCHEMA: SettingSpec[] = [
     key: "debug.node.adapterPath",
     category: "languages",
     label: "Adaptateur Node.js (js-debug)",
-    description: "Chemin de src/dapDebugServer.js de js-debug-dap. Vide : ~/.lumen/adapters/js-debug, puis les extensions de VS Code.",
+    description: "Chemin de src/dapDebugServer.js de js-debug-dap. Vide : ~/.atlas/adapters/js-debug, puis les extensions de VS Code.",
     control: { type: "string", placeholder: "…/js-debug/src/dapDebugServer.js" },
   },
   {
@@ -371,7 +371,7 @@ export const SCHEMA: SettingSpec[] = [
     key: "claude.monthlyBudget",
     category: "claude",
     label: "Budget mensuel (clé API)",
-    description: "Dépense maximale du mois suivie par Lumen, en dollars. Affiche le reste et prévient au dépassement. 0 : aucun budget.",
+    description: "Dépense maximale du mois suivie par Atlas, en dollars. Affiche le reste et prévient au dépassement. 0 : aucun budget.",
     control: { type: "number", min: 0, max: 100000, step: 5, unit: "$" },
   },
   // Fenêtre
@@ -414,14 +414,14 @@ export const SCHEMA: SettingSpec[] = [
     key: "window.titleBarStyle",
     category: "window",
     label: "Barre de titre",
-    description: "Windows : « Lumen » affiche les menus (Fichier, Édition, Affichage…) dans la barre de titre ; « Système » garde le cadre de Windows (menus alors dans la palette, Ctrl+Maj+P).",
-    control: { type: "enum", options: [{ value: "custom", label: "Lumen, avec menus" }, { value: "native", label: "Système" }] },
+    description: "Windows : « Atlas » affiche les menus (Fichier, Édition, Affichage…) dans la barre de titre ; « Système » garde le cadre de Windows (menus alors dans la palette, Ctrl+Maj+P).",
+    control: { type: "enum", options: [{ value: "custom", label: "Atlas, avec menus" }, { value: "native", label: "Système" }] },
   },
   {
     key: "update.checkOnStartup",
     category: "window",
     label: "Mises à jour automatiques",
-    description: "Au démarrage, cherche une nouvelle version de Lumen et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.",
+    description: "Au démarrage, cherche une nouvelle version d'Atlas et la télécharge en arrière-plan ; vous choisissez quand redémarrer pour l'installer.",
     control: bool,
   },
   {

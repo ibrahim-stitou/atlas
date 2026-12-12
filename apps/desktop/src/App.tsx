@@ -74,7 +74,7 @@ export function App() {
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => {});
   });
 
-  // Cadre de Windows retiré pour la barre de Lumen, rétabli avec le réglage « Système ».
+  // Cadre de Windows retiré pour la barre d'Atlas, rétabli avec le réglage « Système ».
   createEffect(() => {
     const custom = customTitleBar();
     if (/win/i.test(navigator.platform)) void getCurrentWindow().setDecorations(!custom).catch(() => {});

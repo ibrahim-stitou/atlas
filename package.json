@@ -1,11 +1,11 @@
 {
-  "name": "lumen-workspace",
+  "name": "atlas-workspace",
   "private": true,
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev": "pnpm --filter @lumen/desktop tauri dev",
-    "build": "pnpm --filter @lumen/desktop tauri build",
+    "dev": "pnpm --filter @atlas/desktop tauri dev",
+    "build": "pnpm --filter @atlas/desktop tauri build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   }

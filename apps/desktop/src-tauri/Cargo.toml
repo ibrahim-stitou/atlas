@@ -1,11 +1,11 @@
 [package]
-name = "lumen-desktop"
+name = "atlas-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "lumen_desktop_lib"
+name = "atlas_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -19,11 +19,11 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
-lumen-core.workspace = true
-lumen-claude.workspace = true
-lumen-term.workspace = true
-lumen-git.workspace = true
-lumen-lsp.workspace = true
+atlas-core.workspace = true
+atlas-claude.workspace = true
+atlas-term.workspace = true
+atlas-git.workspace = true
+atlas-lsp.workspace = true
 dirs.workspace = true
 spellbook = "0.4"
 

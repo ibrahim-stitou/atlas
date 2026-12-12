@@ -1,5 +1,5 @@
 /** Dépôt public où les utilisateurs signalent les problèmes. */
-export const ISSUES_URL = "https://github.com/ibrahim-stitou/lumen-releases/issues/new";
+export const ISSUES_URL = "https://github.com/ibrahim-stitou/atlas-releases/issues/new";
 
 /**
  * Lien vers un nouveau ticket prérempli : seules la version et la plateforme y figurent.

@@ -307,9 +307,9 @@ export const commands: Command[] = [
         if (tab) setEol(p, tab.eol === "\n" ? "\r\n" : "\n");
       }),
   },
-  { id: "app.checkForUpdates", title: "Lumen : rechercher des mises à jour", run: () => void checkForUpdates() },
-  { id: "app.about", title: "Lumen : à propos", run: () => void showAbout() },
-  { id: "app.quit", title: "Lumen : quitter", keys: "Alt+F4", run: () => void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close()) },
+  { id: "app.checkForUpdates", title: "Atlas : rechercher des mises à jour", run: () => void checkForUpdates() },
+  { id: "app.about", title: "Atlas : à propos", run: () => void showAbout() },
+  { id: "app.quit", title: "Atlas : quitter", keys: "Alt+F4", run: () => void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close()) },
   // Raccourcis gérés par l'éditeur ; commandes pour les menus et la palette.
   { id: "edit.undo", title: "Édition : annuler", keys: "Ctrl+Z", run: () => withView((v) => (undo(v), v.focus())) },
   { id: "edit.redo", title: "Édition : rétablir", keys: "Ctrl+Y", run: () => withView((v) => (redo(v), v.focus())) },
@@ -322,7 +322,7 @@ export const commands: Command[] = [
   { id: "file.toggleReadOnly", title: "Fichier : verrouiller ou déverrouiller (lecture seule)", run: () => withActive(toggleReadOnly) },
   { id: "notifications.doNotDisturb", title: "Notifications : ne pas déranger (activer ou désactiver)", run: toggleDoNotDisturb },
   { id: "notifications.unmute", title: "Notifications : réafficher les messages masqués", run: unmuteAll },
-  { id: "app.reportIssue", title: "Lumen : signaler un problème", run: () => void reportIssue() },
+  { id: "app.reportIssue", title: "Atlas : signaler un problème", run: () => void reportIssue() },
   {
     id: "view.nextRegion",
     title: "Affichage : zone suivante (focus)",
@@ -644,8 +644,8 @@ function fixSpelling() {
         placeholder: `« ${w.word} »`,
         items: [
           ...items.map((s) => ({ id: `=${s}`, label: s })),
-          { id: "add", label: "Ajouter au dictionnaire du projet", detail: ".lumen/dictionary.txt" },
-          { id: "ignore", label: "Ignorer", detail: "jusqu'à la fermeture de Lumen" },
+          { id: "add", label: "Ajouter au dictionnaire du projet", detail: ".atlas/dictionary.txt" },
+          { id: "ignore", label: "Ignorer", detail: "jusqu'à la fermeture d'Atlas" },
         ],
         onAccept: (id) => {
           if (id === "add") void addToProjectDictionary(w.word);

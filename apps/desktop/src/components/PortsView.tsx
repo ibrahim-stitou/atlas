@@ -1,4 +1,4 @@
-// Onglet Ports : ports TCP en écoute ouverts par les processus lancés depuis Lumen.
+// Onglet Ports : ports TCP en écoute ouverts par les processus lancés depuis Atlas.
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { t } from "../lib/i18n";
 import { fs, system, type ListeningPort } from "../lib/ipc";
@@ -43,7 +43,7 @@ export function PortsView() {
 
   return (
     <div class="ports-view">
-      <Show when={ports().length} fallback={<p class="muted ports-empty">{t("Aucun port ouvert par les terminaux, tâches ou processus lancés depuis Lumen.")}</p>}>
+      <Show when={ports().length} fallback={<p class="muted ports-empty">{t("Aucun port ouvert par les terminaux, tâches ou processus lancés depuis Atlas.")}</p>}>
         <table class="ports-table">
           <thead>
             <tr>

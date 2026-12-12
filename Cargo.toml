@@ -14,11 +14,11 @@ thiserror = "2"
 tokio = { version = "1", features = ["process", "io-util", "rt-multi-thread", "macros", "sync", "time"] }
 ignore = "0.4"
 dirs = "6"
-lumen-core = { path = "crates/lumen-core" }
-lumen-claude = { path = "crates/lumen-claude" }
-lumen-term = { path = "crates/lumen-term" }
-lumen-git = { path = "crates/lumen-git" }
-lumen-lsp = { path = "crates/lumen-lsp" }
+atlas-core = { path = "crates/atlas-core" }
+atlas-claude = { path = "crates/atlas-claude" }
+atlas-term = { path = "crates/atlas-term" }
+atlas-git = { path = "crates/atlas-git" }
+atlas-lsp = { path = "crates/atlas-lsp" }
 
 [profile.release]
 codegen-units = 1

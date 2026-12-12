@@ -110,7 +110,7 @@ export async function removePath(path?: string) {
   const targets = targetsOf(target);
   if (targets.length > 1) return removePaths(targets);
   const ok = await ask(`Mettre « ${baseName(target)} » à la corbeille ?\nVous pourrez le restaurer depuis la corbeille du système.`, {
-    title: "Lumen",
+    title: "Atlas",
     kind: "warning",
     okLabel: "Mettre à la corbeille",
     cancelLabel: "Annuler",
@@ -131,7 +131,7 @@ export async function removePaths(paths: string[]) {
   const names = paths.map(baseName);
   const list = names.slice(0, 8).join(", ") + (paths.length > 8 ? "…" : "");
   const ok = await ask(`Mettre ${paths.length} éléments à la corbeille ?\n${list}\nVous pourrez les restaurer depuis la corbeille du système.`, {
-    title: "Lumen",
+    title: "Atlas",
     kind: "warning",
     okLabel: "Mettre à la corbeille",
     cancelLabel: "Annuler",

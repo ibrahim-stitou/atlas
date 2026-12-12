@@ -1,6 +1,6 @@
 // Claude Code en profondeur, via le protocole de contrôle de `claude -p --input-format stream-json` :
-// - Lumen répond aux demandes d'autorisation (`can_use_tool`) ;
-// - Lumen héberge le serveur MCP « lumen » (`mcp_message`) : éditeur, sélection, diagnostics ;
+// - Atlas répond aux demandes d'autorisation (`can_use_tool`) ;
+// - Atlas héberge le serveur MCP « atlas » (`mcp_message`) : éditeur, sélection, diagnostics ;
 // - les fichiers modifiés par Claude gardent leur contenu d'origine, pour revue et annulation par bloc ;
 // - contexte et coût de la session pour la barre d'état.
 import { createSignal } from "solid-js";
@@ -33,7 +33,7 @@ import { docText, editorSnapshot, reloadCleanTabs, tabs, workspace } from "./wor
 // ── Envoi ───────────────────────────────────────────────────────────────────
 
 let nextRequest = 0;
-const requestId = () => `lumen-${Date.now().toString(36)}-${nextRequest++}`;
+const requestId = () => `atlas-${Date.now().toString(36)}-${nextRequest++}`;
 
 const respond = (id: string, response: unknown) =>
   claude.control({ type: "control_response", response: { subtype: "success", request_id: id, response } }).catch(() => {});
@@ -42,12 +42,12 @@ const respondError = (id: string, error: string) =>
 
 let initRequest = "";
 
-/** À envoyer juste après le lancement : déclare le serveur MCP hébergé par Lumen. */
+/** À envoyer juste après le lancement : déclare le serveur MCP hébergé par Atlas. */
 export function initializeSession(autoAcceptEdits: boolean) {
   setAutoAccept(autoAcceptEdits);
   setStats(null);
   initRequest = requestId();
-  return claude.control({ type: "control_request", request_id: initRequest, request: { subtype: "initialize", sdkMcpServers: ["lumen"] } });
+  return claude.control({ type: "control_request", request_id: initRequest, request: { subtype: "initialize", sdkMcpServers: ["atlas"] } });
 }
 
 const pending = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void }>();
@@ -126,7 +126,7 @@ const FALLBACK_MODELS: ModelInfo[] = [
   { value: "sonnet", displayName: "Sonnet", supportsEffort: true },
   { value: "haiku", displayName: "Haiku", supportsEffort: true },
 ];
-const MODELS_KEY = "lumen.claude.models";
+const MODELS_KEY = "atlas.claude.models";
 
 function readModels(raw: string | null): ModelInfo[] {
   try {
@@ -146,7 +146,7 @@ export const [models, setModels] = createSignal<ModelInfo[]>(readModels(localSto
 
 // ── Commandes `/` et skills (réponse à `initialize`) ───────────────────────
 
-const COMMANDS_KEY = "lumen.claude.commands";
+const COMMANDS_KEY = "atlas.claude.commands";
 
 function readCommands(raw: unknown): SlashCommand[] {
   if (!Array.isArray(raw)) return [];
@@ -214,7 +214,7 @@ export interface PermissionRequest {
 }
 
 export const [permissions, setPermissions] = createStore<PermissionRequest[]>([]);
-/** Mode « Accepter les modifications » : les écritures sont autorisées par Lumen, après sauvegarde de l'original. */
+/** Mode « Accepter les modifications » : les écritures sont autorisées par Atlas, après sauvegarde de l'original. */
 const [autoAccept, setAutoAccept] = createSignal(false);
 
 async function onPermission(id: string, req: any) {
@@ -222,7 +222,7 @@ async function onPermission(id: string, req: any) {
   const input: Record<string, any> = req.input ?? {};
   const path = editTarget(tool, input);
   if (tool === "AskUserQuestion") {
-    return respond(id, { behavior: "deny", message: "Lumen n'affiche pas ce formulaire : posez plutôt la question dans votre réponse." });
+    return respond(id, { behavior: "deny", message: "Atlas n'affiche pas ce formulaire : posez plutôt la question dans votre réponse." });
   }
   if (path && autoAccept()) {
     await snapshot(path);
@@ -248,7 +248,7 @@ export async function decide(id: string, decision: "allow" | "always" | "deny") 
   const req = permissions.find((p) => p.id === id);
   if (!req) return;
   setPermissions((list) => list.filter((p) => p.id !== id));
-  if (decision === "deny") return respond(id, { behavior: "deny", message: "Refusé par l'utilisateur dans Lumen." });
+  if (decision === "deny") return respond(id, { behavior: "deny", message: "Refusé par l'utilisateur dans Atlas." });
   if (req.path) await snapshot(req.path);
   return respond(id, {
     behavior: "allow",
@@ -331,7 +331,7 @@ export const [stats, setStats] = createSignal<SessionStats | null>(null);
 /** Quota de l'abonnement : survit aux sessions (il est propre au compte). */
 export const [quota, setQuota] = createSignal<Quota | null>(null);
 
-const HISTORY_KEY = "lumen.claude.usage";
+const HISTORY_KEY = "atlas.claude.usage";
 export const [usageHistory, setUsageHistory] = createSignal<UsageRecord[]>(parseHistory(localStorage.getItem(HISTORY_KEY)));
 
 function recordUsage(delta: Record<string, ModelUsage>) {
@@ -467,12 +467,12 @@ export function handleControl(m: any): boolean {
   const id: string = m.request_id;
   const req = m.request ?? {};
   if (req.subtype === "can_use_tool") void onPermission(id, req);
-  else if (req.subtype === "mcp_message" && req.server_name === "lumen") void handleMcp(req.message).then((r) => respond(id, { mcp_response: r }));
-  else void respondError(id, `Requête non prise en charge par Lumen : ${req.subtype}`);
+  else if (req.subtype === "mcp_message" && req.server_name === "atlas") void handleMcp(req.message).then((r) => respond(id, { mcp_response: r }));
+  else void respondError(id, `Requête non prise en charge par Atlas : ${req.subtype}`);
   return true;
 }
 
-// ── Serveur MCP « lumen » ───────────────────────────────────────────────────
+// ── Serveur MCP « atlas » ───────────────────────────────────────────────────
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 
@@ -480,14 +480,14 @@ const TOOLS = [
   {
     name: "get_editor_state",
     description:
-      "État de l'éditeur Lumen de l'utilisateur : fichier affiché, curseur, texte sélectionné et onglets ouverts (dont ceux non enregistrés). À utiliser quand l'utilisateur parle de « ce fichier », « ici » ou « la sélection ».",
+      "État de l'éditeur Atlas de l'utilisateur : fichier affiché, curseur, texte sélectionné et onglets ouverts (dont ceux non enregistrés). À utiliser quand l'utilisateur parle de « ce fichier », « ici » ou « la sélection ».",
     inputSchema: { type: "object", properties: {} },
     annotations: READ_ONLY,
   },
   {
     name: "get_diagnostics",
     description:
-      "Erreurs et avertissements des serveurs de langage (LSP) dans Lumen, pour un fichier ou pour tous les fichiers ouverts ou analysés. Lignes et colonnes à partir de 1.",
+      "Erreurs et avertissements des serveurs de langage (LSP) dans Atlas, pour un fichier ou pour tous les fichiers ouverts ou analysés. Lignes et colonnes à partir de 1.",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string", description: "Fichier (absolu ou relatif au projet). Omis : tous." } },
@@ -497,7 +497,7 @@ const TOOLS = [
   {
     name: "read_editor_buffer",
     description:
-      "Texte d'un fichier ouvert dans Lumen, y compris les modifications non enregistrées : le disque peut être en retard sur l'éditeur.",
+      "Texte d'un fichier ouvert dans Atlas, y compris les modifications non enregistrées : le disque peut être en retard sur l'éditeur.",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string", description: "Fichier (absolu ou relatif au projet)." } },
@@ -546,7 +546,7 @@ function callTool(name: string, args: Record<string, any>): unknown {
     }
     case "read_editor_buffer": {
       const tab = findTab(String(args.path ?? ""));
-      if (!tab) throw new Error(`Fichier non ouvert dans Lumen : ${args.path}. Lisez-le sur le disque.`);
+      if (!tab) throw new Error(`Fichier non ouvert dans Atlas : ${args.path}. Lisez-le sur le disque.`);
       return docText(tab.path) ?? "";
     }
     default:
@@ -563,7 +563,7 @@ async function handleMcp(msg: any): Promise<unknown> {
       return reply({
         protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "lumen", version: "0.1.0" },
+        serverInfo: { name: "atlas", version: "0.1.0" },
       });
     case "ping":
       return reply({});

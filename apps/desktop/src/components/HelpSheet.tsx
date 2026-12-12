@@ -30,7 +30,7 @@ const EDITOR_KEYS = [
 
 const TIPS: { keys: string; text: string }[] = [
   { keys: "Ctrl+P", text: "Aller à un fichier ; « : » pour une ligne, « @ » pour un symbole" },
-  { keys: "Ctrl+Maj+P", text: "Toutes les commandes de Lumen" },
+  { keys: "Ctrl+Maj+P", text: "Toutes les commandes d'Atlas" },
   { keys: "Ctrl+R", text: "Projets récents" },
   { keys: "Ctrl+Tab", text: "Fichier précédent (maintenir Ctrl pour parcourir)" },
   { keys: "Ctrl+Maj+F", text: "Rechercher dans le projet" },
@@ -71,7 +71,7 @@ export function HelpSheet() {
             </header>
             <Show when={tab() === "start"}>
               <section>
-                <h4>{t("Bienvenue dans Lumen")}</h4>
+                <h4>{t("Bienvenue dans Atlas")}</h4>
                 <p class="muted">{t("Un éditeur léger, avec Claude Code intégré dans le panneau de droite.")}</p>
                 <div class="help-actions">
                   <button onClick={() => run(pickFolder)}>{t("Ouvrir un dossier…")}</button>
