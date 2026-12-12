@@ -20,7 +20,7 @@ dans une application native rapide, avec Claude intégré au cœur de l'éditeur
 
 <a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo d'Atlas : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
 
-<sub>▶ <a href="docs/assets/demo.mp4">Voir la démo en vidéo (MP4, 55 s)</a></sub>
+<sub>▶ <a href="docs/assets/demo.mp4">Voir la démo en vidéo (MP4, 52 s)</a></sub>
 
 </div>
 
