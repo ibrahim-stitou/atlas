@@ -17,7 +17,9 @@ dans une application native rapide, avec Claude intégré au cœur de l'éditeur
 ![SolidJS](https://img.shields.io/badge/SolidJS-CodeMirror%206-2C4F7C?logo=solid&logoColor=white)
 ![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
 
-<img src="docs/assets/screenshot-debug.png" alt="Lumen pendant une session de débogage" width="900" />
+<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo de Lumen : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
+
+<sub>▶ <a href="docs/assets/demo.mp4">Voir la démo en vidéo (MP4, 55 s)</a></sub>
 
 </div>
 
@@ -35,6 +37,24 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 | Cœur | Node.js | **Rust natif** |
 | Taille de l'installeur | ~100 Mo et plus | **~3 Mo** |
 | Claude | une extension parmi d'autres | **intégré** : sessions, diffs, contexte de l'éditeur |
+
+## En images
+
+<div align="center">
+<img src="docs/assets/screenshot-claude.png" alt="Lumen : l'éditeur et le panneau Claude, qui vient d'ajouter une méthode et son test" width="900" />
+<br /><sub><b>Claude travaille dans votre projet</b> : lecture, modifications et tests visibles pas à pas, à côté du code.</sub>
+</div>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/screenshot-git.png" alt="Diff Git côte à côte avec indexation bloc par bloc" /><br /><sub><b>Git intégré</b> : diff côte à côte, indexation bloc par bloc.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-palette.png" alt="Palette de commandes groupée par catégorie" /><br /><sub><b>Palette de commandes</b> : commandes récentes en tête, raccourcis visibles.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/screenshot-light.png" alt="Thème clair avec le terminal intégré" /><br /><sub><b>Thèmes et terminal</b> : thème clair GitHub, terminal en onglets.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-debug.png" alt="Session de débogage avec points d'arrêt et variables" /><br /><sub><b>Débogage</b> : points d'arrêt, variables, pile d'appels.</sub></td>
+</tr>
+</table>
 
 ## Fonctionnalités
 
@@ -77,7 +97,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - Interface en **français** ou en **anglais**, changement sans redémarrage
 
 <div align="center">
-<img src="docs/assets/screenshot-editor.png" alt="L'éditeur Lumen : actions Claude au-dessus des fonctions, blame en ligne, panneau Claude" width="900" />
+<img src="docs/assets/screenshot-welcome.png" alt="Écran d'accueil de Lumen" width="900" />
 </div>
 
 ## Installation
