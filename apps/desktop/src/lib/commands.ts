@@ -578,6 +578,9 @@ export const commands: Command[] = [
     title: "Claude : revoir les modifications de Claude",
     run: () => (claudeChanges.length ? setDiffTarget({ kind: "claude", path: claudeChanges[0] }) : notifyInfo("Aucune modification de Claude à revoir.")),
   },
+  { id: "run.project", title: "Exécuter : lancer le projet", keys: "Ctrl+F5", matches: (e) => e.key === "F5" && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey, run: () => void import("./run").then((m) => m.runProject()) },
+  { id: "run.stop", title: "Exécuter : arrêter le projet", run: () => void import("./run").then((m) => m.stopProject()) },
+  { id: "run.pick", title: "Exécuter : choisir la configuration…", run: () => void import("./run").then((m) => m.pickRunConfiguration()) },
   {
     id: "debug.start",
     title: "Débogage : démarrer / continuer",

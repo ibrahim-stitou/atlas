@@ -31,7 +31,7 @@ export const MENUS: MenuDef[] = [
   {
     label: "Exécuter",
     mnemonic: "x",
-    entries: ["debug.start", "debug.restart", "debug.stop", "-", "debug.toggleBreakpoint", "debug.conditionalBreakpoint", "debug.logpoint", "-", "tasks.run", "tasks.build", "tasks.test", "tasks.rerun", "-", "tests.runAll", "tests.coverage"],
+    entries: ["run.project", "run.stop", "run.pick", "-", "debug.start", "debug.restart", "debug.stop", "-", "debug.toggleBreakpoint", "debug.conditionalBreakpoint", "debug.logpoint", "-", "tasks.run", "tasks.build", "tasks.test", "tasks.rerun", "-", "tests.runAll", "tests.coverage"],
   },
   {
     label: "Terminal",

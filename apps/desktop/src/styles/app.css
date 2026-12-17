@@ -1102,3 +1102,15 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* Bouton Exécuter (barre de titre, ou barre d'état sans barre de titre d'Atlas). */
+.run-widget { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 6px; -webkit-app-region: no-drag; }
+.run-widget button { height: 24px; border: none; border-radius: 4px; background: none; color: var(--fg); display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.run-widget button:hover { background: var(--bg-hover); color: var(--fg-strong); }
+.run-config { font-size: 12px; max-width: 220px; }
+.run-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-start { color: #4ec97a !important; }
+.run-stop { color: #e5534b !important; }
+.run-widget.active .run-config { color: var(--fg-strong); }
+.statusbar .run-widget { padding: 0 2px; }
+.statusbar .run-widget button { height: 18px; }

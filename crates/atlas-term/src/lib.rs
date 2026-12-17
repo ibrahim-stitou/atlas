@@ -19,6 +19,8 @@ pub struct Terminal {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// Processus du shell : à la fermeture, tout son arbre est arrêté.
+    pid: Option<u32>,
 }
 
 /// Programme lancé dans le terminal, avec ses arguments.
@@ -183,6 +185,7 @@ impl Terminal {
         let mut child = pair.slave.spawn_command(cmd).map_err(term_err)?;
         drop(pair.slave);
         let killer = child.clone_killer();
+        let pid = child.process_id();
         let mut reader = pair.master.try_clone_reader().map_err(term_err)?;
         let writer = pair.master.take_writer().map_err(term_err)?;
 
@@ -215,6 +218,7 @@ impl Terminal {
             master: pair.master,
             writer,
             killer,
+            pid,
         })
     }
 
@@ -237,8 +241,37 @@ impl Terminal {
 
 impl Drop for Terminal {
     fn drop(&mut self) {
+        // Les descendants d'abord (mvn → serveur lancé par Cargo, npm → node…) : tués avec le
+        // seul shell, ils resteraient orphelins et garderaient leurs ports.
+        if let Some(pid) = self.pid {
+            kill_tree(pid);
+        }
         let _ = self.killer.kill();
     }
+}
+
+/// Arrête un processus et tous ses descendants.
+#[cfg(windows)]
+fn kill_tree(pid: u32) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x0800_0000)
+        .status();
+}
+
+/// Arrête le groupe de processus du shell (chef de session dans son pty).
+#[cfg(unix)]
+fn kill_tree(pid: u32) {
+    let _ = std::process::Command::new("kill")
+        .args(["-TERM", "--", &format!("-{pid}")])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }
 
 /// Décodage UTF-8 d'un flux découpé arbitrairement : un caractère multi-octets

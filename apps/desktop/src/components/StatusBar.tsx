@@ -1,3 +1,5 @@
+import { RunWidget } from "./RunWidget";
+import { customTitleBar } from "./TitleBar";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { doNotDisturb, toggleCenter, unread } from "../lib/notify";
 import { zoomReset } from "../lib/zoom";
@@ -98,6 +100,10 @@ export function StatusBar() {
 
   return (
     <footer class="statusbar" tabIndex={-1} data-focus-self aria-label={t("Barre d'état")} classList={{ debugging: debugStatus() !== "inactive" }} onContextMenu={itemsMenu}>
+      {/* Sans barre de titre d'Atlas (macOS, Linux, cadre natif) : le bouton Exécuter vit ici. */}
+      <Show when={!customTitleBar()}>
+        <RunWidget />
+      </Show>
       <Show when={debugStatus() !== "inactive"}>
         <button class="status-item debug-target" title="Afficher la vue Débogage" onClick={() => showSidebar("debug")}>
           ⬢ {debugTarget()} · {DEBUG_LABELS[debugStatus()]}

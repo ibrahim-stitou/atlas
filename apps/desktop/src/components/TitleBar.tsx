@@ -6,6 +6,7 @@ import { activePath, tabs, workspace } from "../lib/workspace";
 import { windowTitle } from "../lib/windowTitleLogic";
 import { settings } from "../lib/settings";
 import { t, tTitle } from "../lib/i18n";
+import { RunWidget } from "./RunWidget";
 
 const byId = (id: string) => commands.find((c) => c.id === id);
 const lookup = (id: string) => {
@@ -175,6 +176,7 @@ export function TitleBar() {
       <div class="titlebar-title" data-tauri-drag-region title={title()}>
         {title()}
       </div>
+      <RunWidget />
       <div class="titlebar-controls">
         <button class="titlebar-control" title={t("Réduire")} aria-label={t("Réduire")} onClick={() => void win.minimize()}>
           <svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5h10" stroke="currentColor" /></svg>

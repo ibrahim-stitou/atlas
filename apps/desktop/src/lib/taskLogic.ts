@@ -7,7 +7,8 @@ export interface Task {
   command: string;
   /** Dossier d'exécution, absolu ; le workspace s'il est absent. */
   cwd?: string;
-  group?: "build" | "test";
+  /** run : lancement de l'application (bouton Exécuter). */
+  group?: "build" | "test" | "run";
   isDefault?: boolean;
 }
 
@@ -39,7 +40,7 @@ export function packageManager(files: string[]): PackageManager {
 }
 
 const groupOf = (name: string): Task["group"] =>
-  /^(build|compile)(:|$)/.test(name) ? "build" : /^test(:|$)/.test(name) ? "test" : undefined;
+  /^(build|compile)(:|$)/.test(name) ? "build" : /^test(:|$)/.test(name) ? "test" : /^(dev|start|serve)$/.test(name) ? "run" : undefined;
 
 export function npmTasks(packageJson: string, pm: PackageManager): Task[] {
   let scripts: Record<string, unknown> = {};
@@ -71,13 +72,13 @@ export function cargoTasks(): Task[] {
     { label: "check", source: "cargo", command: "cargo check", group: "build" },
     { label: "clippy", source: "cargo", command: "cargo clippy --all-targets" },
     { label: "test", source: "cargo", command: "cargo test", group: "test" },
-    { label: "run", source: "cargo", command: "cargo run" },
+    { label: "run", source: "cargo", command: "cargo run", group: "run" },
   ];
 }
 
 export function artisanTasks(): Task[] {
   return [
-    { label: "serve", source: "artisan", command: "php artisan serve" },
+    { label: "serve", source: "artisan", command: "php artisan serve", group: "run" },
     { label: "test", source: "artisan", command: "php artisan test", group: "test" },
     { label: "migrate", source: "artisan", command: "php artisan migrate" },
     { label: "route:list", source: "artisan", command: "php artisan route:list" },
@@ -118,20 +119,53 @@ export function mavenTasks(pom: string, mvn: string): Task[] {
     t("clean", "clean"),
     t("dependency:tree", "dependency:tree"),
   ];
-  if (isSpringBoot(pom)) out.unshift(t("spring-boot:run", "spring-boot:run"));
-  if (/jetty-maven-plugin|jetty-ee\d+-maven-plugin/.test(pom)) out.push(t("jetty:run", "jetty:run"));
-  if (/cargo-maven\d?-plugin/.test(pom)) out.push(t("cargo:run", "cargo:run"));
+  const server = (label: string) => t(label, label, "run");
+  if (isSpringBoot(pom)) out.unshift(server("spring-boot:run"));
+  if (/jetty-maven-plugin|jetty-ee\d+-maven-plugin/.test(pom)) out.push(server("jetty:run"));
+  if (/cargo-maven\d?-plugin/.test(pom)) out.push(server("cargo:run"));
   if (/wildfly-maven-plugin/.test(pom)) out.push(t("wildfly:deploy", "wildfly:deploy"));
-  if (/liberty-maven-plugin/.test(pom)) out.push(t("liberty:dev", "liberty:dev"));
-  if (/quarkus-maven-plugin/.test(pom)) out.unshift(t("quarkus:dev", "quarkus:dev"));
+  if (/liberty-maven-plugin/.test(pom)) out.push(server("liberty:dev"));
+  if (/quarkus-maven-plugin/.test(pom)) out.unshift(server("quarkus:dev"));
+  // war sans serveur déclaré : Tomcat téléchargé et lancé par Cargo, sans toucher au pom.xml.
+  if (isWar(pom) && !isSpringBoot(pom) && !out.some((x) => x.group === "run")) out.push(tomcatTask(pom, mvn));
   return out;
+}
+
+export const CARGO_PLUGIN = "org.codehaus.cargo:cargo-maven3-plugin:1.10.30";
+/** Tomcat 10.1 (Jakarta EE, jakarta.*) ou 9.0 (Java EE, javax.*), depuis Maven Central. */
+export const TOMCAT = { tomcat10x: "10.1.63", tomcat9x: "9.0.125" } as const;
+const quoted = (s: string) => `"${s}"`;
+
+/** Ancienne API javax.servlet (Java EE 8 et avant) sans jakarta.servlet. */
+export const usesJavax = (pom: string) => /javax\.servlet/.test(pom) && !/jakarta\.servlet/.test(pom);
+
+export function tomcatTask(pom: string, mvn: string, port = 8080): Task {
+  const container = usesJavax(pom) ? "tomcat9x" : "tomcat10x";
+  const version = TOMCAT[container];
+  const url = `https://repo.maven.apache.org/maven2/org/apache/tomcat/tomcat/${version}/tomcat-${version}.zip`;
+  const props = [`-Dcargo.maven.containerId=${container}`, `-Dcargo.maven.containerUrl=${url}`, `-Dcargo.servlet.port=${port}`].map(quoted).join(" ");
+  return { label: `Tomcat ${version}`, source: "maven", command: `${mvn} package -DskipTests ${CARGO_PLUGIN}:run ${props}`, group: "run" };
+}
+
+/** Configurations du bouton Exécuter, la plus probable d'abord ; la dernière lancée reste en tête. */
+export function runTasks(tasks: readonly Task[], last?: string): Task[] {
+  const rank = (t: Task) => {
+    const i = ["spring-boot:run", "bootRun", "quarkus:dev", "dev", "serve", "start"].indexOf(t.label);
+    return i < 0 ? 10 : i;
+  };
+  const key = (t: Task) => `${t.source}:${t.label}`;
+  return tasks
+    .filter((t) => t.group === "run")
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => Number(key(b.t) === last) - Number(key(a.t) === last) || rank(a.t) - rank(b.t) || a.i - b.i)
+    .map(({ t }) => t);
 }
 
 export function gradleTasks(build: string, gradle: string): Task[] {
   const t = (label: string, task: string, group?: Task["group"], isDefault = false): Task => ({ label, source: "gradle", command: `${gradle} ${task}`, group, isDefault });
   const out = [t("build", "build", "build", true), t("test", "test", "test"), t("clean", "clean"), t("assemble", "assemble", "build"), t("dependencies", "dependencies")];
-  if (isSpringBoot(build)) out.unshift(t("bootRun", "bootRun"));
-  else if (/\bapplication\b/.test(build)) out.unshift(t("run", "run"));
+  if (isSpringBoot(build)) out.unshift(t("bootRun", "bootRun", "run"));
+  else if (/\bapplication\b/.test(build)) out.unshift(t("run", "run", "run"));
   if (isWar(build)) out.push(t("war", "war", "build"));
   return out;
 }

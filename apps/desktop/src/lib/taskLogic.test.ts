@@ -9,7 +9,7 @@ describe("détection des tâches", () => {
     expect(tasks.map((t) => [t.label, t.command, t.group])).toEqual([
       ["build", "pnpm run build", "build"],
       ["test", "pnpm run test", "test"],
-      ["dev", "pnpm run dev", undefined],
+      ["dev", "pnpm run dev", "run"],
     ]);
     expect(npmTasks("{pas du json", "npm")).toEqual([]);
   });
@@ -106,5 +106,28 @@ describe("liens du terminal", () => {
     expect(findLinks("built in 1.5s, version 2.0.1, voir index.html")).toEqual([]);
     expect(findLinks('  File "app/x.py", line 3')[0]).toMatchObject({ path: "app/x.py", line: 3 });
     expect(findLinks("C:\\Users\\moi\\p\\a.php:14")[0]).toMatchObject({ path: "C:\\Users\\moi\\p\\a.php", line: 14 });
+  });
+});
+
+describe("bouton Exécuter", () => {
+  it("Tomcat pour un war sans serveur déclaré", async () => {
+    const { mavenTasks, CARGO_PLUGIN } = await import("./taskLogic");
+    const war = "<project><packaging>war</packaging><dependency><groupId>jakarta.platform</groupId></dependency></project>";
+    const tomcat = mavenTasks(war, "mvn").find((t) => t.group === "run")!;
+    expect(tomcat.label).toBe("Tomcat 10.1.63");
+    expect(tomcat.command).toContain(`mvn package -DskipTests ${CARGO_PLUGIN}:run "-Dcargo.maven.containerId=tomcat10x"`);
+    expect(tomcat.command).toContain('"-Dcargo.maven.containerUrl=https://repo.maven.apache.org/maven2/org/apache/tomcat/tomcat/10.1.63/tomcat-10.1.63.zip"');
+    const javax = mavenTasks("<packaging>war</packaging><artifactId>javax.servlet-api</artifactId>", "mvn").find((t) => t.group === "run")!;
+    expect(javax.label).toBe("Tomcat 9.0.125");
+    // Serveur déjà déclaré, ou Spring Boot : pas de Tomcat ajouté.
+    expect(mavenTasks("<packaging>war</packaging><artifactId>jetty-maven-plugin</artifactId>", "mvn").filter((t) => t.group === "run").map((t) => t.label)).toEqual(["jetty:run"]);
+    expect(mavenTasks("<packaging>war</packaging><artifactId>spring-boot-maven-plugin</artifactId>", "mvn").filter((t) => t.group === "run").map((t) => t.label)).toEqual(["spring-boot:run"]);
+    expect(mavenTasks("<packaging>jar</packaging>", "mvn").some((t) => t.group === "run")).toBe(false);
+  });
+  it("ordre des configurations", async () => {
+    const { runTasks, npmTasks, gradleTasks } = await import("./taskLogic");
+    const tasks = [...npmTasks('{"scripts":{"start":"node .","dev":"vite","lint":"eslint"}}', "npm"), ...gradleTasks("id 'org.springframework.boot'", "gradle")];
+    expect(runTasks(tasks).map((t) => t.label)).toEqual(["bootRun", "dev", "start"]);
+    expect(runTasks(tasks, "npm:start").map((t) => t.label)).toEqual(["start", "bootRun", "dev"]);
   });
 });

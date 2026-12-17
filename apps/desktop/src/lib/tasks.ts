@@ -24,7 +24,7 @@ import {
   type Task,
   tasksJsonTasks,
 } from "./taskLogic";
-import { defaultProfile, loadProfiles, openTerminal } from "./terminals";
+import { closePane, defaultProfile, loadProfiles, openTerminal, type Pane } from "./terminals";
 import { openPick, showPanel } from "./ui";
 import { openFile, workspace } from "./workspace";
 
@@ -70,8 +70,17 @@ export async function detectTasks(root: string): Promise<Task[]> {
 let lastTask: Task | null = null;
 const MAX_OUTPUT = 2_000_000;
 
-/** Lance une tâche dans un terminal ; résout avec son code de sortie. */
-export async function runTask(task: Task): Promise<number | null> {
+/** Tâches en cours arrêtables : fin de suivi sans attendre la sortie du shell. */
+const stoppers = new Map<Pane, () => void>();
+
+/** Arrête une tâche lancée par runTask : ferme son terminal, ce qui tue le processus. */
+export function stopTask(pane: Pane) {
+  stoppers.get(pane)?.();
+  closePane(pane);
+}
+
+/** Lance une tâche dans un terminal ; résout avec son code de sortie (null si arrêtée). */
+export async function runTask(task: Task, opts: { onPane?: (pane: Pane) => void } = {}): Promise<number | null> {
   const root = workspace();
   if (!root) {
     notifyInfo("Ouvrez un dossier avant de lancer une tâche.");
@@ -83,7 +92,14 @@ export async function runTask(task: Task): Promise<number | null> {
   if (profile?.id === "wsl") profile = (await loadProfiles()).find((p) => p.id !== "wsl") ?? profile;
   const cwd = task.cwd ? absoluteFrom(root, task.cwd) : root;
   let output = "";
-  const done = beginJob(t("Tâche"), task.label);
+  const job = beginJob(t("Tâche"), task.label);
+  let ended = false;
+  const done = () => {
+    if (ended) return false;
+    ended = true;
+    job();
+    return true;
+  };
   return new Promise((resolve) => {
     const pane = openTerminal({
       title: `${task.source} : ${task.label}`,
@@ -93,11 +109,19 @@ export async function runTask(task: Task): Promise<number | null> {
         if (output.length < MAX_OUTPUT) output += data;
       },
       onExit: (code) => {
-        done();
+        if (pane) stoppers.delete(pane);
+        if (!done()) return;
         finish(task, cwd, output, code);
         resolve(code);
       },
     });
+    if (pane) {
+      stoppers.set(pane, () => {
+        stoppers.delete(pane);
+        if (done()) resolve(null);
+      });
+      opts.onPane?.(pane);
+    }
     // Terminal refusé (limite atteinte…) : pas de fin à attendre.
     if (!pane) {
       done();
