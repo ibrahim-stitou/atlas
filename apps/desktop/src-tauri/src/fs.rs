@@ -20,6 +20,15 @@ pub async fn read_file(path: PathBuf) -> CmdResult<String> {
         .map_err(err)
 }
 
+/// Rapports JUnit (Maven, Gradle) écrits depuis `since_ms` (millisecondes depuis l'époque Unix).
+#[tauri::command]
+pub async fn junit_reports(root: PathBuf, since_ms: u64) -> CmdResult<Vec<String>> {
+    // Marge d'une seconde : certains systèmes de fichiers arrondissent la date de modification.
+    let since =
+        std::time::UNIX_EPOCH + std::time::Duration::from_millis(since_ms.saturating_sub(1000));
+    blocking(move || atlas_core::junit::recent_reports(&root, since)).await
+}
+
 #[tauri::command]
 pub async fn write_file(path: PathBuf, content: String) -> CmdResult<()> {
     blocking(move || atlas_core::write_text(&path, &content))
@@ -206,13 +215,17 @@ const APP_ID: &str = "io.github.ibrahimstitou.atlas";
 /// Historique dans le dossier de données de l'application, et non dans `%LOCALAPPDATA%\Atlas` :
 /// sous Windows, ce dernier est le dossier d'installation, vidé à la désinstallation.
 fn history_dir() -> CmdResult<PathBuf> {
+    Ok(app_data_dir()?.join("history"))
+}
+
+/// Dossier de données de l'application (historique, serveurs téléchargés) ; `ATLAS_USER_DIR` le remplace.
+pub fn app_data_dir() -> CmdResult<PathBuf> {
     if let Some(dir) = std::env::var_os("ATLAS_USER_DIR") {
-        return Ok(PathBuf::from(dir).join("history"));
+        return Ok(PathBuf::from(dir));
     }
     Ok(dirs::data_local_dir()
         .ok_or("dossier de données introuvable")?
-        .join(APP_ID)
-        .join("history"))
+        .join(APP_ID))
 }
 
 /// Identifiant de l'application quand elle s'appelait Lumen (dossiers repris au premier lancement).

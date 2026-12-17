@@ -245,7 +245,8 @@ describe("Renommage lié des balises HTML", async () => {
   const { linkedTagRename } = await import("./linkedTags");
   const edit = (doc: string, change: { from: number; to?: number; insert?: string }, userEvent = "input.type") => {
     const state = EditorState.create({ doc, extensions: [html(), linkedTagRename] });
-    ensureSyntaxTree(state, state.doc.length);
+    // Analyse complète avant la modification, même sur une machine chargée.
+    ensureSyntaxTree(state, state.doc.length, 5000);
     return state.update({ changes: change, userEvent }).state.doc.toString();
   };
 

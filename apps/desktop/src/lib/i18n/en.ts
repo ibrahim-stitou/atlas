@@ -183,6 +183,9 @@ export const en: Record<string, string> = {
   "Retour à la ligne": "Word wrap",
   "Saut de ligne final": "Insert final newline",
   "Serveurs de langage": "Language servers",
+  "Mémoire de Java (JDT LS)": "Java memory (JDT LS)",
+  "Mémoire maximale du serveur de langage Java (option -Xmx), par exemple 2G ou 4096M. Prise en compte au prochain démarrage du serveur.":
+    "Maximum memory of the Java language server (-Xmx option), for example 2G or 4096M. Applied the next time the server starts.",
   "Adaptateur PHP (Xdebug)": "PHP adapter (Xdebug)",
   "Adaptateur Node.js (js-debug)": "Node.js adapter (js-debug)",
   "Chemin de src/dapDebugServer.js de js-debug-dap. Vide : ~/.atlas/adapters/js-debug, puis les extensions de VS Code.":

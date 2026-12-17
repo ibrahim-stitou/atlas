@@ -3,6 +3,7 @@
 //! (initialize, complétion, diagnostics…) est géré côté interface.
 
 pub mod install;
+pub mod jdtls;
 
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Write};

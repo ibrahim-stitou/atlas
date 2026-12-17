@@ -100,6 +100,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::read_file,
+            fs::junit_reports,
             fs::write_file,
             fs::is_readonly,
             fs::set_readonly,
@@ -162,6 +163,7 @@ pub fn run() {
             lsp::lsp_install_plan,
             lsp::lsp_install,
             lsp::lsp_tsserver,
+            lsp::lsp_jdtls_launch,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,

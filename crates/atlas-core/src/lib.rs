@@ -2,6 +2,7 @@
 
 pub mod fs;
 pub mod history;
+pub mod junit;
 pub mod ops;
 pub mod replace;
 pub mod search;

@@ -57,6 +57,8 @@ export interface Settings {
   "terminal.cursorBlink": boolean;
   "terminal.defaultProfile": string;
   "lsp.enabled": boolean;
+  /** Mémoire maximale d'Eclipse JDT LS (option -Xmx de Java), par exemple 2G. */
+  "java.jdtls.maxHeap": string;
   /** Chemin de phpDebug.js (extension PHP Debug) ; vide = recherche dans les extensions de VS Code. */
   "debug.php.adapterPath": string;
   /** Chemin de src/dapDebugServer.js (js-debug) ; vide = ~/.atlas/adapters/js-debug. */
@@ -153,6 +155,7 @@ export const DEFAULTS: Settings = {
   "terminal.cursorBlink": true,
   "terminal.defaultProfile": "",
   "lsp.enabled": true,
+  "java.jdtls.maxHeap": "2G",
   "debug.php.adapterPath": "",
   "debug.node.adapterPath": "",
   "debug.rust.adapterPath": "",

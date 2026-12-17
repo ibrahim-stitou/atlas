@@ -10,6 +10,10 @@ import { absoluteFrom, relativeTo } from "./paths";
 import {
   artisanTasks,
   cargoTasks,
+  gradleCommand,
+  gradleTasks,
+  mavenCommand,
+  mavenTasks,
   commandArgs,
   composerTasks,
   composeServices,
@@ -52,6 +56,10 @@ export async function detectTasks(root: string): Promise<Task[]> {
   }
   if (names.includes("artisan")) out.push(...artisanTasks());
   if (names.includes("Cargo.toml")) out.push(...cargoTasks());
+  const windows = /win/i.test(navigator.platform);
+  if (names.includes("pom.xml")) out.push(...mavenTasks((await read(at("pom.xml"))) ?? "", mavenCommand(names, windows)));
+  const gradleBuild = names.find((n) => n === "build.gradle" || n === "build.gradle.kts");
+  if (gradleBuild) out.push(...gradleTasks((await read(at(gradleBuild))) ?? "", gradleCommand(names, windows)));
   const compose = composeFile(names);
   if (compose) out.push(...composeTasks(compose, composeServices((await read(at(compose))) ?? "")));
   return out;
@@ -136,7 +144,7 @@ export async function pickTask(group?: Task["group"]) {
     return notifyInfo(
       group
         ? `Aucune tâche de ${group === "build" ? "compilation" : "test"} trouvée.`
-        : "Aucune tâche trouvée : package.json, composer.json, Cargo.toml, artisan, docker compose ou .vscode/tasks.json.",
+        : "Aucune tâche trouvée : package.json, composer.json, Cargo.toml, pom.xml, build.gradle, artisan, docker compose ou .vscode/tasks.json.",
     );
   openPick({
     placeholder: group ? `Tâche de ${group === "build" ? "compilation" : "test"}` : "Tâche à lancer",

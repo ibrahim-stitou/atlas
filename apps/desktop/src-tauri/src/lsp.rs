@@ -33,6 +33,54 @@ pub fn lsp_tsserver(root: PathBuf) -> Option<String> {
     atlas_lsp::global_tsserver(&root).map(|p| p.to_string_lossy().into_owned())
 }
 
+/// Commande qui lance Eclipse JDT LS pour le projet `root`, ou `None` s'il n'est pas installé.
+#[derive(Serialize)]
+pub struct Launch {
+    command: String,
+    args: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn lsp_jdtls_launch(
+    root: PathBuf,
+    max_heap: Option<String>,
+) -> CmdResult<Option<Launch>> {
+    use atlas_lsp::jdtls;
+    let base = crate::fs::app_data_dir()?;
+    let Some(home) = jdtls::installed(&base) else {
+        return Ok(None);
+    };
+    let launcher = jdtls::launcher(&home)
+        .ok_or("lanceur Equinox introuvable dans l'installation de JDT LS")?;
+    let (java, _) = tauri::async_runtime::spawn_blocking(jdtls::find_java)
+        .await
+        .map_err(err)?
+        .map_err(|best| match best {
+            Some(v) => format!(
+                "le serveur Java demande Java {} ou plus récent pour tourner (trouvé : Java {v}). Installez un JDK {} (adoptium.net) ou définissez JAVA_HOME ; vos projets peuvent toujours viser une version plus ancienne.",
+                jdtls::MIN_JAVA,
+                jdtls::MIN_JAVA
+            ),
+            None => format!(
+                "Java est introuvable : installez un JDK {} ou plus récent (adoptium.net), ou définissez JAVA_HOME.",
+                jdtls::MIN_JAVA
+            ),
+        })?;
+    let data = jdtls::data_dir(&base, &root);
+    let heap = max_heap.filter(|h| h.len() <= 6 && h.chars().all(|c| c.is_ascii_alphanumeric()));
+    let args = jdtls::args(
+        &home,
+        &launcher,
+        &data,
+        jdtls::lombok_jar().as_deref(),
+        heap.as_deref().unwrap_or("2G"),
+    );
+    Ok(Some(Launch {
+        command: java.to_string_lossy().into_owned(),
+        args,
+    }))
+}
+
 /// Chemin du premier exécutable trouvé parmi `names` (PATH, puis dossiers d'outils connus).
 #[tauri::command]
 pub fn lsp_find(names: Vec<String>) -> Option<String> {
@@ -98,13 +146,37 @@ pub fn lsp_stop_all(servers: State<'_, LspServers>) {
 /// Commande d'installation du serveur `name`, pour la montrer avant de la lancer.
 #[tauri::command]
 pub fn lsp_install_plan(name: String) -> Option<String> {
+    if name == JDTLS {
+        use atlas_lsp::jdtls;
+        return Some(format!(
+            "téléchargement d'Eclipse JDT LS {} (environ {} Mo, download.eclipse.org) dans le dossier de données d'Atlas",
+            jdtls::VERSION,
+            jdtls::SIZE_MB
+        ));
+    }
     atlas_lsp::install::plan(&name).map(|p| p.display())
 }
+
+/// Nom du serveur Java dans le catalogue de l'interface.
+const JDTLS: &str = "Eclipse JDT LS";
 
 /// Installe le serveur `name` du catalogue ; renvoie la fin de la sortie de l'installeur.
 #[tauri::command]
 pub async fn lsp_install(name: String) -> CmdResult<String> {
     use std::time::Duration;
+    if name == JDTLS {
+        let base = crate::fs::app_data_dir()?;
+        let home = tauri::async_runtime::spawn_blocking(move || {
+            atlas_lsp::jdtls::download_and_install(&base)
+        })
+        .await
+        .map_err(err)??;
+        return Ok(format!(
+            "Eclipse JDT LS {} installé dans {}",
+            atlas_lsp::jdtls::VERSION,
+            home.display()
+        ));
+    }
     let plan = atlas_lsp::install::plan(&name)
         .ok_or("installation automatique indisponible pour ce serveur")?;
     let program = atlas_lsp::install::find_tool(plan.program).ok_or_else(|| {

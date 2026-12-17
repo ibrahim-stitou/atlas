@@ -239,6 +239,13 @@ export const SCHEMA: SettingSpec[] = [
     control: { type: "string", placeholder: "…/vadimcn.vscode-lldb-1.12.3/adapter/codelldb.exe" },
   },
   { key: "lsp.enabled", category: "languages", label: "Serveurs de langage", description: "Diagnostics, complétion, définitions et renommage via les serveurs détectés dans le PATH.", control: bool },
+  {
+    key: "java.jdtls.maxHeap",
+    category: "languages",
+    label: "Mémoire de Java (JDT LS)",
+    description: "Mémoire maximale du serveur de langage Java (option -Xmx), par exemple 2G ou 4096M. Prise en compte au prochain démarrage du serveur.",
+    control: { type: "string", placeholder: "2G" },
+  },
   { key: "editor.inlayHints", category: "languages", label: "Indications en ligne", description: "Types inférés et noms de paramètres affichés dans le code.", control: bool },
   { key: "editor.semanticHighlighting", category: "languages", label: "Coloration sémantique", description: "Couleurs fournies par le serveur (paramètres, méthodes, classes…), plus précises que la syntaxe seule.", control: bool },
   {

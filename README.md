@@ -77,6 +77,12 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - Refactorings, call and type hierarchies, and Outline view
 - Emmet, auto-closing tags, and format on save
 
+### ☕ Java, Spring Boot & Jakarta EE
+- Java language server (Eclipse JDT LS) installed in one click and run with your own JDK (Java 21 or later); Maven and Gradle projects are imported automatically, Lombok included
+- Highlighting for Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML and `.properties` (Spring configuration), and JSP
+- Maven and Gradle tasks (wrapper first): `spring-boot:run`, `bootRun`, `jetty:run`, `quarkus:dev`, and more; compiler errors land in **Problems**
+- JUnit 4/5 tests in the test explorer, including `@Nested` and parameterized tests, run through Surefire or Gradle
+
 ### 🐞 Debugging
 - Python (`debugpy`), PHP (`Xdebug`, including Laravel in Docker), Node.js / TypeScript, and Rust
 - VS Code-compatible `launch.json`, conditional breakpoints, logpoints, and break on exception
@@ -90,8 +96,8 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 
 ### 🖥️ Terminal, Tasks & Tests
 - Tabbed and split terminals with PowerShell, Git Bash, WSL, and cmd profiles
-- Automatic detection of `npm`, `composer`, `cargo`, `artisan`, and `docker compose` tasks
-- Test explorer (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`) with gutter coverage indicators
+- Automatic detection of `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle, and `docker compose` tasks
+- Test explorer (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`, JUnit via Maven or Gradle) with gutter coverage indicators
 - Tabbed bottom panel: **Terminal**, **Problems** (filter by severity, text, or active file, with *Fix with Claude*), **Language Server Output**, and **Debug Console**
 
 ### 🎨 Polished Interface
@@ -123,7 +129,7 @@ Atlas updates itself automatically: new versions are downloaded in the backgroun
 ### Getting Started
 1. Install [Claude Code](https://code.claude.com). Sign in directly from the Claude panel in Atlas (**Account** button).
 2. Launch Atlas and open a folder.
-3. Open a file: if its language server is missing (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, etc.), click **Install** in the status bar.
+3. Open a file: if its language server is missing (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, Eclipse JDT LS for Java, etc.), click **Install** in the status bar.
 
 ## Your Credentials Stay Local
 

@@ -65,10 +65,10 @@ describe("résultats", () => {
       <testcase classname="src/a.test.ts" name="calc &gt; ajoute" time="0"></testcase>
     </testsuite></testsuites>`;
     expect(parseJunit(xml)).toEqual([
-      { file: "tests/test_x.py", name: "test_c", status: "failed", message: "AssertionError: assert 1 == 2", duration: 12 },
-      { file: "tests/test_x.py", name: "test_a", status: "passed", message: undefined, duration: 1 },
-      { file: "C:\\p\\tests\\Unit\\UserTest.php", name: "testCree", status: "skipped", message: undefined, duration: undefined },
-      { file: "src/a.test.ts", name: "ajoute", status: "passed", message: undefined, duration: 0 },
+      { file: "tests/test_x.py", name: "test_c", status: "failed", message: "AssertionError: assert 1 == 2", duration: 12, suite: "tests.test_x.TestB" },
+      { file: "tests/test_x.py", name: "test_a", status: "passed", message: undefined, duration: 1, suite: "tests.test_x" },
+      { file: "C:\\p\\tests\\Unit\\UserTest.php", name: "testCree", status: "skipped", message: undefined, duration: undefined, suite: "Tests\\Unit\\UserTest" },
+      { file: "src/a.test.ts", name: "ajoute", status: "passed", message: undefined, duration: 0, suite: "src/a.test.ts" },
     ]);
   });
 

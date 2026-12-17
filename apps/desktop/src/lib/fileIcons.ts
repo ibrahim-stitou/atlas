@@ -27,6 +27,19 @@ const BY_NAME: Record<string, FileIconSpec> = {
   "pyproject.toml": { kind: "package", color: "#4b8bbe" },
   "requirements.txt": { kind: "package", color: "#4b8bbe" },
   "go.mod": { kind: "package", color: "#00add8" },
+  "pom.xml": { kind: "package", color: "#c71a36" },
+  "build.gradle": { kind: "package", color: "#3fa7b5" },
+  "build.gradle.kts": { kind: "package", color: "#3fa7b5" },
+  "settings.gradle": { kind: "package", color: "#3fa7b5" },
+  "settings.gradle.kts": { kind: "package", color: "#3fa7b5" },
+  "application.properties": { kind: "config", color: "#6db33f" },
+  "application.yml": { kind: "config", color: "#6db33f" },
+  "application.yaml": { kind: "config", color: "#6db33f" },
+  "web.xml": { kind: "config", color: "#e76f00" },
+  mvnw: { kind: "shell", color: "#c71a36" },
+  "mvnw.cmd": { kind: "shell", color: "#c71a36" },
+  gradlew: { kind: "shell", color: "#3fa7b5" },
+  "gradlew.bat": { kind: "shell", color: "#3fa7b5" },
   ".gitignore": { kind: "git", color: "#f05133" },
   ".gitattributes": { kind: "git", color: "#f05133" },
   ".gitmodules": { kind: "git", color: "#f05133" },
@@ -45,7 +58,9 @@ add({ kind: "code", color: "#4b8bbe" }, "py", "pyi", "ipynb");
 add({ kind: "code", color: "#dea584" }, "rs");
 add({ kind: "code", color: "#00add8" }, "go");
 add({ kind: "code", color: "#8892bf" }, "php");
-add({ kind: "code", color: "#e76f00" }, "java", "kt", "kts", "scala");
+add({ kind: "code", color: "#e76f00" }, "java", "kt", "kts", "scala", "groovy", "gradle");
+add({ kind: "code", color: "#e76f00" }, "jsp", "jspf");
+add({ kind: "package", color: "#e76f00" }, "jar", "war", "ear");
 add({ kind: "code", color: "#659ad2" }, "c", "h", "cpp", "cc", "hpp", "cs");
 add({ kind: "code", color: "#cc342d" }, "rb");
 add({ kind: "code", color: "#f05138" }, "swift");
@@ -53,7 +68,7 @@ add({ kind: "code", color: "#41b883" }, "vue");
 add({ kind: "code", color: "#ff3e00" }, "svelte");
 add({ kind: "code", color: "#6a9fb5" }, "lua", "dart", "ex", "exs", "hs", "zig");
 add({ kind: "json", color: "#cbcb41" }, "json", "jsonc", "json5");
-add({ kind: "markup", color: "#e34c26" }, "html", "htm", "xml", "svg");
+add({ kind: "markup", color: "#e34c26" }, "html", "htm", "xml", "svg", "xsd", "xsl", "xslt", "wsdl", "tld", "xhtml", "fxml");
 add({ kind: "style", color: "#a970ff" }, "css", "scss", "sass", "less");
 add({ kind: "text", color: "#519aba" }, "md", "mdx", "markdown");
 add({ kind: "text", color: "#9aa0a6" }, "txt", "log", "csv", "rst");
@@ -80,6 +95,7 @@ export function fileIcon(name: string): FileIconSpec {
 const BADGE_BY_NAME: Record<string, string> = {
   "package.json": "npm",
   "cargo.toml": "rs",
+  "pom.xml": "mvn",
   dockerfile: "dk",
   license: "©",
   ".gitignore": "git",

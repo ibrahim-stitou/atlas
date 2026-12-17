@@ -10,13 +10,17 @@ import { fs } from "./ipc";
 import { type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notifyInfo, notifyWarning } from "./notify";
 import { absoluteFrom, norm, relativeTo } from "./paths";
-import { commandArgs } from "./taskLogic";
+import { commandArgs, gradleCommand, mavenCommand } from "./taskLogic";
+import { invoke } from "@tauri-apps/api/core";
 import { defaultProfile, loadProfiles, openTerminal } from "./terminals";
 import {
   detectFrameworks,
   type FileCoverage,
   type Framework,
   frameworkOf,
+  isJava,
+  javaClassOf,
+  mergeJavaResults,
   parseCargo,
   parseClover,
   parseJestJson,
@@ -116,7 +120,7 @@ export async function runTests(opts: RunOptions = {}) {
   if (!root) return notifyInfo("Ouvrez un dossier avant de lancer les tests.");
   if (!testFiles().length && !opts.file) await discoverTests();
   const fws = opts.file ? [opts.file.framework] : frameworks();
-  if (!fws.length) return notifyInfo("Aucun framework de test détecté (vitest, jest, pytest, PHPUnit, Pest, cargo).");
+  if (!fws.length) return notifyInfo("Aucun framework de test détecté (vitest, jest, pytest, PHPUnit, Pest, cargo, Maven, Gradle).");
   for (const fw of fws) await runFramework(root, fw, opts);
 }
 
@@ -135,15 +139,19 @@ async function runFramework(root: string, fw: Framework, opts: RunOptions) {
   await fs.writeFile(`${dir}${sep(root)}.gitignore`, "*\n").catch(() => {});
   const report = `${dir}${sep(root)}${fw}.${fw === "jest" ? "json" : "xml"}`;
   const covDir = `${dir}${sep(root)}coverage-${fw}`;
+  const noCoverage = fw === "cargo" || isJava(fw);
   if (opts.coverage && fw === "cargo") notifyInfo("Couverture non disponible pour cargo test (cargo llvm-cov n'est pas pris en charge).");
+  if (opts.coverage && isJava(fw)) notifyInfo("Couverture non disponible pour JUnit (JaCoCo n'est pas encore pris en charge).");
   // Un rapport resté d'une exécution précédente fausserait les résultats.
   if (fw !== "cargo") await fs.writeFile(report, "").catch(() => {});
   const command = testCommand(
     fw,
     { file: opts.file?.rel, test: opts.test },
     norm(report),
-    opts.coverage && fw !== "cargo" ? norm(covDir) : undefined,
+    opts.coverage && !noCoverage ? norm(covDir) : undefined,
+    await launcherOf(root, fw),
   );
+  const started = Date.now();
   const targets = targetsOf(fw, opts);
   for (const [file, t] of targets) setOutcomes(testKey(file.path, t.name), { status: "running" });
 
@@ -157,7 +165,7 @@ async function runFramework(root: string, fw: Framework, opts: RunOptions) {
     onOutput: (data) => {
       if (output.length < 2_000_000) output += data;
     },
-    onExit: (code) => void finished(root, fw, opts, targets, report, covDir, output, code),
+    onExit: (code) => void finished(root, fw, opts, targets, report, covDir, output, code, started),
   });
 }
 
@@ -166,9 +174,31 @@ function targetsOf(fw: Framework, opts: RunOptions): [TestFile, TestCase][] {
   return files.flatMap((f) => (opts.test ? [opts.test] : f.tests).map((t) => [f, t] as [TestFile, TestCase]));
 }
 
-async function finished(root: string, fw: Framework, opts: RunOptions, targets: [TestFile, TestCase][], report: string, covDir: string, output: string, code: number | null) {
+/** Wrapper du projet (mvnw, gradlew) s'il existe, sinon la commande du PATH. */
+async function launcherOf(root: string, fw: Framework): Promise<string | undefined> {
+  if (!isJava(fw)) return undefined;
+  const names = (await fs.listDir(root).catch(() => [])).map((e) => e.name);
+  const windows = /win/i.test(navigator.platform);
+  return fw === "maven" ? mavenCommand(names, windows) : gradleCommand(names, windows);
+}
+
+async function finished(
+  root: string,
+  fw: Framework,
+  opts: RunOptions,
+  targets: [TestFile, TestCase][],
+  report: string,
+  covDir: string,
+  output: string,
+  code: number | null,
+  started: number,
+) {
   let results: TestResult[] = [];
   if (fw === "cargo") results = parseCargo(output);
+  else if (isJava(fw)) {
+    const reports = await invoke<string[]>("junit_reports", { root, sinceMs: started }).catch(() => []);
+    results = mergeJavaResults(reports.flatMap(parseJunit));
+  }
   else {
     const text = await fs.readFile(report).catch(() => "");
     results = fw === "jest" ? parseJestJson(text) : parseJunit(text);
@@ -177,9 +207,13 @@ async function finished(root: string, fw: Framework, opts: RunOptions, targets: 
   for (const r of results) {
     // Lancé seul, un test laisse les autres marqués « ignorés » par le framework : sans intérêt.
     if (opts.test && r.name !== opts.test.name) continue;
-    const file = r.file
-      ? targets.find(([f]) => fileKey(f.path) === fileKey(absoluteFrom(root, r.file!)))?.[0]
-      : targets.find(([, t]) => t.name === r.name)?.[0];
+    // Java : la classe du rapport (sans les classes imbriquées « $Inner ») donne le fichier.
+    const cls = isJava(fw) && r.suite?.split("$")[0];
+    const file = cls
+      ? targets.find(([f, t]) => javaClassOf(f.rel) === cls && t.name === r.name)?.[0]
+      : r.file
+        ? targets.find(([f]) => fileKey(f.path) === fileKey(absoluteFrom(root, r.file!)))?.[0]
+        : targets.find(([, t]) => t.name === r.name)?.[0];
     const target = file ?? (opts.file && targets.length ? opts.file : undefined);
     if (!target) continue;
     const key = testKey(target.path, r.name);
@@ -200,7 +234,7 @@ async function finished(root: string, fw: Framework, opts: RunOptions, targets: 
   else if (failed) notifyWarning(`Tests ${fw} : ${failed} en échec, ${passed} réussi${passed > 1 ? "s" : ""}.`, [{ label: "Voir les tests", run: () => showSidebar("tests") }]);
   else notifyInfo(`Tests ${fw} : ${passed} réussi${passed > 1 ? "s" : ""}.`);
 
-  if (opts.coverage && fw !== "cargo") await loadCoverage(root, fw, covDir);
+  if (opts.coverage && fw !== "cargo" && !isJava(fw)) await loadCoverage(root, fw, covDir);
 }
 
 /** Les tests en échec deviennent des erreurs à la ligne de leur déclaration. */

@@ -1,6 +1,9 @@
 // Logique pure des tests : découverte, commandes, lecture des résultats et de la couverture.
 
-export type Framework = "vitest" | "jest" | "pytest" | "phpunit" | "pest" | "cargo";
+export type Framework = "vitest" | "jest" | "pytest" | "phpunit" | "pest" | "cargo" | "maven" | "gradle";
+
+/** JUnit (Java, Kotlin) : lancé par Maven (Surefire) ou Gradle. */
+export const isJava = (fw: Framework) => fw === "maven" || fw === "gradle";
 
 export interface TestCase {
   name: string;
@@ -20,6 +23,8 @@ export interface TestResult {
   message?: string;
   /** Millisecondes. */
   duration?: number;
+  /** Classe du rapport JUnit (classname), pour les tests Java. */
+  suite?: string;
 }
 
 // ── Détection ──────────────────────────────────────────────────────────────
@@ -43,6 +48,8 @@ export function detectFrameworks(p: ProjectFiles): Framework[] {
   if (cdeps["pestphp/pest"]) out.push("pest");
   else if (cdeps["phpunit/phpunit"] || has("phpunit.xml") || has("phpunit.xml.dist")) out.push("phpunit");
   if (has("Cargo.toml")) out.push("cargo");
+  if (has("pom.xml")) out.push("maven");
+  else if (has("build.gradle") || has("build.gradle.kts")) out.push("gradle");
   return out;
 }
 
@@ -62,6 +69,8 @@ export function frameworkOf(path: string, frameworks: Framework[]): Framework | 
   if (/^test_.*\.py$|_test\.py$/.test(name)) return frameworks.includes("pytest") ? "pytest" : null;
   if (/Test\.php$/.test(name)) return frameworks.find((f) => f === "pest" || f === "phpunit") ?? null;
   if (name.endsWith(".rs")) return frameworks.includes("cargo") ? "cargo" : null;
+  if (/^[A-Z]\w*(Test|Tests|IT|TestCase)\.(java|kt)$/.test(name) || (/^Test[A-Z]\w*\.(java|kt)$/.test(name)))
+    return frameworks.find(isJava) ?? null;
   return null;
 }
 
@@ -110,6 +119,26 @@ export function parseTests(text: string, framework: Framework): TestCase[] {
         }
         break;
       }
+      case "maven":
+      case "gradle": {
+        // Classes imbriquées (@Nested) d'après l'indentation, méthodes annotées @Test et apparentées.
+        const code = l.replace(/^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)+/, (ann) => {
+          if (/@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|Property|org\.junit\.(?:jupiter\.api\.)?Test)\b/.test(ann)) attrTest = true;
+          return " ".repeat(indent);
+        });
+        if (!code.trim() || /^\s*\/[/*]|^\s*\*/.test(code)) break;
+        enter(indent);
+        if ((m = /^\s*(?:(?:public|protected|private|static|final|abstract|open|inner|internal|data)\s+)*class\s+(\w+)/.exec(code))) {
+          stack.push({ indent, name: m[1] });
+          attrTest = false;
+        } else if ((m = /^\s*(?:(?:public|protected|private|static|final|override|suspend|internal)\s+)*(?:fun\s+(?:`([^`]+)`|(\w+))|(?:<[^>]*>\s*)?[\w<>[\],.?]+\s+(\w+))\s*\(/.exec(code))) {
+          const name = m[1] ?? m[2] ?? m[3];
+          // JUnit 3 : méthodes publiques « testXxx » sans annotation.
+          if (attrTest || /^\s*public\s+void\s+test\w*\s*\(/.test(code)) out.push({ name, line: i + 1, suites: stack.map((s) => s.name) });
+          attrTest = false;
+        }
+        break;
+      }
       case "cargo": {
         if (/^\s*#\[(?:tokio::)?test\b/.test(l)) attrTest = true;
         else if ((m = /^\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/.exec(l))) {
@@ -131,12 +160,40 @@ export interface RunTarget {
   test?: TestCase;
 }
 
+/** Nom complet de la classe d'un fichier de test : src/test/java/com/x/FooTest.java → com.x.FooTest. */
+export function javaClassOf(rel: string): string {
+  const path = rel.replace(/\\/g, "/").replace(/\.(java|kt)$/, "");
+  const m = /(?:^|\/)src\/[^/]+\/(?:java|kotlin)\/(.+)$/.exec(path);
+  return (m ? m[1] : path.split("/").pop()!).replace(/\//g, ".");
+}
+
+/** Méthode d'un nom de test JUnit : « should()  », « should(String)[2] », « [1] a » restent rattachés à la méthode. */
+export const javaMethodOf = (name: string) => /^([\w$]+)\(.*\)(?:\[\d+\])?$/.exec(name)?.[1] ?? name;
+
+/** Rapports JUnit de Maven ou Gradle : un résultat par méthode (les cas paramétrés sont fusionnés). */
+export function mergeJavaResults(results: TestResult[]): TestResult[] {
+  const out = new Map<string, TestResult>();
+  for (const r of results) {
+    const name = javaMethodOf(r.name);
+    const key = `${r.suite ?? ""}#${name}`;
+    const prev = out.get(key);
+    if (!prev) out.set(key, { ...r, name, file: undefined });
+    else {
+      if (r.status === "failed" && prev.status !== "failed") Object.assign(prev, { status: "failed", message: r.message });
+      else if (prev.status === "skipped" && r.status === "passed") prev.status = "passed";
+      if (r.duration != null) prev.duration = (prev.duration ?? 0) + r.duration;
+    }
+  }
+  return [...out.values()];
+}
+
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const q = (s: string) => `"${s.replace(/"/g, '\\"')}"`;
 
 /** Ligne de commande qui lance la cible et écrit le rapport dans `report`. */
-export function testCommand(fw: Framework, target: RunTarget, report: string, coverage?: string): string {
+export function testCommand(fw: Framework, target: RunTarget, report: string, coverage?: string, launcher?: string): string {
   const { file, test } = target;
+  const cls = file && javaClassOf(file);
   switch (fw) {
     case "vitest":
       return [
@@ -174,6 +231,25 @@ export function testCommand(fw: Framework, target: RunTarget, report: string, co
     case "cargo":
       // Pas de rapport : la sortie est lue directement. Le filtre est une sous-chaîne du chemin du test.
       return test ? `cargo test ${test.name}` : "cargo test";
+    case "maven": {
+      // Rapports dans target/surefire-reports de chaque module ; `report` n'est pas utilisé.
+      const simple = cls?.split(".").pop();
+      // « * » plutôt que « $ » pour les classes imbriquées : « $ » serait remplacé par le shell.
+      const sel = simple && (test ? `${[simple, ...test.suites.slice(1)].join("*")}#${test.name}` : simple);
+      return [
+        launcher ?? "mvn",
+        "test",
+        sel && q(`-Dtest=${sel}`),
+        // Entre guillemets : PowerShell coupe un argument -D contenant un point.
+        sel && q("-Dsurefire.failIfNoSpecifiedTests=false"),
+        "-DtrimStackTrace=true",
+      ].filter(Boolean).join(" ");
+    }
+    case "gradle": {
+      // cleanTest : sans lui, Gradle saute les tests déjà passés (UP-TO-DATE) et n'écrit aucun rapport.
+      const sel = cls && (test ? `${[cls, ...test.suites.slice(1)].join("*")}.${test.name}` : cls);
+      return [launcher ?? "gradle", "cleanTest test", sel && `--tests ${q(sel)}`, "--continue"].filter(Boolean).join(" ");
+    }
   }
 }
 
@@ -184,7 +260,7 @@ const attr = (tag: string, name: string) => {
   return m ? unescapeXml(m[1]) : undefined;
 };
 const unescapeXml = (s: string) =>
-  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&");
+  s.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&");
 
 /** Rapport JUnit (pytest, PHPUnit, Pest, vitest). */
 export function parseJunit(xml: string): TestResult[] {
@@ -212,6 +288,7 @@ export function parseJunit(xml: string): TestResult[] {
       status: failure ? "failed" : skipped ? "skipped" : "passed",
       message: failure ? unescapeXml((failure[3] ?? "").trim() || attr(failure[2] ?? failure[5] ?? "", "message") || "Échec") : undefined,
       duration: time ? Math.round(+time * 1000) : undefined,
+      suite: classname || undefined,
     });
   }
   return out;

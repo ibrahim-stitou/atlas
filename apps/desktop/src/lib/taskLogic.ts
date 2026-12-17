@@ -86,6 +86,56 @@ export function artisanTasks(): Task[] {
   ];
 }
 
+// ── Java : Maven et Gradle ─────────────────────────────────────────────────
+
+/** Commande Maven : le wrapper du projet (mvnw) s'il existe, sinon mvn du PATH. */
+export function mavenCommand(names: string[], windows: boolean): string {
+  if (windows && names.includes("mvnw.cmd")) return ".\\mvnw.cmd";
+  if (!windows && names.includes("mvnw")) return "./mvnw";
+  return "mvn";
+}
+
+export function gradleCommand(names: string[], windows: boolean): string {
+  if (windows && names.includes("gradlew.bat")) return ".\\gradlew.bat";
+  if (!windows && names.includes("gradlew")) return "./gradlew";
+  return "gradle";
+}
+
+/** Projet Spring Boot : plugin Maven ou Gradle de Spring Boot déclaré. */
+export const isSpringBoot = (build: string) => /spring-boot-maven-plugin|org\.springframework\.boot/.test(build);
+
+/** Empaquetage war (application Jakarta EE / J2EE déployée sur un serveur). */
+export const isWar = (build: string) => /<packaging>\s*war\s*<\/packaging>/.test(build) || /^\s*(id\s*\(?\s*["']war["']|apply plugin:\s*["']war["']|war\b)/m.test(build);
+
+export function mavenTasks(pom: string, mvn: string): Task[] {
+  const t = (label: string, goals: string, group?: Task["group"], isDefault = false): Task => ({ label, source: "maven", command: `${mvn} ${goals}`, group, isDefault });
+  const out = [
+    t("compile", "compile", "build", true),
+    t("test", "test", "test"),
+    t("package", "package -DskipTests", "build"),
+    t("verify", "verify"),
+    t("clean install", "clean install"),
+    t("clean", "clean"),
+    t("dependency:tree", "dependency:tree"),
+  ];
+  if (isSpringBoot(pom)) out.unshift(t("spring-boot:run", "spring-boot:run"));
+  if (/jetty-maven-plugin|jetty-ee\d+-maven-plugin/.test(pom)) out.push(t("jetty:run", "jetty:run"));
+  if (/cargo-maven\d?-plugin/.test(pom)) out.push(t("cargo:run", "cargo:run"));
+  if (/wildfly-maven-plugin/.test(pom)) out.push(t("wildfly:deploy", "wildfly:deploy"));
+  if (/liberty-maven-plugin/.test(pom)) out.push(t("liberty:dev", "liberty:dev"));
+  if (/quarkus-maven-plugin/.test(pom)) out.unshift(t("quarkus:dev", "quarkus:dev"));
+  return out;
+}
+
+export function gradleTasks(build: string, gradle: string): Task[] {
+  const t = (label: string, task: string, group?: Task["group"], isDefault = false): Task => ({ label, source: "gradle", command: `${gradle} ${task}`, group, isDefault });
+  const out = [t("build", "build", "build", true), t("test", "test", "test"), t("clean", "clean"), t("assemble", "assemble", "build"), t("dependencies", "dependencies")];
+  if (isSpringBoot(build)) out.unshift(t("bootRun", "bootRun"));
+  else if (/\bapplication\b/.test(build)) out.unshift(t("run", "run"));
+  if (isWar(build)) out.push(t("war", "war", "build"));
+  return out;
+}
+
 /** JSON avec commentaires et virgules finales, comme les tasks.json de VS Code. */
 export function parseJsonc(text: string): unknown {
   let out = "";
@@ -225,6 +275,23 @@ export function parseProblems(output: string): TaskProblem[] {
         add({ file: loc[1], line: +loc[2], column: +loc[3], severity: sev(m[1]), message: m[3], source: m[2] ? `rustc ${m[2]}` : "rustc" });
         i++;
       }
+      continue;
+    }
+    // Maven (javac, kotlinc) : [ERROR] /C:/p/src/A.java:[12,5] cannot find symbol
+    if ((m = /^\[(ERROR|WARNING)\]\s+(?:file:\/\/)?(.+?\.(?:java|kt|groovy|scala)):\[(\d+),(\d+)\]\s*(.*)$/.exec(line))) {
+      add({ file: m[2].replace(/^\/([A-Za-z]:)/, "$1"), line: +m[3], column: +m[4], severity: sev(m[1]), message: m[5], source: "maven" });
+      continue;
+    }
+    // javac, Gradle : src/A.java:12: error: cannot find symbol
+    if ((m = /^\s*(.+?\.java):(\d+): (error|warning): (.*)$/.exec(line))) {
+      // La colonne est donnée par le « ^ » deux lignes plus bas.
+      const caret = /^(\s*)\^\s*$/.exec(lines[i + 2] ?? "");
+      add({ file: m[1], line: +m[2], column: caret ? caret[1].length + 1 : 1, severity: sev(m[3]), message: m[4], source: "javac" });
+      continue;
+    }
+    // Kotlin (Gradle) : e: file:///p/A.kt:12:5 Unresolved reference
+    if ((m = /^([ew]): (?:file:\/\/)?(.+?\.kts?):(\d+):(\d+) (.*)$/.exec(line))) {
+      add({ file: m[2].replace(/^\/([A-Za-z]:)/, "$1"), line: +m[3], column: +m[4], severity: m[1] === "w" ? "warning" : "error", message: m[5], source: "kotlin" });
       continue;
     }
     // gcc, clang, go, ruff, mypy, eslint unix : fichier:ligne:colonne: error: …

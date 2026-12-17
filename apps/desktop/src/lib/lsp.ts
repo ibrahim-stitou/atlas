@@ -53,7 +53,46 @@ interface ServerSpec {
   initializationOptions?: (root: string) => Promise<unknown>;
   /** Réglages envoyés par `workspace/didChangeConfiguration` après l'initialisation. */
   settings?: unknown;
+  /** Commande calculée pour le projet (au lieu de chercher `commands`) ; `null` : serveur absent. */
+  launch?: (root: string) => Promise<{ command: string; args: string[] } | null>;
 }
+
+/** Réglages d'Eclipse JDT LS : import Maven et Gradle, complétion et imports pour Spring et JUnit. */
+const JAVA_SETTINGS = {
+  java: {
+    import: {
+      // Métadonnées Eclipse (.project, .classpath, .settings) hors du projet : rien à ignorer dans git.
+      generatesMetadataFilesAtProjectRoot: false,
+      maven: { enabled: true },
+      gradle: { enabled: true, wrapper: { enabled: true } },
+      exclusions: ["**/node_modules/**", "**/.metadata/**", "**/archetype-resources/**", "**/META-INF/maven/**"],
+    },
+    configuration: { updateBuildConfiguration: "automatic" },
+    autobuild: { enabled: true },
+    maven: { downloadSources: true },
+    signatureHelp: { enabled: true },
+    contentProvider: { preferred: "fernflower" },
+    inlayHints: { parameterNames: { enabled: "literals" } },
+    format: { enabled: true },
+    completion: {
+      importOrder: ["java", "javax", "jakarta", "org", "com", ""],
+      // Méthodes statiques proposées sans import préalable (assertions et mocks dans les tests).
+      favoriteStaticMembers: [
+        "org.junit.jupiter.api.Assertions.*",
+        "org.junit.Assert.*",
+        "org.assertj.core.api.Assertions.*",
+        "org.mockito.Mockito.*",
+        "org.mockito.ArgumentMatchers.*",
+        "org.hamcrest.Matchers.*",
+        "org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*",
+        "org.springframework.test.web.servlet.result.MockMvcResultMatchers.*",
+      ],
+      filteredTypes: ["java.awt.*", "com.sun.*", "sun.*", "jdk.*", "org.graalvm.*", "io.micrometer.shaded.*"],
+    },
+    sources: { organizeImports: { starThreshold: 99, staticStarThreshold: 99 } },
+    codeGeneration: { generateComments: false, useBlocks: true },
+  },
+};
 
 const SERVERS: ServerSpec[] = [
   {
@@ -91,6 +130,19 @@ const SERVERS: ServerSpec[] = [
     languages: { c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp" },
     install: "winget install LLVM.LLVM (ou le paquet clangd de votre système)",
     manual: true,
+  },
+  {
+    name: "Eclipse JDT LS",
+    commands: [],
+    args: [],
+    languages: { java: "java" },
+    install: "téléchargement d'Eclipse JDT LS dans le dossier de données d'Atlas (Java 21 ou plus récent requis pour le faire tourner)",
+    launch: (root) => invoke("lsp_jdtls_launch", { root, maxHeap: settings["java.jdtls.maxHeap"] }),
+    initializationOptions: async () => ({
+      settings: JAVA_SETTINGS,
+      extendedClientCapabilities: { classFileContentsSupport: false, generateToStringPromptSupport: false, advancedOrganizeImportsSupport: false },
+    }),
+    settings: JAVA_SETTINGS,
   },
   { name: "Intelephense", commands: ["intelephense"], args: ["--stdio"], languages: { php: "php" }, install: "npm i -g intelephense" },
   { name: "CSS", commands: ["vscode-css-language-server"], args: ["--stdio"], languages: { css: "css", scss: "scss", less: "less" }, install: "npm i -g vscode-langservers-extracted" },
@@ -319,20 +371,23 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
     setLspStatus(spec.name, "starting");
     let started: Client | undefined;
     client = (async () => {
-      const command = await invoke<string | null>("lsp_find", { names: spec.commands });
-      if (!command) {
+      const launch = spec.launch
+        ? await spec.launch(root)
+        : await invoke<string | null>("lsp_find", { names: spec.commands }).then((command) => (command ? { command, args: spec.args } : null));
+      if (!launch) {
         // Pas mis en cache : installé entre-temps, le serveur démarre à la prochaine ouverture.
         clients.delete(spec.name);
         setLspStatus(spec.name, "missing");
         return null;
       }
       await previousServersStopped;
-      const id = await invoke<number>("lsp_start", { command, args: spec.args, root });
+      const { command, args } = launch;
+      const id = await invoke<number>("lsp_start", { command, args, root });
       const c = (started = new Client(id, spec, root));
       byId.set(id, c);
       await c.ready;
       setLspStatus(spec.name, "ready");
-      appendOutput(spec.name, `${command} ${spec.args.join(" ")} démarré dans ${root}`);
+      appendOutput(spec.name, `${command} ${args.join(" ")} démarré dans ${root}`);
       return c;
     })().catch((e) => {
       // Un serveur qui refuse initialize reste parfois en vie : on l'arrête, et on réessaiera plus tard.

@@ -1,6 +1,6 @@
 // Renommage lié des balises HTML : modifier le nom de la balise ouvrante modifie la fermante
 // (et inversement), comme dans VS Code.
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]>;
 
@@ -24,9 +24,11 @@ export const linkedTagRename = EditorState.transactionFilter.of((tr) => {
   if (!/^[\w:.-]*$/.test(text)) return tr;
   const state = tr.startState;
   // Le curseur peut être juste après le nom (« <ul| ») : on cherche le TagName des deux côtés.
+  // Arbre analysé au moins jusqu'à la modification : celui de l'état peut s'arrêter avant.
+  const tree = ensureSyntaxTree(state, toA, 50) ?? syntaxTree(state);
   let name: SyntaxNode | null = null;
   for (const side of [-1, 1] as const) {
-    const node = syntaxTree(state).resolveInner(fromA, side);
+    const node = tree.resolveInner(fromA, side);
     if (node.name === "TagName" && node.from <= fromA && toA <= node.to) name = node;
   }
   if (!name) return tr;

@@ -44,6 +44,22 @@ register(["scss"], "CSS", async () => [(await import("@codemirror/lang-css")).cs
 register(["less"], "CSS", async () => [(await import("@codemirror/lang-css")).css(), await emmet("less")]);
 register(["json", "jsonc"], "JSON", async () => (await import("@codemirror/lang-json")).json());
 register(["md", "markdown"], "Markdown", async () => (await import("@codemirror/lang-markdown")).markdown());
+/** Ancien mode CodeMirror 5 (coloration seule, sans arbre syntaxique complet). */
+async function legacy(load: () => Promise<Parameters<typeof import("@codemirror/language").StreamLanguage.define>[0]>): Promise<Extension> {
+  const { StreamLanguage } = await import("@codemirror/language");
+  return StreamLanguage.define(await load());
+}
+
+// Écosystème Java : sources, descripteurs Maven et Jakarta EE, configuration Spring, builds Gradle.
+register(["java"], "Java", async () => (await import("@codemirror/lang-java")).java());
+register(["xml", "xsd", "xsl", "xslt", "wsdl", "tld", "xhtml", "fxml", "svg"], "XML", async () => (await import("@codemirror/lang-xml")).xml());
+register(["yml", "yaml"], "YAML", async () => (await import("@codemirror/lang-yaml")).yaml());
+register(["properties"], "Properties", () => legacy(async () => (await import("@codemirror/legacy-modes/mode/properties")).properties));
+register(["gradle", "groovy"], "Groovy", () => legacy(async () => (await import("@codemirror/legacy-modes/mode/groovy")).groovy));
+register(["kt", "kts"], "Kotlin", () => legacy(async () => (await import("@codemirror/legacy-modes/mode/clike")).kotlin));
+register(["scala"], "Scala", () => legacy(async () => (await import("@codemirror/legacy-modes/mode/clike")).scala));
+register(["jsp", "jspf", "tag"], "JSP", async () => [(await import("@codemirror/lang-html")).html(), await emmet("html")]);
+
 register(["php"], "PHP", async () => [(await import("@codemirror/lang-php")).php(), (await import("./linkedTags")).linkedTagRename]);
 
 export function extensionOf(path: string): string {

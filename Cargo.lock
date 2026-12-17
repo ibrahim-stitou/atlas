@@ -287,6 +287,9 @@ dependencies = [
 name = "atlas-lsp"
 version = "0.3.0"
 dependencies = [
+ "flate2",
+ "sha2",
+ "tar",
  "tempfile",
 ]
 

@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { gradleCommand, gradleTasks, isSpringBoot, isWar, mavenCommand, mavenTasks, parseProblems } from "./taskLogic";
+import { detectFrameworks, frameworkOf, javaClassOf, javaMethodOf, mergeJavaResults, parseJunit, parseTests, testCommand } from "./testLogic";
+import { extensionOf, languageName, loadLanguage } from "./languages";
+import { fileIcon } from "./fileIcons";
+
+const BOOT_POM = `<project>
+  <packaging>jar</packaging>
+  <build><plugins><plugin>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-maven-plugin</artifactId>
+  </plugin></plugins></build>
+</project>`;
+
+describe("Java : tâches Maven et Gradle", () => {
+  it("préfère le wrapper du projet", () => {
+    expect(mavenCommand(["pom.xml", "mvnw", "mvnw.cmd"], true)).toBe(".\\mvnw.cmd");
+    expect(mavenCommand(["pom.xml", "mvnw", "mvnw.cmd"], false)).toBe("./mvnw");
+    expect(mavenCommand(["pom.xml"], true)).toBe("mvn");
+    expect(gradleCommand(["build.gradle", "gradlew", "gradlew.bat"], true)).toBe(".\\gradlew.bat");
+    expect(gradleCommand(["build.gradle.kts"], false)).toBe("gradle");
+  });
+
+  it("propose spring-boot:run pour un projet Spring Boot", () => {
+    expect(isSpringBoot(BOOT_POM)).toBe(true);
+    const tasks = mavenTasks(BOOT_POM, "./mvnw");
+    expect(tasks[0]).toMatchObject({ label: "spring-boot:run", command: "./mvnw spring-boot:run", source: "maven" });
+    expect(tasks.find((t) => t.isDefault)).toMatchObject({ label: "compile", group: "build" });
+    expect(tasks.find((t) => t.group === "test")?.command).toBe("./mvnw test");
+    expect(mavenTasks("<project/>", "mvn").some((t) => t.label === "spring-boot:run")).toBe(false);
+  });
+
+  it("reconnaît les serveurs d'applications Jakarta EE", () => {
+    const pom = "<project><packaging>war</packaging><build><plugins><plugin><artifactId>jetty-ee10-maven-plugin</artifactId></plugin></plugins></build></project>";
+    expect(isWar(pom)).toBe(true);
+    expect(mavenTasks(pom, "mvn").map((t) => t.label)).toContain("jetty:run");
+  });
+
+  it("propose bootRun pour Gradle avec Spring Boot", () => {
+    const build = `plugins {\n  id 'java'\n  id 'org.springframework.boot' version '3.4.0'\n  id 'war'\n}`;
+    const labels = gradleTasks(build, "./gradlew").map((t) => t.label);
+    expect(labels[0]).toBe("bootRun");
+    expect(labels).toContain("war");
+    expect(gradleTasks("plugins { application }", "gradle")[0].label).toBe("run");
+  });
+
+  it("lit les erreurs de Maven, javac et Kotlin", () => {
+    const out = [
+      "[INFO] Compiling 3 source files",
+      "[ERROR] /C:/p/demo/src/main/java/com/x/App.java:[12,17] cannot find symbol",
+      "[WARNING] /home/me/demo/src/main/java/com/x/Old.java:[3,8] [deprecation] Date in java.util has been deprecated",
+      "src/main/java/com/x/Svc.java:7: error: ';' expected",
+      "        int a = 1",
+      "                 ^",
+      "e: file:///home/me/demo/src/main/kotlin/App.kt:4:9 Unresolved reference: foo",
+    ].join("\n");
+    expect(parseProblems(out)).toEqual([
+      { file: "C:/p/demo/src/main/java/com/x/App.java", line: 12, column: 17, severity: "error", message: "cannot find symbol", source: "maven" },
+      { file: "/home/me/demo/src/main/java/com/x/Old.java", line: 3, column: 8, severity: "warning", message: "[deprecation] Date in java.util has been deprecated", source: "maven" },
+      { file: "src/main/java/com/x/Svc.java", line: 7, column: 18, severity: "error", message: "';' expected", source: "javac" },
+      { file: "/home/me/demo/src/main/kotlin/App.kt", line: 4, column: 9, severity: "error", message: "Unresolved reference: foo", source: "kotlin" },
+    ]);
+  });
+});
+
+describe("Java : tests JUnit", () => {
+  it("détecte Maven ou Gradle et les fichiers de test", () => {
+    expect(detectFrameworks({ names: ["pom.xml", "mvnw"] })).toEqual(["maven"]);
+    expect(detectFrameworks({ names: ["build.gradle.kts"] })).toEqual(["gradle"]);
+    expect(frameworkOf("src/test/java/com/x/AppTests.java", ["maven"])).toBe("maven");
+    expect(frameworkOf("src/test/java/com/x/OrderIT.java", ["gradle"])).toBe("gradle");
+    expect(frameworkOf("src/test/kotlin/com/x/AppTest.kt", ["gradle"])).toBe("gradle");
+    expect(frameworkOf("src/main/java/com/x/App.java", ["maven"])).toBeNull();
+    expect(frameworkOf("src/test/java/com/x/AppTest.java", ["vitest"])).toBeNull();
+  });
+
+  it("trouve les méthodes @Test, les classes @Nested et JUnit 3", () => {
+    const src = `package com.x;
+
+import org.junit.jupiter.api.*;
+
+@SpringBootTest
+class OrderServiceTest {
+    @Autowired
+    private OrderService service;
+
+    @Test
+    void createsOrder() {
+        assertEquals(1, service.count());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "b"})
+    public void acceptsCodes(String code) {}
+
+    void helper() {}
+
+    @Nested
+    class WhenEmpty {
+        @Test @DisplayName("rejects") void rejectsPayment() throws Exception {}
+    }
+
+    @Test
+    void afterNested() {}
+}
+`;
+    expect(parseTests(src, "maven")).toEqual([
+      { name: "createsOrder", line: 11, suites: ["OrderServiceTest"] },
+      { name: "acceptsCodes", line: 17, suites: ["OrderServiceTest"] },
+      { name: "rejectsPayment", line: 23, suites: ["OrderServiceTest", "WhenEmpty"] },
+      { name: "afterNested", line: 27, suites: ["OrderServiceTest"] },
+    ]);
+    expect(parseTests("public class LegacyTest extends TestCase {\n  public void testSum() {}\n  public void setUp() {}\n}", "maven")).toEqual([
+      { name: "testSum", line: 2, suites: ["LegacyTest"] },
+    ]);
+    expect(parseTests("class AppTest {\n    @Test\n    fun `adds numbers`() {}\n}", "gradle")).toEqual([{ name: "adds numbers", line: 3, suites: ["AppTest"] }]);
+  });
+
+  it("construit les commandes Maven et Gradle", () => {
+    const file = "src/test/java/com/x/OrderServiceTest.java";
+    expect(javaClassOf(file)).toBe("com.x.OrderServiceTest");
+    expect(javaClassOf("core\\src\\test\\kotlin\\a\\BTest.kt")).toBe("a.BTest");
+    const test = { name: "rejectsPayment", line: 23, suites: ["OrderServiceTest", "WhenEmpty"] };
+    expect(testCommand("maven", {}, "r", undefined, "./mvnw")).toBe("./mvnw test -DtrimStackTrace=true");
+    expect(testCommand("maven", { file, test }, "r", undefined, "mvn")).toBe(
+      'mvn test "-Dtest=OrderServiceTest*WhenEmpty#rejectsPayment" "-Dsurefire.failIfNoSpecifiedTests=false" -DtrimStackTrace=true',
+    );
+    expect(testCommand("gradle", { file, test }, "r", undefined, "gradle")).toBe('gradle cleanTest test --tests "com.x.OrderServiceTest*WhenEmpty.rejectsPayment" --continue');
+    expect(testCommand("gradle", { file }, "r", undefined, "./gradlew")).toBe('./gradlew cleanTest test --tests "com.x.OrderServiceTest" --continue');
+  });
+
+  it("fusionne les résultats des rapports Surefire et Gradle", () => {
+    const xml = `<testsuite name="com.x.OrderServiceTest">
+  <testcase name="createsOrder()" classname="com.x.OrderServiceTest" time="0.12"/>
+  <testcase name="acceptsCodes(String)[1]" classname="com.x.OrderServiceTest" time="0.01"/>
+  <testcase name="acceptsCodes(String)[2]" classname="com.x.OrderServiceTest" time="0.01"><failure message="expected: &lt;1&gt;"><![CDATA[org.opentest4j.AssertionFailedError]]></failure></testcase>
+  <testcase name="rejectsPayment" classname="com.x.OrderServiceTest$WhenEmpty" time="0"><skipped/></testcase>
+</testsuite>`;
+    expect(javaMethodOf("acceptsCodes(String)[2]")).toBe("acceptsCodes");
+    expect(mergeJavaResults(parseJunit(xml))).toEqual([
+      { name: "createsOrder", status: "passed", duration: 120, suite: "com.x.OrderServiceTest", file: undefined, message: undefined },
+      { name: "acceptsCodes", status: "failed", duration: 20, suite: "com.x.OrderServiceTest", file: undefined, message: "org.opentest4j.AssertionFailedError" },
+      { name: "rejectsPayment", status: "skipped", duration: 0, suite: "com.x.OrderServiceTest$WhenEmpty", file: undefined, message: undefined },
+    ]);
+  });
+});
+
+describe("Java : éditeur", () => {
+  it("colore les fichiers de l'écosystème Java", () => {
+    expect(languageName("App.java")).toBe("Java");
+    expect(languageName("pom.xml")).toBe("XML");
+    expect(languageName("application.yml")).toBe("YAML");
+    expect(languageName("application.properties")).toBe("Properties");
+    expect(languageName("build.gradle")).toBe("Groovy");
+    expect(languageName("build.gradle.kts")).toBe("Kotlin");
+    expect(languageName("index.jsp")).toBe("JSP");
+    expect(extensionOf("web.xml")).toBe("xml");
+    expect(fileIcon("pom.xml").kind).toBe("package");
+    expect(fileIcon("mvnw").kind).toBe("shell");
+  });
+
+  it("charge les grammaires", async () => {
+    for (const f of ["A.java", "pom.xml", "application.yml", "app.properties", "build.gradle", "build.gradle.kts", "index.jsp"])
+      expect(await loadLanguage(f), f).toBeTruthy();
+  });
+});
