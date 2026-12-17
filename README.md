@@ -82,9 +82,10 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - Highlighting for Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML and `.properties` (Spring configuration), and JSP
 - Maven and Gradle tasks (wrapper first): `spring-boot:run`, `bootRun`, `jetty:run`, `quarkus:dev`, and more; compiler errors land in **Problems**
 - JUnit 4/5 tests in the test explorer, including `@Nested` and parameterized tests, run through Surefire or Gradle
+- Debugging with F5: breakpoints, call stack, variables and expressions; the main class and classpath come from the project, and `launch.json` can attach to a running server (Tomcat, WildFly, `spring-boot:run`) on its JDWP port
 
 ### 🐞 Debugging
-- Python (`debugpy`), PHP (`Xdebug`, including Laravel in Docker), Node.js / TypeScript, and Rust
+- Python (`debugpy`), PHP (`Xdebug`, including Laravel in Docker), Node.js / TypeScript, Rust, and Java (`java-debug` in JDT LS)
 - VS Code-compatible `launch.json`, conditional breakpoints, logpoints, and break on exception
 - Watch expressions, hover values, and live variable editing
 - Floating debug toolbar

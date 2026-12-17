@@ -137,6 +137,23 @@ pub fn lsp_stop(servers: State<'_, LspServers>, id: u32) {
     servers.open.lock().unwrap().remove(&id);
 }
 
+/// Greffon de débogage Java chargé par JDT LS (`bundles`), s'il est installé.
+#[tauri::command]
+pub fn java_debug_bundle() -> CmdResult<Option<String>> {
+    let base = crate::fs::app_data_dir()?;
+    Ok(atlas_lsp::jdtls::debug_installed(&base).map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// Télécharge le greffon de débogage Java (installations de JDT LS antérieures au débogueur).
+#[tauri::command]
+pub async fn java_debug_install() -> CmdResult<String> {
+    let base = crate::fs::app_data_dir()?;
+    let jar = tauri::async_runtime::spawn_blocking(move || atlas_lsp::jdtls::install_debug(&base))
+        .await
+        .map_err(err)??;
+    Ok(jar.to_string_lossy().into_owned())
+}
+
 /// Arrête les serveurs lancés par une page précédente (WebView rechargée).
 #[tauri::command]
 pub fn lsp_stop_all(servers: State<'_, LspServers>) {

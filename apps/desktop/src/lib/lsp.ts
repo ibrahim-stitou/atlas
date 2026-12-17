@@ -139,6 +139,8 @@ const SERVERS: ServerSpec[] = [
     install: "téléchargement d'Eclipse JDT LS dans le dossier de données d'Atlas (Java 21 ou plus récent requis pour le faire tourner)",
     launch: (root) => invoke("lsp_jdtls_launch", { root, maxHeap: settings["java.jdtls.maxHeap"] }),
     initializationOptions: async () => ({
+      // Greffon java-debug : sessions de débogage, classes principales et classpath.
+      bundles: await invoke<string | null>("java_debug_bundle").then((jar) => (jar ? [jar] : [])),
       settings: JAVA_SETTINGS,
       extendedClientCapabilities: { classFileContentsSupport: false, generateToStringPromptSupport: false, advancedOrganizeImportsSupport: false },
     }),
@@ -203,6 +205,8 @@ export class Client {
   capabilities: any = {};
   readonly opened = new Map<string, number>(); // uri → version
   ready: Promise<void>;
+  /** Options d'initialisation envoyées (greffons de JDT LS chargés, par exemple). */
+  initializationOptions: any;
 
   constructor(
     readonly id: number,
@@ -213,7 +217,7 @@ export class Client {
   }
 
   private async initialize(root: string, spec: ServerSpec) {
-    const initializationOptions = await spec.initializationOptions?.(root).catch(() => undefined);
+    const initializationOptions = (this.initializationOptions = await spec.initializationOptions?.(root).catch(() => undefined));
     const result = await this.request("initialize", {
       processId: null,
       clientInfo: { name: "Atlas" },
@@ -326,16 +330,24 @@ export class Client {
       appendOutput(this.spec.name, msg.params.message);
   }
 
-  stop() {
+  /** Arrête le serveur ; la promesse est tenue quand son processus est terminé. */
+  stop(): Promise<void> {
     endJobs(`lsp:${this.spec.name}:`);
     for (const w of this.pending.values()) w.reject(new Error("serveur arrêté"));
     this.pending.clear();
-    void this.request("shutdown", null)
+    const shutdown = this.request("shutdown", null);
+    // Un serveur qui ne répond plus est arrêté quand même.
+    return Promise.race([shutdown, new Promise((r) => setTimeout(r, 5000))])
       .catch(() => {})
-      .finally(() => {
+      .then(() => {
         this.notify("exit", null);
-        setTimeout(() => void invoke("lsp_stop", { id: this.id }), 500);
-      });
+        return new Promise<void>((r) => setTimeout(r, 500));
+      })
+      .then(() => invoke("lsp_stop", { id: this.id }))
+      .then(
+        () => {},
+        () => {},
+      );
   }
 }
 
@@ -404,6 +416,32 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
     });
     clients.set(spec.name, client);
   }
+  return client;
+}
+
+/** Nom du serveur Java dans le catalogue. */
+export const JDTLS = "Eclipse JDT LS";
+
+/**
+ * Client JDT LS du projet, avec le greffon de débogage : installé au besoin, puis le serveur
+ * redémarre pour le charger. null si le serveur Java n'est pas installé ou ne démarre pas.
+ */
+export async function javaDebugClient(): Promise<Client | null> {
+  const spec = SERVERS.find((s) => s.name === JDTLS)!;
+  let jar = await invoke<string | null>("java_debug_bundle");
+  if (!jar) jar = await invoke<string>("java_debug_install");
+  let client = await clientFor(spec);
+  if (client && !client.initializationOptions?.bundles?.includes(jar)) {
+    clients.delete(spec.name);
+    byId.delete(client.id);
+    setLspStatus(spec.name, "starting");
+    // Même dossier de travail : l'ancien serveur doit avoir quitté avant le nouveau.
+    await client.stop();
+    client = await clientFor(spec);
+    // Espace de travail encore verrouillé par la JVM précédente : nouvel essai un peu plus tard.
+    if (!client) client = await new Promise((r) => setTimeout(r, 3000)).then(() => clientFor(spec));
+  }
+  await client?.ready;
   return client;
 }
 

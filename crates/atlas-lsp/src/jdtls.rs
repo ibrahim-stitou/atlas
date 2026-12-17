@@ -294,16 +294,12 @@ pub fn install_archive(base: &Path, archive: &Path) -> Result<PathBuf, String> {
     result.map(|()| target)
 }
 
-/// Télécharge l'archive avec `curl` (présent sous Windows 10+, macOS et Linux) puis l'installe.
-pub fn download_and_install(base: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(base).map_err(|e| e.to_string())?;
+/// Télécharge `url` dans `dest` avec `curl` (présent sous Windows 10+, macOS et Linux).
+fn download(url: &str, dest: &Path) -> Result<(), String> {
     let curl = crate::install::find_tool("curl")
         .ok_or("« curl » est introuvable pour télécharger le serveur")?;
-    let archive = base.join(format!("jdtls-{VERSION}.tar.gz"));
     let mut cmd = Command::new(curl);
-    cmd.args(["-fsSL", "--retry", "2", "-o"])
-        .arg(&archive)
-        .arg(url());
+    cmd.args(["-fsSL", "--retry", "2", "-o"]).arg(dest).arg(url);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -311,16 +307,74 @@ pub fn download_and_install(base: &Path) -> Result<PathBuf, String> {
     }
     let out = cmd.output().map_err(|e| e.to_string())?;
     if !out.status.success() {
-        let _ = std::fs::remove_file(&archive);
+        let _ = std::fs::remove_file(dest);
         return Err(format!(
-            "téléchargement de {} impossible : {}",
-            url(),
+            "téléchargement de {url} impossible : {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
+    Ok(())
+}
+
+/// Télécharge l'archive puis l'installe, avec le greffon de débogage.
+pub fn download_and_install(base: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(base).map_err(|e| e.to_string())?;
+    let archive = base.join(format!("jdtls-{VERSION}.tar.gz"));
+    download(&url(), &archive)?;
     let result = install_archive(base, &archive);
     let _ = std::fs::remove_file(&archive);
-    result
+    let home = result?;
+    install_debug(base)?;
+    Ok(home)
+}
+
+/// Greffon java-debug de Microsoft (Maven Central) : ajoute au serveur une session DAP
+/// (`vscode.java.startDebugSession`), la résolution des classes principales et du classpath.
+pub const DEBUG_VERSION: &str = "0.53.1";
+const DEBUG_SHA256: &str = "4f4778d452a6a0665536f43ce4e32403a24be6593336b80dc85a322912859e24";
+
+pub fn debug_url() -> String {
+    format!(
+        "https://repo1.maven.org/maven2/com/microsoft/java/com.microsoft.java.debug.plugin/{DEBUG_VERSION}/com.microsoft.java.debug.plugin-{DEBUG_VERSION}.jar"
+    )
+}
+
+/// Jar du greffon dans le dossier de données d'Atlas.
+pub fn debug_jar(base: &Path) -> PathBuf {
+    base.join(format!("java-debug-{DEBUG_VERSION}.jar"))
+}
+
+/// Greffon installé ; `JAVA_DEBUG_JAR` désigne un autre jar.
+pub fn debug_installed(base: &Path) -> Option<PathBuf> {
+    if let Some(jar) = std::env::var_os("JAVA_DEBUG_JAR").map(PathBuf::from) {
+        return jar.is_file().then_some(jar);
+    }
+    let jar = debug_jar(base);
+    jar.is_file().then_some(jar)
+}
+
+/// Télécharge le greffon et vérifie son empreinte avant de le garder.
+pub fn install_debug(base: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(base).map_err(|e| e.to_string())?;
+    let jar = debug_jar(base);
+    let tmp = base.join(format!("java-debug-{DEBUG_VERSION}.part"));
+    download(&debug_url(), &tmp)?;
+    let bytes = std::fs::read(&tmp).map_err(|e| e.to_string());
+    let checked = bytes.and_then(|b| {
+        let sum = hex(&Sha256::digest(&b));
+        if sum == DEBUG_SHA256 {
+            Ok(())
+        } else {
+            Err(format!(
+                "empreinte SHA-256 inattendue pour java-debug ({sum}) : installation annulée"
+            ))
+        }
+    });
+    let result = checked.and_then(|()| std::fs::rename(&tmp, &jar).map_err(|e| e.to_string()));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result.map(|()| jar)
 }
 
 #[cfg(test)]

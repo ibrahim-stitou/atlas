@@ -10,13 +10,31 @@ import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, hover
 import { hoverExpression } from "./debugLogic";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
-import { type Adapter, adapterFor, adapterForType, cargoBinary, connectTarget, dapError, latestExtension, NODE_BRIDGE, TCP_BRIDGE, toggleLine } from "./debugLogic";
+import {
+  type Adapter,
+  adapterFor,
+  adapterForType,
+  cargoBinary,
+  connectTarget,
+  dapError,
+  type JavaMain,
+  javaLaunchRequest,
+  latestExtension,
+  nativePath,
+  NODE_BRIDGE,
+  pickMainClass,
+  relayArgs,
+  TCP_BRIDGE,
+  toggleLine,
+} from "./debugLogic";
+import { javaDebugClient } from "./lsp";
+import { toUri } from "./uri";
 import { runTask } from "./tasks";
 import { openPick, promptText, setSettingsView, showPanel, showSidebar } from "./ui";
 import { homeDir, join } from "@tauri-apps/api/path";
 import { fs } from "./ipc";
 import { settings } from "./settings";
-import { activePath, docPath, eachView, editorHooks, openFile, saveAll, setError, workspace } from "./workspace";
+import { activePath, docPath, eachView, editorHooks, openFile, saveAll, setError, tabPathOf, workspace } from "./workspace";
 
 export type DebugStatus = "inactive" | "starting" | "running" | "stopped";
 export interface Frame {
@@ -372,8 +390,13 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
     // Après une éventuelle compilation (affichée dans le terminal) : la console de la session.
     showPanel("debug");
     const port = 20000 + Math.floor(Math.random() * 30000);
-    const args = target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapterArgs(adapter, script, port);
-    appendOutput("Débogueur", `Lancement : ${[command, ...args].join(" ")}`);
+    // Java : JDT LS résout la classe principale et le classpath, puis ouvre le port DAP.
+    const java = adapter.server === "jdtls" ? await prepareJava(program, root, body, custom?.request === "attach") : null;
+    if (adapter.server === "jdtls" && !java) return void ended();
+    const args = java ? relayArgs(command, java.port) : target ? ["-c", TCP_BRIDGE, target[0], String(target[1])] : adapterArgs(adapter, script, port);
+    // Les relais (-e / -c) sont des scripts : seuls leurs arguments sont utiles dans la sortie.
+    const shown = args[0] === "-e" || args[0] === "-c" ? ["(relais)", ...args.slice(2)] : args;
+    appendOutput("Débogueur", `Lancement : ${[command, ...shown].join(" ")}`);
     const id = await invoke<number>("dap_start", { command, args, cwd: root });
     const s = (session = new Session(id));
     sessions.set(id, s);
@@ -381,7 +404,7 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
     noteCapabilities(await s.request("initialize", INITIALIZE(adapter.type)));
     const base = custom?.request === "attach" ? { type: adapter.type, request: "attach" } : { ...adapter.launch(program, root), program: undefined };
     if (adapter.extension?.bridge === "jsdebug") s.child = { command, args: ["-e", NODE_BRIDGE, "connect", String(port)], cwd: root, type: adapter.type };
-    const request: Record<string, unknown> = body ? { ...base, ...body } : adapter.launch(launchProgram, root);
+    const request: Record<string, unknown> = java?.request ?? (body ? { ...base, ...body } : adapter.launch(launchProgram, root));
     // CodeLLDB lit sa console comme des commandes LLDB (« x » = lire la mémoire) : on évalue des
     // expressions, comme les autres débogueurs ; une commande LLDB reste possible avec « ` ».
     if (adapter.type === "lldb") request._adapterSettings ??= { consoleMode: "evaluate" };
@@ -399,6 +422,56 @@ export async function startDebugging(custom?: CustomLaunch, file?: string) {
       await stopDebugging();
     }
   }
+}
+
+/**
+ * Prépare une session Java dans JDT LS (greffon java-debug) : compilation, classe principale et
+ * classpath pour « launch », puis le port DAP. null (après un message) si c'est impossible.
+ */
+async function prepareJava(program: string, root: string, body: Record<string, unknown> | undefined, attach: boolean): Promise<{ port: number; request: Record<string, unknown> } | null> {
+  appendOutput("Débogueur", "Serveur Java : préparation du débogueur…");
+  const fail = (message: string) => (notifyError(message, [{ label: "Voir la sortie", run: () => showPanel("output") }]), null);
+  const server = await javaDebugClient().catch((e) => (appendOutput("Débogueur", `${e instanceof Error ? e.message : e}`), null));
+  if (!server) return fail("Le serveur Java (Eclipse JDT LS) n'a pas démarré : installez-le depuis la barre d'état (Java 21 ou plus récent requis).");
+  const exec = <T>(command: string, ...args: unknown[]): Promise<T> => server.request("workspace/executeCommand", { command, arguments: args });
+  try {
+    let request: Record<string, unknown>;
+    if (attach) request = { ...body, type: "java", request: "attach" };
+    else {
+      const { mainClass, projectName, ...extra } = body ?? {};
+      let main: JavaMain | null =
+        typeof mainClass === "string" && mainClass ? { mainClass, projectName: typeof projectName === "string" && projectName ? projectName : undefined } : null;
+      if (!main) {
+        const mains = (await exec<JavaMain[] | null>("vscode.java.resolveMainClass", toUri(root))) ?? [];
+        main = pickMainClass(mains, program) ?? (mains.length ? await chooseMain(mains) : null);
+        if (!main) return mains.length ? null : (notifyWarning("Aucune classe avec une méthode main dans ce projet."), null);
+      }
+      // 0 : échec, 1 : réussi, 2 : avec des erreurs, 3 : annulé.
+      const status = await exec<number>("vscode.java.buildWorkspace", JSON.stringify({ mainClass: main.mainClass, projectName: main.projectName, isFullBuild: false })).catch(() => 1);
+      if (status === 3) return null;
+      if (status !== 1) notifyWarning("Le projet contient des erreurs de compilation : le programme peut échouer (voir Problèmes).");
+      const classpath = await exec<[string[], string[]]>("vscode.java.resolveClasspath", main.mainClass, main.projectName ?? null);
+      request = javaLaunchRequest(main, classpath, root, extra);
+      appendOutput("Débogueur", `Classe principale : ${main.mainClass}${main.projectName ? ` (${main.projectName})` : ""}`);
+    }
+    const port = await exec<number>("vscode.java.startDebugSession");
+    if (!Number.isInteger(port) || port <= 0) return fail("Le serveur Java n'a pas ouvert de session de débogage.");
+    return { port, request };
+  } catch (e) {
+    return fail(`Débogueur Java : ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+/** Choix de la classe principale quand le projet en a plusieurs ; null si le choix est annulé. */
+function chooseMain(mains: JavaMain[]): Promise<JavaMain | null> {
+  return new Promise((resolve) =>
+    openPick({
+      placeholder: "Classe principale à déboguer",
+      items: mains.map((m, i) => ({ id: String(i), label: m.mainClass.split(".").pop() ?? m.mainClass, detail: m.mainClass })),
+      onAccept: (id) => resolve(mains[Number(id)] ?? null),
+      onCancel: () => resolve(null),
+    }),
+  );
 }
 
 const INITIALIZE = (adapterID: string) => ({
@@ -485,7 +558,8 @@ async function loadStack() {
     name: f.name,
     line: f.line,
     column: f.column,
-    path: f.source?.path,
+    // Chemin de l'onglet déjà ouvert (séparateurs et casse de l'adaptateur pouvant différer).
+    path: f.source?.path ? tabPathOf(f.source.path) : undefined,
   }));
   setFrames(list);
   await selectFrame(list.find((f) => f.path) ?? list[0] ?? null);
@@ -583,7 +657,7 @@ async function sendBreakpoints(path: string) {
     const o = breakpointOptions(path, line) ?? {};
     return { line, ...(o.condition ? { condition: o.condition } : {}), ...(o.hitCondition ? { hitCondition: o.hitCondition } : {}), ...(o.logMessage ? { logMessage: o.logMessage } : {}) };
   });
-  await session.request("setBreakpoints", { source: { path }, breakpoints: items, lines });
+  await session.request("setBreakpoints", { source: { path: nativePath(path) }, breakpoints: items, lines });
 }
 
 const storageKey = () => `atlas.breakpoints:${workspace()}`;

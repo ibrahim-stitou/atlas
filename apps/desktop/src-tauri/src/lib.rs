@@ -164,6 +164,8 @@ pub fn run() {
             lsp::lsp_install,
             lsp::lsp_tsserver,
             lsp::lsp_jdtls_launch,
+            lsp::java_debug_bundle,
+            lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,

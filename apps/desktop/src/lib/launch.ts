@@ -72,6 +72,8 @@ export async function openLaunchJson() {
   const language: TemplateLanguage =
     ext === "php" || names.includes("composer.json") || names.includes("artisan")
       ? "php"
+      : ext === "java" || ext === "kt" || names.includes("pom.xml") || names.includes("build.gradle") || names.includes("build.gradle.kts")
+        ? "java"
       : ext === "rs" || names.includes("cargo.toml")
         ? "rust"
         : ext === "py" || names.includes("pyproject.toml") || names.includes("requirements.txt")

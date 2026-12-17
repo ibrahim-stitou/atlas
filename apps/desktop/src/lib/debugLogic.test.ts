@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { adapterFor, adapterForType, cargoBinary, hoverExpression, latestExtension, launchTemplate, NODE_BRIDGE, parseLaunchJson, substituteVars } from "./debugLogic";
+import {
+  adapterFor,
+  adapterForType,
+  cargoBinary,
+  hoverExpression,
+  javaLaunchRequest,
+  latestExtension,
+  launchTemplate,
+  nativePath,
+  NODE_BRIDGE,
+  parseLaunchJson,
+  pickMainClass,
+  relayArgs,
+  substituteVars,
+  TCP_BRIDGE,
+} from "./debugLogic";
 import { parseJsonc } from "./taskLogic";
 
 describe("launch.json", () => {
@@ -77,5 +92,46 @@ describe("relais Node des adaptateurs", () => {
   it("est un script JavaScript valide", () => {
     // Un saut de ligne réel dans une chaîne a déjà cassé le relais : node quittait aussitôt.
     expect(() => new Function("require", "process", NODE_BRIDGE)).not.toThrow();
+  });
+});
+
+describe("débogueur Java", () => {
+  it("passe par JDT LS pour .java et le type java de launch.json", () => {
+    expect(adapterFor("C:\\p\\src\\main\\java\\App.java")?.server).toBe("jdtls");
+    expect(adapterForType("java")?.type).toBe("java");
+    const configs = parseLaunchJson(launchTemplate("java"), parseJsonc);
+    expect(configs.map((c) => c.request)).toEqual(["launch", "launch", "attach"]);
+    expect(configs[2].port).toBe(5005);
+  });
+
+  it("envoie les chemins Windows avec des barres obliques inverses", () => {
+    expect(nativePath("C:/p/src/App.java")).toBe("C:\\p\\src\\App.java");
+    expect(nativePath("C:\\p/src\\App.java")).toBe("C:\\p\\src\\App.java");
+    expect(nativePath("/home/u/App.java")).toBe("/home/u/App.java");
+  });
+
+  it("relaie le port DAP avec Node, sinon Python", () => {
+    expect(relayArgs("C:\\Program Files\\nodejs\\node.exe", 4711)).toEqual(["-e", NODE_BRIDGE, "connect", "4711"]);
+    expect(relayArgs("/usr/bin/python3", 4711)).toEqual(["-c", TCP_BRIDGE, "127.0.0.1", "4711"]);
+  });
+
+  it("choisit la classe principale du fichier actif, ou la seule", () => {
+    const app = { mainClass: "com.x.App", projectName: "demo", filePath: "C:\\p\\src\\App.java" };
+    const tool = { mainClass: "com.x.Tool", projectName: "demo", filePath: "C:\\p\\src\\Tool.java" };
+    expect(pickMainClass([app, tool], "c:/p/src/Tool.java")).toBe(tool);
+    expect(pickMainClass([app, tool], "C:\\p\\src\\Other.java")).toBeNull();
+    expect(pickMainClass([app], "C:\\p\\src\\Other.java")).toBe(app);
+    expect(pickMainClass([], "x")).toBeNull();
+  });
+
+  it("construit la requête launch avec le classpath et les champs de launch.json", () => {
+    const r = javaLaunchRequest({ mainClass: "com.x.App", projectName: "demo" }, [["m.jar"], ["a.jar", "b"]], "/p", {
+      args: ["--server.port=0", "a b"],
+      vmArgs: "-Xmx1g",
+      cwd: "/q",
+    });
+    expect(r).toMatchObject({ type: "java", request: "launch", mainClass: "com.x.App", projectName: "demo", modulePaths: ["m.jar"], classPaths: ["a.jar", "b"], cwd: "/q" });
+    expect(r.args).toBe('--server.port=0 "a b"');
+    expect(r.vmArgs).toBe("-Xmx1g");
   });
 });

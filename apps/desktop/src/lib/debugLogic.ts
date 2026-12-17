@@ -25,6 +25,8 @@ export interface Adapter {
   };
   /** Compilation avant de lancer le fichier actif (le programme est alors le binaire produit). */
   build?: "cargo";
+  /** Adaptateur fourni par un serveur de langage (java-debug dans JDT LS) ; `commands` : le relais TCP. */
+  server?: "jdtls";
   /** Arguments de la requête `launch` pour exécuter `program`. */
   launch: (program: string, cwd: string) => Record<string, unknown>;
 }
@@ -95,7 +97,18 @@ const RUST: Adapter = {
   launch: (program, cwd) => ({ type: "lldb", request: "launch", name: "Atlas", program, cwd, args: [], sourceLanguages: ["rust"], terminal: "console" }),
 };
 
+/** Java : java-debug dans JDT LS ouvre un port DAP, relayé par Node (ou Python). */
+const JAVA: Adapter = {
+  type: "java",
+  commands: ["node", "python", "python3", "py"],
+  args: [],
+  install: "Node.js ou Python relie Atlas au débogueur Java : installez l'un des deux.",
+  server: "jdtls",
+  launch: (_program, cwd) => ({ type: "java", request: "launch", name: "Atlas", cwd, console: "internalConsole", stepFilters: { skipClasses: ["$JDK"], skipSynthetics: true } }),
+};
+
 for (const ext of ["js", "mjs", "cjs", "ts", "mts", "cts"]) ADAPTERS[ext] = NODE;
+for (const ext of ["java", "kt"]) ADAPTERS[ext] = JAVA;
 ADAPTERS.rs = RUST;
 
 /** Relais stdio ↔ TCP en Node, pour les adaptateurs serveurs (argv : mode, puis ses arguments). */
@@ -190,6 +203,11 @@ export function latestExtension(names: readonly string[], id: string): string | 
     })[0];
 }
 
+/** Chemin Windows (lecteur) en séparateurs natifs : java-debug ne reconnaît pas « C:/… ». */
+export function nativePath(path: string): string {
+  return /^[a-z]:[\\/]/i.test(path) ? path.replace(/\//g, "\\") : path;
+}
+
 /** Adaptateur pour un fichier, d'après son extension. */
 export function adapterFor(path: string): Adapter | undefined {
   const ext = path.split(/[\\/]/).pop()?.split(".").pop()?.toLowerCase() ?? "";
@@ -213,7 +231,7 @@ export interface LaunchConfig {
 }
 
 /** Types de launch.json reconnus, par adaptateur. */
-const TYPE_ALIASES: Record<string, string> = { python: "py", debugpy: "py", php: "php", node: "js", "pwa-node": "js", lldb: "rs", codelldb: "rs" };
+const TYPE_ALIASES: Record<string, string> = { java: "java", python: "py", debugpy: "py", php: "php", node: "js", "pwa-node": "js", lldb: "rs", codelldb: "rs" };
 
 export function adapterForType(type: string): Adapter | undefined {
   const ext = TYPE_ALIASES[type];
@@ -285,6 +303,32 @@ while True:
     sys.stdout.buffer.flush()
 `;
 
+/** Arguments du relais stdio ↔ TCP vers le port DAP de java-debug, selon l'exécutable trouvé. */
+export function relayArgs(command: string, port: number): string[] {
+  return /(^|[\\/])node(\.exe)?$/i.test(command) ? ["-e", NODE_BRIDGE, "connect", String(port)] : ["-c", TCP_BRIDGE, "127.0.0.1", String(port)];
+}
+
+export interface JavaMain {
+  mainClass: string;
+  projectName?: string;
+  filePath?: string;
+}
+
+/** Classe principale à lancer : celle du fichier actif, sinon la seule du projet ; null s'il faut choisir. */
+export function pickMainClass(mains: readonly JavaMain[], file: string): JavaMain | null {
+  const norm = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+  return mains.find((m) => m.filePath && norm(m.filePath) === norm(file)) ?? (mains.length === 1 ? mains[0] : null);
+}
+
+/** Requête `launch` de java-debug : classe principale, classpath résolu, puis les champs de launch.json. */
+export function javaLaunchRequest(main: JavaMain, classpath: [string[], string[]] | null, cwd: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const base = JAVA.launch("", cwd);
+  const request: Record<string, unknown> = { ...base, mainClass: main.mainClass, projectName: main.projectName, modulePaths: classpath?.[0] ?? [], classPaths: classpath?.[1] ?? [], ...extra };
+  // java-debug attend args et vmArgs en une chaîne ; launch.json peut donner des listes.
+  for (const key of ["args", "vmArgs"]) if (Array.isArray(request[key])) request[key] = (request[key] as unknown[]).map((a) => (/\s/.test(String(a)) ? `"${a}"` : String(a))).join(" ");
+  return request;
+}
+
 /** Hôte et port d'une configuration « attach » qui se connecte à un serveur debugpy. */
 export function connectTarget(body: Record<string, unknown>): [string, number] | null {
   const c = body.connect as { host?: unknown; port?: unknown } | undefined;
@@ -295,12 +339,13 @@ export function connectTarget(body: Record<string, unknown>): [string, number] |
 }
 
 /** launch.json proposé à la création, d'après le langage du fichier actif. */
-export type TemplateLanguage = "python" | "php" | "node" | "rust";
+export type TemplateLanguage = "python" | "php" | "node" | "rust" | "java";
 
 export function launchTemplate(language: TemplateLanguage = "python"): string {
   if (language === "php") return PHP_TEMPLATE;
   if (language === "node") return NODE_TEMPLATE;
   if (language === "rust") return RUST_TEMPLATE;
+  if (language === "java") return JAVA_TEMPLATE;
   return `{
   // Configurations de débogage (format compatible VS Code). Variables : \${workspaceFolder}, \${file}, \${env:NOM}…
   "version": "0.2.0",
@@ -430,6 +475,40 @@ const RUST_TEMPLATE = `{
       "program": "\${workspaceFolder}/target/debug/\${workspaceFolderBasename}",
       "args": [],
       "cwd": "\${workspaceFolder}"
+    }
+  ]
+}
+`;
+
+const JAVA_TEMPLATE = `{
+  // Configurations de débogage Java (java-debug dans Eclipse JDT LS). Variables : \${workspaceFolder}, \${file}, \${env:NOM}…
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Sans "mainClass" : la classe du fichier actif, ou la seule classe main du projet.
+      "name": "Java : application",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "",
+      "args": [],
+      "vmArgs": [],
+      "env": {}
+    },
+    {
+      "name": "Spring Boot : profil dev",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "",
+      "args": ["--spring.profiles.active=dev"]
+    },
+    {
+      // Programme lancé avec -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+      // (mvn spring-boot:run -Dspring-boot.run.jvmArguments=..., Tomcat, WildFly, conteneur…).
+      "name": "Java : attacher (port 5005)",
+      "type": "java",
+      "request": "attach",
+      "hostName": "127.0.0.1",
+      "port": 5005
     }
   ]
 }
