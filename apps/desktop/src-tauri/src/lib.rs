@@ -5,6 +5,7 @@ mod fs;
 mod git;
 mod lsp;
 mod spell;
+mod spring;
 mod system;
 mod terminal;
 mod updates;
@@ -166,6 +167,8 @@ pub fn run() {
             lsp::lsp_jdtls_launch,
             lsp::java_debug_bundle,
             lsp::jdt_source_path,
+            spring::spring_metadata,
+            spring::spring_create,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,

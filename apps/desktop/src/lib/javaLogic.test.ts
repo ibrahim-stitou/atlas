@@ -199,3 +199,28 @@ describe("sources des bibliothèques (jdt://)", () => {
     expect(classFileName("jdt://contents/rt.jar/java.lang/String.class")).toBe("rt.jar/java.lang.String.java");
   });
 });
+
+describe("Spring Initializr", () => {
+  const meta = {
+    type: { default: "maven-project", values: [{ id: "maven-project", name: "Maven" }, { id: "gradle-build", name: "Gradle Config" }] },
+    dependencies: { values: [{ name: "Web", values: [{ id: "web", name: "Spring Web" }, { id: "webflux", name: "Reactive Web" }] }, { name: "SQL", values: [{ id: "data-jpa", name: "JPA" }] }] },
+  };
+  it("lit le catalogue", async () => {
+    const { options, dependencies } = await import("./springLogic");
+    expect(options(meta, "type")).toEqual({ default: "maven-project", values: [{ id: "maven-project", name: "Maven" }, { id: "gradle-build", name: "Gradle Config" }] });
+    expect(dependencies(meta).map((d) => d.id)).toEqual(["web", "webflux", "data-jpa"]);
+  });
+  it("valide les dépendances saisies", async () => {
+    const { dependencies, parseDependencies } = await import("./springLogic");
+    expect(parseDependencies("Web, data-jpa;; foo web", dependencies(meta))).toEqual({ ids: ["web", "data-jpa"], unknown: ["foo"] });
+  });
+  it("construit la requête de starter.zip", async () => {
+    const { initializrQuery, packageName } = await import("./springLogic");
+    expect(packageName("com.Example", "my-app")).toBe("com.example.myapp");
+    expect(packageName("org.acme", "2fa")).toBe("org.acme._2fa");
+    const q = new URLSearchParams(
+      initializrQuery({ type: "maven-project", language: "java", bootVersion: "3.5.6", groupId: "com.example", artifactId: "my-app", javaVersion: "21", packaging: "war", dependencies: ["web", "data-jpa"] }),
+    );
+    expect(Object.fromEntries(q)).toMatchObject({ packageName: "com.example.myapp", name: "my-app", packaging: "war", dependencies: "web,data-jpa" });
+  });
+});

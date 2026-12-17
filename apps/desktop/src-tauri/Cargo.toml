@@ -18,6 +18,7 @@ tauri-plugin-process = "2"
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 atlas-core.workspace = true
 atlas-claude.workspace = true

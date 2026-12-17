@@ -525,6 +525,7 @@ export const commands: Command[] = [
   { id: "explorer.revealActive", title: "Explorateur : montrer le fichier actif", run: () => withActive((p) => revealInExplorer(p)) },
   { id: "explorer.filter", title: "Explorateur : filtrer les fichiers", run: () => { revealInExplorer("", true); setFilterOpen(true); } },
   { id: "git.clone", title: "Git : cloner un dépôt…", run: () => void cloneRepository() },
+  { id: "spring.new", title: "Java : nouveau projet Spring Boot…", run: () => void import("./spring").then((m) => m.newSpringProject()) },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },
   { id: "git.push", title: "Git : publier (push)", run: () => void sync("push") },

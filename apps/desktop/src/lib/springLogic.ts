@@ -1,0 +1,68 @@
+// Logique pure de l'assistant Spring Initializr (testée dans javaLogic.test.ts).
+
+export interface Choice {
+  id: string;
+  name: string;
+}
+
+/** Liste d'options du catalogue d'Initializr (v2.2) et sa valeur par défaut. */
+export function options(meta: any, key: string): { values: Choice[]; default?: string } {
+  const field = meta?.[key];
+  const values: Choice[] = (field?.values ?? []).filter((v: any) => typeof v?.id === "string").map((v: any) => ({ id: v.id, name: v.name ?? v.id }));
+  return { values, default: typeof field?.default === "string" ? field.default : undefined };
+}
+
+/** Toutes les dépendances du catalogue (groupes aplatis). */
+export function dependencies(meta: any): Choice[] {
+  return (meta?.dependencies?.values ?? []).flatMap((g: any) => (g?.values ?? []).map((d: any) => ({ id: d.id, name: d.name ?? d.id })));
+}
+
+/** Identifiants saisis (« web, jpa » …) : connus d'un côté, inconnus de l'autre. */
+export function parseDependencies(text: string, known: readonly Choice[]): { ids: string[]; unknown: string[] } {
+  const ids: string[] = [];
+  const unknown: string[] = [];
+  const set = new Set(known.map((k) => k.id));
+  for (const raw of text.split(/[\s,;]+/)) {
+    const id = raw.trim().toLowerCase();
+    if (!id || ids.includes(id)) continue;
+    (set.has(id) || !known.length ? ids : unknown).push(id);
+  }
+  return { ids, unknown };
+}
+
+/** Paquet Java valide à partir du groupe et de l'artefact (« com.example » + « my-app » → com.example.myapp). */
+export function packageName(group: string, artifact: string): string {
+  return [...group.split("."), artifact]
+    .map((p) => p.toLowerCase().replace(/[^a-z0-9_]/g, ""))
+    .filter(Boolean)
+    .map((p) => (/^\d/.test(p) ? `_${p}` : p))
+    .join(".");
+}
+
+export interface ProjectSpec {
+  type: string;
+  language: string;
+  bootVersion: string;
+  groupId: string;
+  artifactId: string;
+  javaVersion: string;
+  packaging: string;
+  dependencies: string[];
+}
+
+/** Requête de starter.zip. */
+export function initializrQuery(p: ProjectSpec): string {
+  const params = new URLSearchParams({
+    type: p.type,
+    language: p.language,
+    bootVersion: p.bootVersion,
+    groupId: p.groupId,
+    artifactId: p.artifactId,
+    name: p.artifactId,
+    packageName: packageName(p.groupId, p.artifactId),
+    javaVersion: p.javaVersion,
+    packaging: p.packaging,
+  });
+  if (p.dependencies.length) params.set("dependencies", p.dependencies.join(","));
+  return params.toString();
+}
