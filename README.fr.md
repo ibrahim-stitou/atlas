@@ -21,9 +21,9 @@ dans une application native et rapide, avec Claude au cœur de l'éditeur.
 ![Propulsé par Claude](https://img.shields.io/badge/Propuls%C3%A9%20par-Claude-D97757)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo d'Atlas : ouverture rapide d'un fichier, Claude qui modifie le code, revue du diff Git, palette de commandes, thème clair et terminal intégré" width="900" /></a>
+<a href="https://youtu.be/5FtUp2TsP_A"><img src="docs/assets/demo.gif" alt="Démo d'Atlas : ouverture rapide d'un fichier, Claude qui modifie le code, revue du diff Git, palette de commandes, thème clair et terminal intégré" width="900" /></a>
 
-<sub>▶ <a href="docs/assets/demo.mp4">Voir la démo complète en vidéo (MP4, 52 s)</a></sub>
+<sub>▶ <a href="https://youtu.be/5FtUp2TsP_A">Voir la démo complète sur YouTube (52 s)</a></sub>
 
 </div>
 

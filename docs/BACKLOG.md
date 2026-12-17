@@ -21,13 +21,14 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 - **K — Git, terminal, tâches, tests** : sections 5 à 7.
 - **L — Débogage complet** : section 8.
 - **M — Distribution** : section 10.
-- Extensions et à distance : sections 9 et 11.
+- À distance : section 11.
 - **N — Compte et consommation Claude** : sections 15 et 16, P0 puis P1.
 - **O — Interface, finitions** : section 13.
 - **P — Outils d'un IDE mature** : section 14.
 - **Q — Claude avancé** : section 17.
 - **R — Après la 0.1.0** : section 18, petits éléments à fort effet d'abord.
 - **S — Agents supervisés** : section 19, dans l'ordre du tableau (worktrees, lot de changements, vérification d'abord).
+- **T — Extensions et place de marché** : section 20, phases 0 à 5, à valider avant de commencer.
 
 ---
 
@@ -158,7 +159,7 @@ Le [ROADMAP](ROADMAP.md) liste les lots déjà livrés.
 | ✅ P0 | M | Mises à jour automatiques (tauri-plugin-updater) : clé de signature, `latest.json`, invite « redémarrer pour mettre à jour » |
 | P1 | M | Signature de code Windows et macOS (certificats à acheter) |
 | P1 | M | Restauration après plantage, fichiers non enregistrés conservés (hot exit) |
-| P1 | L | Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM |
+| P1 | L | Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM : détaillé en section 20 |
 | P2 | M | Plusieurs dossiers dans un même espace de travail (multi-root) ; confiance de l'espace de travail |
 
 ## 11. À distance
@@ -295,3 +296,89 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | P1 | M | Journal d'audit de chaque action des agents (commande, fichier lu ou écrit), consultable et exportable |
 | P2 | S | Budget par tâche (montant ou durée) et choix du modèle selon la tâche (rapide pour les petites corrections, le plus puissant pour planifier) |
 | P2 | M | Chronologie des outils appelés par un agent, avec l'arbre des sous-agents (voir section 17) |
+
+## 20. Extensions et place de marché
+
+À analyser avant tout développement. Objectif : un IDE aussi complet et extensible que VS Code ou JetBrains, sans perdre ce qui distingue Atlas : la légèreté (cœur Rust, ~4 Mo), Claude au cœur de l'éditeur, et la sécurité.
+
+**Principes**
+- **Léger par défaut** : une extension ne coûte rien tant qu'elle ne sert pas (activation à la demande, sur un langage, une commande, un fichier du projet).
+- **Isolée** : une extension ne peut ni bloquer l'interface ni faire planter l'IDE ; ses droits sont déclarés et visibles, comme sur un téléphone.
+- **Pensée pour Claude** : une extension peut apporter des outils, du contexte et des agents à Claude, ce qu'aucun autre IDE ne propose de façon native.
+- **Réutiliser l'existant** : LSP, DAP, grammaires TextMate et thèmes VS Code, serveurs MCP, plutôt que réinventer.
+
+### 20.1 Phase 0 : fondations internes (avant toute API publique)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | M | **Registre de contributions interne** : commandes, menus, raccourcis, vues, langages, tâches, tests et serveurs de langage déclarés par des descripteurs, et non plus codés en dur ; Java, PHP, Python deviennent les premiers « modules intégrés » sur ce modèle |
+| P1 | M | Catalogue des serveurs de langage et débogueurs décrit par des fichiers de données (téléchargement, version, somme de contrôle, commande de lancement), modifiable sans recompiler |
+| P1 | S | Points d'extension documentés dans `docs/ARCHITECTURE.md` (liste, cycle de vie, règles de compatibilité) |
+| P2 | S | Mesures de démarrage et de mémoire par module, pour garder la promesse de légèreté |
+
+### 20.2 Phase 1 : extensions déclaratives (sans code)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | M | Format de paquet `.atlasx` (zip) avec `atlas-extension.json` : nom, éditeur, version, compatibilité `engines.atlas`, contributions, droits demandés |
+| P1 | M | Contributions sans code : thèmes de couleurs et d'icônes, grammaires TextMate / Lezer, snippets, configuration de langage (commentaires, paires de crochets), serveurs de langage et débogueurs (DAP), modèles de tâches et de projets (comme l'assistant Spring) |
+| P1 | M | **Import des extensions VS Code déclaratives** : thèmes, grammaires et snippets d'un `.vsix` convertis à l'installation |
+| P1 | S | Gestionnaire d'extensions : installer depuis un fichier, activer, désactiver, désinstaller, par projet ou global ; extensions recommandées par le projet (`.atlas/extensions.json`) |
+| P2 | S | Paramètres apportés par une extension, visibles dans l'écran Paramètres |
+
+### 20.3 Phase 2 : extensions avec code (hôte isolé)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | L | **Hôte WebAssembly** (Wasmtime, composants WASI) : extensions écrites en Rust, TypeScript (via Javy ou ComponentizeJS), Go… ; mémoire et temps CPU limités, plantage sans effet sur l'IDE |
+| P1 | L | **API Atlas versionnée** (WIT) : commandes, éditeur (sélection, décorations, actions de code), espace de travail (fichiers en lecture et écriture selon les droits), terminal, tâches, notifications, diagnostics, arbres et vues web dans un panneau isolé (iframe sandbox) |
+| P1 | M | **Droits déclarés et accordés** : système de fichiers (projet, lecture seule), réseau (domaines listés), processus, secrets ; demande à l'installation, révocable, journal des accès |
+| P1 | M | Activation paresseuse (`onLanguage`, `onCommand`, `workspaceContains`) et arrêt des extensions inactives |
+| P2 | M | Profileur d'extensions : temps d'activation, mémoire, appels lents, désactivation proposée |
+| P2 | L | Étude : hôte Node optionnel pour exécuter une partie des extensions VS Code (API `vscode` partielle), à comparer au coût en légèreté et en sécurité |
+
+### 20.4 Phase 3 : extensions pour Claude (spécificité Atlas)
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | M | Une extension peut fournir des **serveurs MCP**, des **compétences (skills)**, des **sous-agents** et des **commandes slash** pour Claude Code, installés et retirés avec elle |
+| P1 | M | **Fournisseurs de contexte** : nouvelles mentions `@` (ex. `@jira`, `@db-schema`, `@logs`) alimentées par une extension |
+| P1 | M | **Vérifications d'agents** : une extension ajoute des contrôles au lot de changements (section 19), ex. règles d'architecture, sécurité, licences |
+| P2 | M | Actions Claude au-dessus du code (*Expliquer*, *Écrire les tests*) personnalisables par extension, par langage ou par framework |
+| P2 | S | Droits spécifiques aux outils Claude apportés par une extension (ce que l'agent peut appeler sans demander) |
+
+### 20.5 Phase 4 : place de marché
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | M | **Index Git d'abord** : dépôt public `atlas-extensions` (un fichier JSON par extension : source, versions, sommes SHA-256), contributions par pull request et vérification automatique en CI ; aucun serveur à héberger |
+| P1 | M | Vue Extensions dans l'IDE : recherche, catégories, fiche (README, captures, droits demandés, versions, compatibilité), installation en un clic, mises à jour automatiques signées |
+| P1 | M | **Open VSX** (registre ouvert d'Eclipse) comme source des thèmes, grammaires et snippets VS Code compatibles |
+| P1 | M | Signature des paquets (clé de l'éditeur) et vérification à l'installation ; liste de blocage des extensions malveillantes, retirées à distance |
+| P2 | L | Service de place de marché hébergé : comptes éditeurs, statistiques de téléchargement, notes et avis, éditeurs vérifiés |
+| P2 | M | Analyse automatique des paquets publiés (droits excessifs, binaires inattendus, dépendances connues comme vulnérables) |
+| P2 | S | Partage des modules MCP et des compétences de la communauté Claude Code dans la même vue |
+
+### 20.6 Phase 5 : écosystème
+
+| Prio | Taille | Élément |
+|---|---|---|
+| P1 | M | Kit de développement : `create-atlas-extension` (modèles Rust et TypeScript), documentation, exemples, mode « développement d'extension » avec rechargement à chaud et journal |
+| P2 | M | Tests d'extension (harnais qui lance l'API Atlas simulée) et CI type pour les éditeurs |
+| P2 | M | Profils partageables (extensions + paramètres + thème) : « Atlas Java », « Atlas Laravel », « Atlas Data » |
+| P2 | S | Paramètres d'entreprise : liste d'extensions autorisées, registre privé interne |
+
+### 20.7 Comparaison et choix à valider
+
+| | VS Code | JetBrains | Zed | **Atlas (proposé)** |
+|---|---|---|---|---|
+| Langage des extensions | JS/TS (Node) | Java/Kotlin (JVM) | Rust → WASM | WASM (Rust, TS…) + déclaratif |
+| Isolation | processus séparé, accès complet | aucun (même JVM) | WASM, droits limités | WASM, droits déclarés et révocables |
+| Place de marché | Microsoft (fermée) + Open VSX | JetBrains Marketplace | index Git | index Git, puis service hébergé ; Open VSX pour les thèmes et grammaires |
+| Intégration IA | par extension | AI Assistant propriétaire | assistant intégré | Claude natif, extensible (MCP, skills, agents, contrôles) |
+
+**Questions ouvertes**
+- Faut-il viser une compatibilité partielle avec l'API `vscode` (énorme catalogue, mais Node embarqué et surface de sécurité) ou rester en WASM pur ?
+- Index Git seul au départ, ou service hébergé dès la phase 4 (coût, modération) ?
+- Modèle économique : extensions payantes autorisées ou non ?
+- Gouvernance : qui valide les extensions de l'index, et sous quels délais ?

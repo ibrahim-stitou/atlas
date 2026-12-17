@@ -21,9 +21,9 @@ in a fast native app with Claude woven directly into the core of the editor.
 ![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
 [![GPL-3.0 License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Atlas demo: quick file opening, Claude editing code, Git diff review, command palette, light theme, and integrated terminal" width="900" /></a>
+<a href="https://youtu.be/5FtUp2TsP_A"><img src="docs/assets/demo.gif" alt="Atlas demo: quick file opening, Claude editing code, Git diff review, command palette, light theme, and integrated terminal" width="900" /></a>
 
-<sub>▶ <a href="docs/assets/demo.mp4">Watch the full video demo (MP4, 52 s)</a></sub>
+<sub>▶ <a href="https://youtu.be/5FtUp2TsP_A">Watch the full video demo on YouTube (52 s)</a></sub>
 
 </div>
 
