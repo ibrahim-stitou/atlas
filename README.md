@@ -13,6 +13,7 @@ in a fast native app with Claude woven directly into the core of the editor.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
 [![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
+[![Download for Linux](https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
 
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-native-CE422B?logo=rust&logoColor=white)
@@ -38,7 +39,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 |---|---|---|
 | Rendering engine | Bundled Chromium | System WebView (WebView2 / WebKit) |
 | Core | Node.js | **Native Rust** |
-| Installer size | ~100 MB+ | **~3 MB** |
+| Installer size | ~100 MB+ | **~4 MB** |
 | Claude | just another extension | **built-in**: sessions, diffs, editor context |
 
 ## Screenshots
@@ -101,6 +102,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 ### 🖥️ Terminal, Tasks & Tests
 - Tabbed and split terminals with PowerShell, Git Bash, WSL, and cmd profiles
 - Automatic detection of `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle, and `docker compose` tasks
+- **Run button** (Ctrl+F5) to start, stop, and restart the project's application
 - Test explorer (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`, JUnit via Maven or Gradle) with gutter coverage indicators
 - Tabbed bottom panel: **Terminal**, **Problems** (filter by severity, text, or active file, with *Fix with Claude*), **Language Server Output**, and **Debug Console**
 
@@ -157,3 +159,62 @@ pnpm dev                    # start the app in development mode
 pnpm build                  # build installers for your platform
 pnpm test                   # run UI tests (Vitest)
 cargo test --workspace      # run Rust core tests
+```
+
+### Technical Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | setup, commands, where things go, unit and end-to-end tests, CI, conventions, troubleshooting |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | overview, map of the Rust and UI code, data, child processes, Claude Code integration, security |
+| [docs/RELEASING.md](docs/RELEASING.md) | publishing a release, release workflow, secrets, automatic updates, signing |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | major project milestones |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | detailed backlog, priorities, and progress |
+
+The technical documentation is written in French.
+
+### Publishing a Release
+
+Bump the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`, then push a tag:
+
+```bash
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+GitHub Actions builds Windows, macOS, and Linux, signs the updates, and publishes the release in
+[atlas-releases](https://github.com/ibrahim-stitou/atlas-releases/releases). Existing installations then
+offer the update. Details and troubleshooting: [docs/RELEASING.md](docs/RELEASING.md).
+
+### Project Structure
+
+```
+apps/desktop/
+  src/                 SolidJS UI (components/, lib/, styles)
+  src-tauri/           Tauri app: Rust commands, configuration, icons
+  e2e/                 Playwright end-to-end tests
+crates/atlas-core/     file system, search (ripgrep), disk watching, local history
+crates/atlas-claude/   Claude Code CLI driver, sessions, credentials, MCP
+crates/atlas-term/     integrated terminal (native pseudo-terminal)
+crates/atlas-lsp/      language server catalog and installation (including Eclipse JDT LS and java-debug)
+crates/atlas-git/      Git and GitHub (git and gh CLIs)
+docs/                  technical documentation, roadmap, backlog
+.github/workflows/     CI (ci.yml) and release (release.yml)
+```
+
+## License
+
+Atlas is free software, distributed under the [GNU GPL v3 or later](LICENSE): you may use, study, modify,
+and redistribute it, provided that the modified versions you distribute stay under the same license, with
+their source code.
+
+The bundled spelling dictionaries keep their own licenses: MPL 2.0 for French (Dicollecte), and the SCOWL
+license for English (see `apps/desktop/src-tauri/dictionaries/`).
+
+Official updates are signed with the author's key: a modified build cannot pass itself off as an Atlas update.
+
+---
+
+<div align="center">
+<sub>Atlas is an independent project, not affiliated with Anthropic. "Claude" is a trademark of Anthropic.</sub>
+</div>
