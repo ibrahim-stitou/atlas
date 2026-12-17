@@ -6,7 +6,32 @@ Téléchargez l'installeur de votre système ci-dessous.
 
 Une fois installé, Atlas se met à jour tout seul : il télécharge les nouvelles versions en arrière-plan et propose « Redémarrer pour mettre à jour ».
 
+## Nouveautés de la 0.4.0 : Atlas parle Java
+
+### Java, Spring Boot et Jakarta EE
+- **Serveur de langage Java** (Eclipse JDT LS), installé en un clic : diagnostics, complétion, survol, renommage, import automatique des projets Maven et Gradle, Lombok.
+- **Aller à la définition dans les bibliothèques** : F12 sur une classe du JDK ou d'une dépendance ouvre sa source (ou la classe décompilée).
+- **Coloration et icônes** : Java, Kotlin, Groovy, `pom.xml`, Gradle, `web.xml`, JSP, `application.properties` / `.yml`.
+
+### Exécuter et déboguer
+- **Bouton Exécuter** en haut à droite (Ctrl+F5) : lance l'application du projet (`spring-boot:run`, `bootRun`, Quarkus, Jetty, npm `dev`/`start`, `cargo run`, `php artisan serve`…), l'arrête, la relance ; ▾ change de configuration.
+- **Tomcat pour les projets `war`** : un projet Jakarta EE sans serveur déclaré tourne sur Tomcat 10.1 (Tomcat 9 pour `javax.servlet`), téléchargé automatiquement, sans modifier le `pom.xml`.
+- **Débogueur Java** : points d'arrêt, pas à pas, variables, évaluation d'expressions ; lancement d'une classe `main`, d'une application Spring Boot, ou attache à une JVM sur le port 5005.
+- Fermer un terminal arrête désormais tous les processus qu'il a lancés (plus de serveur orphelin qui garde son port).
+
+### Tests
+- **JUnit 4 et 5** dans l'explorateur de tests, y compris `@Nested` et les tests paramétrés, via Surefire ou Gradle.
+- **Déboguer un seul test**, et **couverture JaCoCo** affichée dans l'éditeur, sans toucher au `pom.xml`.
+
+### Spring Boot
+- **Nouveau projet Spring Boot** (palette : « Java : nouveau projet Spring Boot… ») : Spring Initializr, Maven ou Gradle, versions de Boot et de Java, jar ou war, dépendances.
+- **Complétion de `application.properties` et `.yml`** : toutes les clés des dépendances du projet, avec type, valeur par défaut et description.
+
+### Prérequis
+- Un **JDK 21 ou plus récent** pour le serveur de langage Java ; Maven ou Gradle (ou leurs wrappers `mvnw` / `gradlew`) pour construire.
+
 ## Nouveautés de la 0.3.0
+
 
 ### Lumen devient Atlas
 - **Nouveau nom, nouveau logo.** L'éditeur s'appelle désormais Atlas.
