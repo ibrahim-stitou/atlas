@@ -1,206 +1,149 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="Logo Atlas" width="112" />
+<p><b>English</b> · <a href="README.fr.md">Français</a></p>
+
+<img src="docs/assets/logo.png" alt="Atlas Logo" width="112" />
 
 # Atlas
 
-**L'IDE léger et natif, pensé pour coder avec Claude.**
+**The lightweight, native IDE built for coding with Claude.**
 
-Tout ce qu'on attend d'un IDE (LSP, terminal, Git, tests, débogage),
-dans une application native rapide, avec Claude intégré au cœur de l'éditeur.
+Everything you expect from a modern IDE (LSP, terminal, Git, tests, debugging),
+in a fast native app with Claude woven directly into the core of the editor.
 
-[![Télécharger pour Windows](https://img.shields.io/badge/Télécharger-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
-[![Télécharger pour macOS](https://img.shields.io/badge/Télécharger-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
+[![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)
 
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-natif-CE422B?logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-native-CE422B?logo=rust&logoColor=white)
 ![SolidJS](https://img.shields.io/badge/SolidJS-CodeMirror%206-2C4F7C?logo=solid&logoColor=white)
 ![Powered by Claude](https://img.shields.io/badge/Powered%20by-Claude-D97757)
-[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+[![GPL-3.0 License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Démo d'Atlas : ouverture rapide des fichiers, Claude modifie le code, revue du diff Git, palette de commandes, thème clair et terminal" width="900" /></a>
+<a href="docs/assets/demo.mp4"><img src="docs/assets/demo.gif" alt="Atlas demo: quick file opening, Claude editing code, Git diff review, command palette, light theme, and integrated terminal" width="900" /></a>
 
-<sub>▶ <a href="docs/assets/demo.mp4">Voir la démo en vidéo (MP4, 52 s)</a></sub>
+<sub>▶ <a href="docs/assets/demo.mp4">Watch the full video demo (MP4, 52 s)</a></sub>
 
 </div>
 
 ---
 
-## Pourquoi Atlas
+## Why Atlas
 
-Les IDE modernes embarquent un navigateur complet et un moteur Node.js. Atlas fait le choix inverse :
-un cœur **Rust**, la **WebView du système** et une interface **SolidJS** sans DOM virtuel.
-Résultat : une application qui démarre vite, consomme peu, et laisse la place à ce qui compte, votre code et Claude.
+Modern IDEs ship an entire web browser and a Node.js runtime. Atlas takes the opposite approach:
+a **Rust** core, the **system WebView**, and a **SolidJS** UI with no virtual DOM.
+The result: an app that launches fast, uses minimal resources, and leaves room for what matters—your code and Claude.
 
-| | IDE Electron classique | **Atlas** |
+| | Typical Electron IDE | **Atlas** |
 |---|---|---|
-| Moteur de rendu | Chromium embarqué | WebView du système (WebView2 / WebKit) |
-| Cœur | Node.js | **Rust natif** |
-| Taille de l'installeur | ~100 Mo et plus | **~3 Mo** |
-| Claude | une extension parmi d'autres | **intégré** : sessions, diffs, contexte de l'éditeur |
+| Rendering engine | Bundled Chromium | System WebView (WebView2 / WebKit) |
+| Core | Node.js | **Native Rust** |
+| Installer size | ~100 MB+ | **~3 MB** |
+| Claude | just another extension | **built-in**: sessions, diffs, editor context |
 
-## En images
+## Screenshots
 
 <div align="center">
-<img src="docs/assets/screenshot-claude.png" alt="Atlas : l'éditeur et le panneau Claude, qui vient d'ajouter une méthode et son test" width="900" />
-<br /><sub><b>Claude travaille dans votre projet</b> : lecture, modifications et tests visibles pas à pas, à côté du code.</sub>
+<img src="docs/assets/screenshot-claude.png" alt="Atlas: the editor and the Claude panel after adding a method and its test" width="900" />
+<br /><sub><b>Claude works inside your project</b>: file reads, edits, and test runs visible step by step right next to your code.</sub>
 </div>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/screenshot-git.png" alt="Diff Git côte à côte avec indexation bloc par bloc" /><br /><sub><b>Git intégré</b> : diff côte à côte, indexation bloc par bloc.</sub></td>
-<td width="50%"><img src="docs/assets/screenshot-palette.png" alt="Palette de commandes groupée par catégorie" /><br /><sub><b>Palette de commandes</b> : commandes récentes en tête, raccourcis visibles.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-git.png" alt="Side-by-side Git diff with hunk-by-hunk staging" /><br /><sub><b>Built-in Git</b>: side-by-side diff, hunk-by-hunk staging.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-palette.png" alt="Command palette grouped by category" /><br /><sub><b>Command palette</b>: recent commands on top, shortcuts visible.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/screenshot-light.png" alt="Thème clair avec le terminal intégré" /><br /><sub><b>Thèmes et terminal</b> : thème clair GitHub, terminal en onglets.</sub></td>
-<td width="50%"><img src="docs/assets/screenshot-debug.png" alt="Session de débogage avec points d'arrêt et variables" /><br /><sub><b>Débogage</b> : points d'arrêt, variables, pile d'appels.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-light.png" alt="Light theme with integrated terminal" /><br /><sub><b>Themes and terminal</b>: GitHub light theme, tabbed terminal.</sub></td>
+<td width="50%"><img src="docs/assets/screenshot-debug.png" alt="Debug session with breakpoints and variables" /><br /><sub><b>Debugging</b>: breakpoints, variables, call stack.</sub></td>
 </tr>
 </table>
 
-## Fonctionnalités
+## Features
 
-### ✨ Claude au cœur de l'éditeur
-- **Suggestions en ligne** (texte fantôme) et **modification en ligne** avec `Ctrl+K`
-- Panneau de conversation avec mentions `@fichier`, `@sélection`, `@problèmes`, `@terminal`, `@changements`
-- **Revue des modifications en diff** : accepter ou refuser chaque changement proposé
-- Reprise de vos sessions Claude Code, historique des conversations du projet
-- **Consommation visible** : jauge de contexte, tokens et coût par modèle, quota de l'abonnement (5 h et semaine), compaction en un clic, historique avec export CSV
-- **Connexion au choix** : compte Claude (Pro, Max, Team), clé API Console, jeton longue durée, Amazon Bedrock, Google Vertex AI, Microsoft Foundry
-- Message de commit généré, revue des changements avant commit, « Expliquer » et « Écrire les tests » au-dessus des fonctions
+### ✨ Claude at the Core
+- **Inline suggestions** (ghost text) and **inline edits** with `Ctrl+K`
+- Chat panel with `@file`, `@selection`, `@problems`, `@terminal`, and `@changes` mentions
+- **Diff-based edit review**: accept or reject every proposed change individually
+- Resume your Claude Code sessions and browse project conversation history
+- **Transparent usage tracking**: context window gauge, tokens and cost per model, subscription quota (5 h and weekly), one-click compaction, and history with CSV export
+- **Flexible authentication**: Claude account (Pro, Max, Team), Console API key, long-lived token, Amazon Bedrock, Google Vertex AI, or Microsoft Foundry
+- Generated commit messages, pre-commit change review, and *Explain* / *Write tests* actions right above functions
 
-### 🧠 Intelligence du code (LSP)
-- Complétion pendant la saisie, snippets, imports automatiques, aide aux paramètres
-- Indications en ligne (types, noms de paramètres), coloration sémantique
-- Aller à la définition, références, aperçu intégré, symbole dans le projet (`Ctrl+T`)
-- Refactorisations, hiérarchie d'appels et de types, vue Structure
-- Emmet, fermeture automatique des balises, formatage à la sauvegarde
+### 🧠 Code Intelligence (LSP)
+- Type-as-you-go completion, snippets, auto-imports, and signature help
+- Inlay hints (types, parameter names) and semantic highlighting
+- Go to definition, find references, peek preview, and workspace symbol search (`Ctrl+T`)
+- Refactorings, call and type hierarchies, and Outline view
+- Emmet, auto-closing tags, and format on save
 
-### 🐞 Débogage
-- Python (debugpy), PHP (Xdebug, y compris Laravel en Docker), Node.js / TypeScript et Rust
-- `launch.json` compatible VS Code, points d'arrêt conditionnels, logpoints, arrêt sur exception
-- Expressions surveillées, valeur au survol, modification des variables
-- Barre de débogage flottante
+### 🐞 Debugging
+- Python (`debugpy`), PHP (`Xdebug`, including Laravel in Docker), Node.js / TypeScript, and Rust
+- VS Code-compatible `launch.json`, conditional breakpoints, logpoints, and break on exception
+- Watch expressions, hover values, and live variable editing
+- Floating debug toolbar
 
-### 🌿 Git et GitHub
-- Statut, diff, indexation bloc par bloc, commit, branches, stash, tags, rebase
-- Résolution des conflits en vue à trois panneaux, blame en ligne, graphe des commits
-- Pull requests GitHub : liste, revue, commentaires
+### 🌿 Git & GitHub
+- Status, diff, hunk-by-hunk staging, commit, branches, stash, tags, and rebase
+- Three-way merge conflict resolution, inline blame, and commit graph
+- GitHub pull requests: list, review, and comment
 
-### 🖥️ Terminal, tâches et tests
-- Terminaux en onglets et découpés, profils PowerShell, Git Bash, WSL, cmd
-- Tâches npm, composer, cargo, artisan et `docker compose` détectées automatiquement
-- Explorateur de tests (pytest, PHPUnit/Pest, vitest/jest, cargo test), couverture dans la marge
-- Panneau du bas à onglets : **Terminal**, **Problèmes** (filtres par gravité, texte et fichier actif, « Corriger avec Claude »), **Sortie** des serveurs de langage, **Console de débogage**
+### 🖥️ Terminal, Tasks & Tests
+- Tabbed and split terminals with PowerShell, Git Bash, WSL, and cmd profiles
+- Automatic detection of `npm`, `composer`, `cargo`, `artisan`, and `docker compose` tasks
+- Test explorer (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`) with gutter coverage indicators
+- Tabbed bottom panel: **Terminal**, **Problems** (filter by severity, text, or active file, with *Fix with Claude*), **Language Server Output**, and **Debug Console**
 
-### 🎨 Une interface soignée
-- Thèmes (sombre, clair, contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized) et thèmes d'icônes
-- Palette de commandes, panneaux redimensionnables, zoom, notifications
-- Interface en **français** ou en **anglais**, changement sans redémarrage
+### 🎨 Polished Interface
+- Built-in themes (Dark, Light, High Contrast, GitHub, Dracula, Nord, Monokai, Solarized) and icon themes
+- Command palette, resizable panels, zoom, and notifications
+- UI available in **English** and **French**, switchable without restarting
 
 <div align="center">
-<img src="docs/assets/screenshot-welcome.png" alt="Écran d'accueil d'Atlas" width="900" />
+<img src="docs/assets/screenshot-welcome.png" alt="Atlas welcome screen" width="900" />
 </div>
 
 ## Installation
 
-Téléchargez la dernière version depuis la page **[Releases](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)**.
+Download the latest release from the **[Releases](https://github.com/ibrahim-stitou/atlas-releases/releases/latest)** page.
 
-| Système | Fichier | Configuration requise |
+| OS | File | Requirements |
 |---|---|---|
-| **Windows** | `Atlas_x.y.z_x64-setup.exe` (recommandé) ou `.msi` | Windows 10 ou 11, 64 bits |
-| **macOS** | `Atlas_x.y.z_universal.dmg` | macOS 11 Big Sur ou plus récent, Apple Silicon ou Intel |
-| **Linux** | `.AppImage`, `.deb` ou `.rpm` | x86_64, WebKitGTK 4.1 (Ubuntu 22.04 ou plus récent) |
+| **Windows** | `Atlas_x.y.z_x64-setup.exe` (recommended) or `.msi` | Windows 10 or 11, 64-bit |
+| **macOS** | `Atlas_x.y.z_universal.dmg` | macOS 11 Big Sur or later, Apple Silicon or Intel |
+| **Linux** | `.AppImage`, `.deb`, or `.rpm` | x86_64, WebKitGTK 4.1 (Ubuntu 22.04 or later) |
 
-Atlas se met ensuite à jour tout seul : la nouvelle version est téléchargée en arrière-plan, puis une notification propose **Redémarrer pour mettre à jour** (désactivable dans Paramètres → Fenêtre).
+Atlas updates itself automatically: new versions are downloaded in the background, and a notification prompts you to **Restart to update** (can be disabled in Settings → Window).
 
 > [!NOTE]
-> Les installeurs ne sont pas encore signés. Au premier lancement :
-> - **Windows** : si SmartScreen s'affiche, cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
-> - **macOS** : faites un clic droit sur Atlas dans *Applications*, puis *Ouvrir*. Si macOS indique que l'app « est endommagée »,
->   lancez `xattr -cr /Applications/Atlas.app` dans le Terminal, puis rouvrez-la.
+> Installers are not yet code-signed. On first launch:
+> - **Windows**: if SmartScreen appears, click *More info*, then *Run anyway*.
+> - **macOS**: right-click Atlas in *Applications* and choose *Open*. If macOS reports that the app "is damaged", run `xattr -cr /Applications/Atlas.app` in Terminal, then open it again.
 
-### Premiers pas
-1. Installez [Claude Code](https://code.claude.com). La connexion se fait ensuite depuis le panneau Claude d'Atlas (bouton **Compte**).
-2. Lancez Atlas et ouvrez un dossier.
-3. Ouvrez un fichier : si son serveur de langage manque (pyright, intelephense, typescript-language-server, rust-analyzer…), cliquez sur **Installer** dans la barre d'état.
+### Getting Started
+1. Install [Claude Code](https://code.claude.com). Sign in directly from the Claude panel in Atlas (**Account** button).
+2. Launch Atlas and open a folder.
+3. Open a file: if its language server is missing (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, etc.), click **Install** in the status bar.
 
-## Vos identifiants restent chez vous
+## Your Credentials Stay Local
 
-Atlas **ne fait pas l'authentification lui-même** : il pilote le CLI `claude` que vous avez installé.
-La connexion à un compte Claude se fait par Claude Code, dans votre navigateur. Une clé API Console,
-un jeton longue durée ou une clé de fournisseur cloud saisis dans Atlas vont dans le **coffre du système**
-(Gestionnaire d'identifiants Windows, Trousseau macOS, Secret Service) : jamais dans `settings.json`
-ni dans les journaux, et seulement transmis au processus `claude` en variable d'environnement. Détails dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification).
+Atlas **does not handle authentication itself**: it drives the `claude` CLI installed on your machine.
+Signing in to a Claude account happens through Claude Code in your browser. Any Console API key,
+long-lived token, or cloud provider key entered in Atlas is stored in your **OS keychain**
+(Windows Credential Manager, macOS Keychain, Secret Service)—never in `settings.json`
+or log files, and only passed to the `claude` process as an environment variable. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#authentification) for details.
 
-## Développement
+## Development
 
-> Ce dépôt contient le code source. Les installeurs et les mises à jour sont publiés dans
-> [atlas-releases](https://github.com/ibrahim-stitou/atlas-releases). Les contributions sont bienvenues :
-> voir [CONTRIBUTING.md](CONTRIBUTING.md).
+> This repository contains the source code. Installers and updates are published in
+> [atlas-releases](https://github.com/ibrahim-stitou/atlas-releases). Contributions are welcome—see
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Prérequis : Node ≥ 20, pnpm, Rust stable (MSVC sous Windows), [Claude Code](https://code.claude.com).
+Prerequisites: Node ≥ 20, pnpm, stable Rust (MSVC on Windows), and [Claude Code](https://code.claude.com).
 
 ```bash
 pnpm install
-pnpm dev                    # lance l'application en mode développement
-pnpm build                  # construit les installeurs de votre système
-pnpm test                   # tests de l'interface (Vitest)
-cargo test --workspace      # tests du cœur Rust
-```
-
-### Documentation technique
-
-| Document | Contenu |
-|---|---|
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | installation, commandes, où mettre quoi, tests unitaires et de bout en bout, CI, conventions, dépannage |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | vue d'ensemble, carte du code Rust et interface, données, processus enfants, intégration Claude Code, sécurité |
-| [docs/RELEASING.md](docs/RELEASING.md) | publier une version, workflow de release, secrets, mises à jour automatiques, signature |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | grandes étapes du projet |
-| [docs/BACKLOG.md](docs/BACKLOG.md) | backlog détaillé, priorités et état d'avancement |
-
-### Publier une version
-
-Montez la version dans `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`, puis poussez un tag :
-
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans
-[atlas-releases](https://github.com/ibrahim-stitou/atlas-releases/releases). Les installations existantes
-proposent ensuite la mise à jour. Détails et dépannage : [docs/RELEASING.md](docs/RELEASING.md).
-
-### Structure
-
-```
-apps/desktop/
-  src/                 interface SolidJS (components/, lib/, styles)
-  src-tauri/           application Tauri : commandes Rust, configuration, icônes
-  e2e/                 tests de bout en bout Playwright
-crates/atlas-core/     système de fichiers, recherche (ripgrep), surveillance du disque, historique local
-crates/atlas-claude/   pilotage du CLI Claude Code, sessions, identifiants, MCP
-crates/atlas-term/     terminal intégré (pseudo-terminal natif)
-crates/atlas-lsp/      catalogue et installation des serveurs de langage
-crates/atlas-git/      Git et GitHub (CLI git et gh)
-docs/                  documentation technique, feuille de route, backlog
-.github/workflows/     CI (ci.yml) et publication (release.yml)
-```
-
-## Licence
-
-Atlas est un logiciel libre, distribué sous licence [GNU GPL v3 ou ultérieure](LICENSE) : vous pouvez l'utiliser,
-l'étudier, le modifier et le redistribuer, à condition que les versions modifiées que vous distribuez restent
-sous la même licence, avec leur code source.
-
-Les dictionnaires orthographiques fournis gardent leur propre licence : MPL 2.0 pour le français (Dicollecte),
-licence de SCOWL pour l'anglais (voir `apps/desktop/src-tauri/dictionaries/`).
-
-Les mises à jour officielles sont signées par la clé de l'auteur : une version modifiée ne peut pas se faire
-passer pour une mise à jour d'Atlas.
-
----
-
-<div align="center">
-<sub>Atlas est un projet indépendant, non affilié à Anthropic. « Claude » est une marque d'Anthropic.</sub>
-</div>
+pnpm dev                    # start the app in development mode
+pnpm build                  # build installers for your platform
+pnpm test                   # run UI tests (Vitest)
+cargo test --workspace      # run Rust core tests
