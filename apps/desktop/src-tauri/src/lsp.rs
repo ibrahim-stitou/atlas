@@ -137,6 +137,34 @@ pub fn lsp_stop(servers: State<'_, LspServers>, id: u32) {
     servers.open.lock().unwrap().remove(&id);
 }
 
+/// Fichier du cache des sources de bibliothèques Java (`jdt-sources/<jar>/<classe>.java`).
+#[tauri::command]
+pub fn jdt_source_path(name: String) -> CmdResult<String> {
+    let base = crate::fs::app_data_dir()?.join("jdt-sources");
+    let mut path = base.clone();
+    for part in name.split('/') {
+        // Noms venus du serveur : jamais de remontée ni de chemin absolu.
+        let clean: String = part
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || "._-".contains(c) {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        if clean.is_empty() || clean.starts_with('.') {
+            return Err("nom de source invalide".into());
+        }
+        path.push(clean);
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Greffon de débogage Java chargé par JDT LS (`bundles`), s'il est installé.
 #[tauri::command]
 pub fn java_debug_bundle() -> CmdResult<Option<String>> {

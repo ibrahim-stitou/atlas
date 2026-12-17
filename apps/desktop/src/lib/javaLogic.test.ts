@@ -187,3 +187,15 @@ describe("tests Java : débogage et couverture", () => {
     expect(parseJacoco(xml)).toEqual({ "com/x/Calc.java": { hit: [3], missed: [5] } });
   });
 });
+
+describe("sources des bibliothèques (jdt://)", () => {
+  it("donne un nom lisible au fichier du cache", async () => {
+    const { classFileName } = await import("./uri");
+    expect(
+      classFileName(
+        "jdt://contents/spring-boot-3.5.16.jar/org.springframework.boot/SpringApplication.class?=demo/%5C/C:%5C/m2%5C/spring-boot-3.5.16.jar=/maven.pomderived=/true=/%3Corg.springframework.boot%28SpringApplication.class",
+      ),
+    ).toBe("spring-boot-3.5.16.jar/org.springframework.boot.SpringApplication.java");
+    expect(classFileName("jdt://contents/rt.jar/java.lang/String.class")).toBe("rt.jar/java.lang.String.java");
+  });
+});

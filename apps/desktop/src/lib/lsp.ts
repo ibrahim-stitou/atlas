@@ -33,7 +33,8 @@ import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { extensionOf } from "./languages";
 import { norm, relativeTo } from "./paths";
-import { fromUri, toUri } from "./uri";
+import { classFileName, fromUri, toUri } from "./uri";
+import { fs } from "./ipc";
 import { chainAt, type Crumb, SYMBOL_KINDS } from "./symbols";
 import { activePath, docPath, eachView, editorHooks, isPrimaryView, openFile, setError, withView, workspace } from "./workspace";
 
@@ -142,7 +143,7 @@ const SERVERS: ServerSpec[] = [
       // Greffon java-debug : sessions de débogage, classes principales et classpath.
       bundles: await invoke<string | null>("java_debug_bundle").then((jar) => (jar ? [jar] : [])),
       settings: JAVA_SETTINGS,
-      extendedClientCapabilities: { classFileContentsSupport: false, generateToStringPromptSupport: false, advancedOrganizeImportsSupport: false },
+      extendedClientCapabilities: { classFileContentsSupport: true, generateToStringPromptSupport: false, advancedOrganizeImportsSupport: false },
     }),
     settings: JAVA_SETTINGS,
   },
@@ -165,8 +166,11 @@ function allSpecs(): ServerSpec[] {
   return [...user, ...SERVERS];
 }
 
+/** Sources de bibliothèques du cache : lues sans serveur (elles ne sont pas dans le projet). */
+const isLibrarySource = (path: string) => /[\\/]jdt-sources[\\/]/.test(path);
+
 const specFor = (path: string) =>
-  settings["lsp.enabled"] ? allSpecs().find((s) => extensionOf(path) in s.languages) : undefined;
+  settings["lsp.enabled"] && !isLibrarySource(path) ? allSpecs().find((s) => extensionOf(path) in s.languages) : undefined;
 
 // ── Positions ───────────────────────────────────────────────────────────────
 
@@ -832,7 +836,22 @@ export async function locationsAt(view: EditorView, pos: number, kind: JumpKind 
   if (kind === "references") params.context = { includeDeclaration: true };
   const result = await ready.client.request(`textDocument/${kind}`, params).catch(() => null);
   const list: any[] = Array.isArray(result) ? result : result ? [result] : [];
-  return list.map(toLocation);
+  // Classes des bibliothèques (jdt://) : source attachée ou décompilée, écrite dans un cache local.
+  for (const l of list) {
+    const key = l.targetUri ? "targetUri" : "uri";
+    if (typeof l[key] === "string" && l[key].startsWith("jdt://")) l[key] = await classFileUri(ready.client, l[key]).catch(() => l[key]);
+  }
+  return list.map(toLocation).filter((l) => !l.path.startsWith("jdt://"));
+}
+
+/** Fichier du cache où JDT LS a rendu une classe de bibliothèque (source attachée ou décompilée). */
+async function classFileUri(client: Client, uri: string): Promise<string> {
+  const text = await client.request("java/classFileContents", { uri });
+  if (typeof text !== "string" || !text) throw new Error("contenu indisponible");
+  const name = classFileName(uri);
+  const path = await invoke<string>("jdt_source_path", { name });
+  await fs.writeFile(path, text);
+  return toUri(path);
 }
 
 /** Plusieurs résultats : affichés dans l'aperçu intégré (fourni par peek.ts). */
