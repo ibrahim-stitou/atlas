@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gradleCommand, gradleTasks, isSpringBoot, isWar, mavenCommand, mavenTasks, parseProblems } from "./taskLogic";
-import { detectFrameworks, frameworkOf, javaClassOf, javaMethodOf, mergeJavaResults, parseJunit, parseTests, testCommand } from "./testLogic";
+import { detectFrameworks, frameworkOf, javaClassOf, javaMethodOf, mergeJavaResults, parseJunit, parseTests, testCommand, parseJacoco } from "./testLogic";
 import { extensionOf, languageName, loadLanguage } from "./languages";
 import { fileIcon } from "./fileIcons";
 
@@ -162,5 +162,28 @@ describe("Java : éditeur", () => {
   it("charge les grammaires", async () => {
     for (const f of ["A.java", "pom.xml", "application.yml", "app.properties", "build.gradle", "build.gradle.kts", "index.jsp"])
       expect(await loadLanguage(f), f).toBeTruthy();
+  });
+});
+
+describe("tests Java : débogage et couverture", () => {
+  const t = { name: "adds", line: 5, suites: ["CalcTests"] };
+  it("suspend la JVM des tests sur le port du débogueur", () => {
+    const mvn = testCommand("maven", { file: "src/test/java/com/x/CalcTests.java", test: t }, "", undefined, "mvn", 40123);
+    expect(mvn).toContain('"-Dmaven.surefire.debug=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=localhost:40123"');
+    expect(testCommand("gradle", { file: "src/test/java/com/x/CalcTests.java", test: t }, "", undefined, "gradle", 5005)).toContain("--debug-jvm");
+  });
+
+  it("ajoute JaCoCo sans modifier le build", () => {
+    const mvn = testCommand("maven", {}, "", "cov", "mvn");
+    expect(mvn).toMatch(/^mvn org\.jacoco:jacoco-maven-plugin:[\d.]+:prepare-agent test org\.jacoco:jacoco-maven-plugin:[\d.]+:report /);
+    expect(mvn).toContain('"-Dmaven.test.failure.ignore=true"');
+    expect(testCommand("gradle", {}, "", "cov", "gradle")).toContain("jacocoTestReport");
+  });
+
+  it("lit un rapport JaCoCo", () => {
+    const xml = `<report name="demo"><package name="com/x"><class name="com/x/Calc"/><sourcefile name="Calc.java">
+      <line nr="3" mi="0" ci="2" mb="0" cb="0"/><line nr="5" mi="4" ci="0" mb="0" cb="0"/><line nr="6" mi="0" ci="0" mb="0" cb="0"/>
+      </sourcefile></package></report>`;
+    expect(parseJacoco(xml)).toEqual({ "com/x/Calc.java": { hit: [3], missed: [5] } });
   });
 });

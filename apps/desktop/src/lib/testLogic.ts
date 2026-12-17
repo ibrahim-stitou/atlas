@@ -191,7 +191,16 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const q = (s: string) => `"${s.replace(/"/g, '\\"')}"`;
 
 /** Ligne de commande qui lance la cible et écrit le rapport dans `report`. */
-export function testCommand(fw: Framework, target: RunTarget, report: string, coverage?: string, launcher?: string): string {
+/** JaCoCo pour la couverture des tests Maven (greffon appelé par ses coordonnées, sans modifier le pom). */
+export const JACOCO = "org.jacoco:jacoco-maven-plugin:0.8.16";
+/** Port JDWP de `gradle test --debug-jvm` (fixe). */
+export const GRADLE_DEBUG_PORT = 5005;
+
+/**
+ * Commande de test. Java : `coverage` (non vide) ajoute JaCoCo ; `debugPort` suspend la JVM des
+ * tests jusqu'à ce qu'un débogueur s'y attache.
+ */
+export function testCommand(fw: Framework, target: RunTarget, report: string, coverage?: string, launcher?: string, debugPort?: number): string {
   const { file, test } = target;
   const cls = file && javaClassOf(file);
   switch (fw) {
@@ -238,17 +247,23 @@ export function testCommand(fw: Framework, target: RunTarget, report: string, co
       const sel = simple && (test ? `${[simple, ...test.suites.slice(1)].join("*")}#${test.name}` : simple);
       return [
         launcher ?? "mvn",
+        coverage && `${JACOCO}:prepare-agent`,
         "test",
+        coverage && `${JACOCO}:report`,
         sel && q(`-Dtest=${sel}`),
         // Entre guillemets : PowerShell coupe un argument -D contenant un point.
         sel && q("-Dsurefire.failIfNoSpecifiedTests=false"),
         "-DtrimStackTrace=true",
+        // Un seul processus de test, en attente du débogueur.
+        debugPort && q(`-Dmaven.surefire.debug=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=localhost:${debugPort}`),
+        // Le rapport JaCoCo est écrit même si des tests échouent.
+        coverage && q("-Dmaven.test.failure.ignore=true"),
       ].filter(Boolean).join(" ");
     }
     case "gradle": {
       // cleanTest : sans lui, Gradle saute les tests déjà passés (UP-TO-DATE) et n'écrit aucun rapport.
       const sel = cls && (test ? `${[cls, ...test.suites.slice(1)].join("*")}.${test.name}` : cls);
-      return [launcher ?? "gradle", "cleanTest test", sel && `--tests ${q(sel)}`, "--continue"].filter(Boolean).join(" ");
+      return [launcher ?? "gradle", "cleanTest test", sel && `--tests ${q(sel)}`, debugPort && "--debug-jvm", coverage && "jacocoTestReport", "--continue"].filter(Boolean).join(" ");
     }
   }
 }
@@ -328,6 +343,25 @@ export function parseCargo(output: string): TestResult[] {
 export interface FileCoverage {
   hit: number[];
   missed: number[];
+}
+
+/** Rapport XML de JaCoCo : « paquet/Fichier.java » → lignes couvertes (ci > 0) et manquées. */
+export function parseJacoco(xml: string): Record<string, FileCoverage> {
+  const out: Record<string, FileCoverage> = {};
+  for (const pkg of xml.matchAll(/<package\b([^>]*)>([\s\S]*?)<\/package>/g)) {
+    const dir = attr(pkg[1], "name") ?? "";
+    for (const f of pkg[2].matchAll(/<sourcefile\b([^>]*)>([\s\S]*?)<\/sourcefile>/g)) {
+      const name = attr(f[1], "name");
+      if (!name) continue;
+      const cov: FileCoverage = (out[dir ? `${dir}/${name}` : name] ??= { hit: [], missed: [] });
+      for (const l of f[2].matchAll(/<line\b([^>]*)\/>/g)) {
+        const nr = Number(attr(l[1], "nr"));
+        if (Number(attr(l[1], "ci")) > 0) cov.hit.push(nr);
+        else if (Number(attr(l[1], "mi")) > 0) cov.missed.push(nr);
+      }
+    }
+  }
+  return out;
 }
 
 /** LCOV : SF (fichier) et DA (ligne, nombre de passages). */

@@ -25,7 +25,9 @@ import {
   parseClover,
   parseJestJson,
   parseJunit,
+  parseJacoco,
   parseLcov,
+  GRADLE_DEBUG_PORT,
   parseTests,
   type Status,
   type TestCase,
@@ -112,6 +114,10 @@ export interface RunOptions {
   file?: TestFile;
   test?: TestCase;
   coverage?: boolean;
+  /** Java : la JVM des tests attend un débogueur sur ce port. */
+  debugPort?: number;
+  /** Appelé quand la JVM des tests écoute sur `debugPort`. */
+  onDebugReady?: () => void;
 }
 
 /** Lance tous les tests (un terminal par framework), un fichier ou un test. */
@@ -139,9 +145,14 @@ async function runFramework(root: string, fw: Framework, opts: RunOptions) {
   await fs.writeFile(`${dir}${sep(root)}.gitignore`, "*\n").catch(() => {});
   const report = `${dir}${sep(root)}${fw}.${fw === "jest" ? "json" : "xml"}`;
   const covDir = `${dir}${sep(root)}coverage-${fw}`;
-  const noCoverage = fw === "cargo" || isJava(fw);
+  // Gradle : JaCoCo doit être déclaré dans le build (plugins { jacoco }) pour jacocoTestReport.
+  const gradleJacoco =
+    fw === "gradle" &&
+    opts.coverage &&
+    /\bjacoco\b/.test((await fs.readFile(`${root}${sep(root)}build.gradle`).catch(() => "")) + (await fs.readFile(`${root}${sep(root)}build.gradle.kts`).catch(() => "")));
+  const noCoverage = fw === "cargo" || (fw === "gradle" && !gradleJacoco);
   if (opts.coverage && fw === "cargo") notifyInfo("Couverture non disponible pour cargo test (cargo llvm-cov n'est pas pris en charge).");
-  if (opts.coverage && isJava(fw)) notifyInfo("Couverture non disponible pour JUnit (JaCoCo n'est pas encore pris en charge).");
+  if (opts.coverage && fw === "gradle" && !gradleJacoco) notifyInfo("Couverture Gradle : ajoutez le plugin « jacoco » au build.gradle (plugins { id 'jacoco' }).");
   // Un rapport resté d'une exécution précédente fausserait les résultats.
   if (fw !== "cargo") await fs.writeFile(report, "").catch(() => {});
   const command = testCommand(
@@ -150,6 +161,7 @@ async function runFramework(root: string, fw: Framework, opts: RunOptions) {
     norm(report),
     opts.coverage && !noCoverage ? norm(covDir) : undefined,
     await launcherOf(root, fw),
+    opts.debugPort,
   );
   const started = Date.now();
   const targets = targetsOf(fw, opts);
@@ -158,12 +170,18 @@ async function runFramework(root: string, fw: Framework, opts: RunOptions) {
   let profile = await defaultProfile();
   if (profile?.id === "wsl") profile = (await loadProfiles()).find((p) => p.id !== "wsl") ?? profile;
   let output = "";
+  let debugReady = opts.onDebugReady;
   openTerminal({
     title: `Tests : ${opts.test?.name ?? opts.file?.rel.split("/").pop() ?? fw}`,
     cwd: root,
     shell: profile ? { program: profile.program, args: commandArgs(profile.id, command) } : undefined,
     onOutput: (data) => {
       if (output.length < 2_000_000) output += data;
+      // Surefire et Gradle annoncent le port JDWP avant d'attendre le débogueur.
+      if (debugReady && /Listening for transport dt_socket at address/.test(output.slice(-4000))) {
+        debugReady();
+        debugReady = undefined;
+      }
     },
     onExit: (code) => void finished(root, fw, opts, targets, report, covDir, output, code, started),
   });
@@ -234,7 +252,8 @@ async function finished(
   else if (failed) notifyWarning(`Tests ${fw} : ${failed} en échec, ${passed} réussi${passed > 1 ? "s" : ""}.`, [{ label: "Voir les tests", run: () => showSidebar("tests") }]);
   else notifyInfo(`Tests ${fw} : ${passed} réussi${passed > 1 ? "s" : ""}.`);
 
-  if (opts.coverage && fw !== "cargo" && !isJava(fw)) await loadCoverage(root, fw, covDir);
+  if (opts.coverage && isJava(fw)) await loadJavaCoverage(root, fw);
+  else if (opts.coverage && fw !== "cargo") await loadCoverage(root, fw, covDir);
 }
 
 /** Les tests en échec deviennent des erreurs à la ligne de leur déclaration. */
@@ -256,8 +275,24 @@ function publishFailures() {
 }
 
 export function debugTest(file: TestFile, test: TestCase) {
+  if (isJava(file.framework)) {
+    // La JVM des tests (Surefire ou Gradle) attend sur un port JDWP ; le débogueur Java s'y attache.
+    const port = file.framework === "gradle" ? GRADLE_DEBUG_PORT : 20000 + Math.floor(Math.random() * 30000);
+    const attach = () =>
+      void startDebugging({
+      name: test.name,
+      program: file.path,
+      type: "java",
+      request: "attach",
+      // Lancé quand la JVM des tests écoute (voir onDebugReady).
+      launch: () => ({ hostName: "127.0.0.1", port, timeout: 30_000 }),
+    });
+    void runTests({ file, test, debugPort: port, onDebugReady: attach });
+    notifyInfo(`Débogage de ${test.name} : compilation puis attente de la JVM des tests…`);
+    return;
+  }
   if (file.framework !== "pytest")
-    return notifyInfo("Le débogage d'un test n'est disponible que pour pytest pour l'instant (seul l'adaptateur Python est intégré).");
+    return notifyInfo("Le débogage d'un test n'est disponible que pour pytest et JUnit pour l'instant.");
   const id = [file.rel, ...test.suites, test.name].join("::");
   void startDebugging({ program: file.path, launch: (cwd) => ({ module: "pytest", args: [id, "-q"], cwd, justMyCode: false }) });
 }
@@ -285,6 +320,24 @@ async function loadCoverage(root: string, fw: Framework, dir: string) {
   if (!text) return notifyWarning(`Pas de rapport de couverture ${fw}. ${couvertureAide(fw)}`);
   const parsed = php ? parseClover(text) : parseLcov(text);
   for (const [p, c] of Object.entries(parsed)) coverage[fileKey(absoluteFrom(root, p))] = c;
+  setCoverageShown(true);
+  refreshEditors();
+}
+
+/** Rapports JaCoCo du projet et de ses modules (un niveau) ; sources sous src/main/java ou kotlin. */
+async function loadJavaCoverage(root: string, fw: Framework) {
+  const s = sep(root);
+  const report = fw === "maven" ? ["target", "site", "jacoco", "jacoco.xml"] : ["build", "reports", "jacoco", "test", "jacocoTestReport.xml"];
+  const modules = (await fs.listDir(root).catch(() => [])).filter((e) => e.isDir && !e.name.startsWith(".")).map((e) => `${root}${s}${e.name}`);
+  let found = 0;
+  for (const dir of [root, ...modules]) {
+    const text = await fs.readFile([dir, ...report].join(s)).catch(() => "");
+    if (!text) continue;
+    found++;
+    for (const [p, c] of Object.entries(parseJacoco(text)))
+      for (const src of ["java", "kotlin"]) coverage[fileKey([dir, "src", "main", src, ...p.split("/")].join(s))] = c;
+  }
+  if (!found) return notifyWarning(`Pas de rapport JaCoCo (${report.join("/")}). Voir le terminal.`);
   setCoverageShown(true);
   refreshEditors();
 }

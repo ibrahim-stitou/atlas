@@ -81,7 +81,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - Java language server (Eclipse JDT LS) installed in one click and run with your own JDK (Java 21 or later); Maven and Gradle projects are imported automatically, Lombok included
 - Highlighting for Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML and `.properties` (Spring configuration), and JSP
 - Maven and Gradle tasks (wrapper first): `spring-boot:run`, `bootRun`, `jetty:run`, `quarkus:dev`, and more; compiler errors land in **Problems**
-- JUnit 4/5 tests in the test explorer, including `@Nested` and parameterized tests, run through Surefire or Gradle
+- JUnit 4/5 tests in the test explorer, including `@Nested` and parameterized tests, run through Surefire or Gradle; debug a single test, and JaCoCo line coverage in the editor (no change to your `pom.xml`)
 - Debugging with F5: breakpoints, call stack, variables and expressions; the main class and classpath come from the project, and `launch.json` can attach to a running server (Tomcat, WildFly, `spring-boot:run`) on its JDWP port
 
 ### 🐞 Debugging
