@@ -66,3 +66,66 @@ export function initializrQuery(p: ProjectSpec): string {
   if (p.dependencies.length) params.set("dependencies", p.dependencies.join(","));
   return params.toString();
 }
+
+// ── Complétion d'application.properties / application.yml ─────────────────
+
+export interface SpringProperty {
+  name: string;
+  type?: string;
+  description?: string;
+  default?: string;
+  values?: string[];
+  deprecated?: boolean;
+}
+
+/** Fichier de configuration Spring Boot (application*.properties|yml, bootstrap*). */
+export const isSpringConfig = (path: string) => /(^|[\\/])(application|bootstrap)(-[\w.-]+)?\.(properties|ya?ml)$/i.test(path);
+
+/** Clé en cours de saisie en début de ligne d'un .properties, ou null (valeur, commentaire). */
+export function propertiesKey(before: string): string | null {
+  const m = /^\s*([\w.\-[\]]*)$/.exec(before);
+  return m ? m[1] : null;
+}
+
+/**
+ * YAML : chemin des clés parentes de la ligne `index` (indentation `indent`), d'après les lignes
+ * « clé: » moins indentées au-dessus. null si la ligne n'est pas une position de clé.
+ */
+export function yamlContext(lines: readonly string[], index: number, before: string): { parent: string; prefix: string } | null {
+  const m = /^(\s*)([\w.-]*)$/.exec(before);
+  if (!m) return null;
+  let indent = m[1].length;
+  const path: string[] = [];
+  for (let i = index - 1; i >= 0 && indent > 0; i--) {
+    const l = /^(\s*)([\w.-]+):\s*(#.*)?$/.exec(lines[i]);
+    if (!l) {
+      if (/^\s*(#|$)/.test(lines[i]) || /^\s*-/.test(lines[i])) continue;
+      if (lines[i].search(/\S/) < indent) return null; // clé: valeur moins indentée : pas un parent
+      continue;
+    }
+    if (l[1].length < indent) {
+      path.unshift(l[2]);
+      indent = l[1].length;
+    }
+  }
+  // Clé pointée (« spring.jpa.sh ») : la partie avant le dernier point complète le chemin.
+  const dot = m[2].lastIndexOf(".");
+  if (dot >= 0) path.push(...m[2].slice(0, dot).split(".").filter(Boolean));
+  return { parent: path.join("."), prefix: m[2].slice(dot + 1) };
+}
+
+/** Segments proposés sous `parent` : [segment, propriété si c'est une feuille]. */
+export function yamlChildren(props: readonly SpringProperty[], parent: string): [string, SpringProperty | undefined][] {
+  const base = parent ? `${parent}.` : "";
+  const out = new Map<string, SpringProperty | undefined>();
+  for (const p of props) {
+    if (!p.name.startsWith(base)) continue;
+    const rest = p.name.slice(base.length);
+    const dot = rest.indexOf(".");
+    const seg = dot < 0 ? rest : rest.slice(0, dot);
+    if (!seg) continue;
+    if (dot < 0) out.set(seg, p);
+    else if (!out.has(seg)) out.set(seg, undefined);
+  }
+  return [...out];
+}

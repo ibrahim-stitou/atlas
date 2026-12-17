@@ -224,3 +224,31 @@ describe("Spring Initializr", () => {
     expect(Object.fromEntries(q)).toMatchObject({ packageName: "com.example.myapp", name: "my-app", packaging: "war", dependencies: "web,data-jpa" });
   });
 });
+
+describe("configuration Spring Boot", () => {
+  const props = [{ name: "server.port" }, { name: "server.servlet.context-path" }, { name: "spring.application.name" }];
+  it("reconnaît les fichiers de configuration", async () => {
+    const { isSpringConfig } = await import("./springLogic");
+    expect(isSpringConfig("C:\\p\\src\\main\\resources\\application.properties")).toBe(true);
+    expect(isSpringConfig("/p/application-dev.yml")).toBe(true);
+    expect(isSpringConfig("/p/bootstrap.yaml")).toBe(true);
+    expect(isSpringConfig("/p/config.yml")).toBe(false);
+  });
+  it("clé d'un .properties", async () => {
+    const { propertiesKey } = await import("./springLogic");
+    expect(propertiesKey("server.po")).toBe("server.po");
+    expect(propertiesKey("server.port=80")).toBeNull();
+    expect(propertiesKey("# comm")).toBeNull();
+  });
+  it("chemin YAML et segments proposés", async () => {
+    const { yamlChildren, yamlContext } = await import("./springLogic");
+    const lines = ["server:", "  # port", "  servlet:", "    con", "spring:", "  application:", "    name: demo", "  ap"];
+    expect(yamlContext(lines, 3, "    con")).toEqual({ parent: "server.servlet", prefix: "con" });
+    expect(yamlContext(lines, 7, "  ap")).toEqual({ parent: "spring", prefix: "ap" });
+    expect(yamlContext(lines, 6, "    name: de")).toBeNull();
+    expect(yamlContext(lines, 7, "  jpa.show")).toEqual({ parent: "spring.jpa", prefix: "show" });
+    expect(yamlContext([], 0, "spring.")).toEqual({ parent: "spring", prefix: "" });
+    expect(yamlChildren(props, "server").map(([s, p]) => [s, !!p])).toEqual([["port", true], ["servlet", false]]);
+    expect(yamlChildren(props, "").map(([s]) => s)).toEqual(["server", "spring"]);
+  });
+});

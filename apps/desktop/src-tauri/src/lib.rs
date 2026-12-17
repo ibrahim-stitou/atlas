@@ -169,6 +169,7 @@ pub fn run() {
             lsp::jdt_source_path,
             spring::spring_metadata,
             spring::spring_create,
+            spring::spring_properties,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,

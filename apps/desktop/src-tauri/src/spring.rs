@@ -107,10 +107,117 @@ pub async fn spring_create(query: String, parent: PathBuf, name: String) -> CmdR
     .map_err(err)?
 }
 
+/// Propriété de configuration décrite par les métadonnées Spring Boot d'un jar.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct SpringProperty {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "default")]
+    pub default_value: Option<String>,
+    /// Valeurs proposées (`hints`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deprecated: bool,
+}
+
+/// Propriétés d'un fichier de métadonnées (`properties` et `hints`).
+pub fn parse_metadata(json: &str, out: &mut std::collections::BTreeMap<String, SpringProperty>) {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return;
+    };
+    let text = |x: &serde_json::Value| match x {
+        serde_json::Value::Null => None,
+        serde_json::Value::String(s) => Some(s.clone()),
+        other => Some(other.to_string()),
+    };
+    for p in v["properties"].as_array().into_iter().flatten() {
+        let Some(name) = p["name"].as_str() else {
+            continue;
+        };
+        out.entry(name.to_string())
+            .or_insert_with(|| SpringProperty {
+                name: name.to_string(),
+                r#type: p["type"].as_str().map(str::to_string),
+                description: p["description"].as_str().map(str::to_string),
+                default_value: text(&p["defaultValue"]),
+                values: Vec::new(),
+                deprecated: p["deprecated"].as_bool().unwrap_or(false)
+                    || p.get("deprecation").is_some(),
+            });
+    }
+    for h in v["hints"].as_array().into_iter().flatten() {
+        let Some(prop) = h["name"].as_str().and_then(|n| out.get_mut(n)) else {
+            continue;
+        };
+        for value in h["values"].as_array().into_iter().flatten() {
+            if let Some(t) = text(&value["value"])
+                && !prop.values.contains(&t)
+            {
+                prop.values.push(t);
+            }
+        }
+    }
+}
+
+/// Métadonnées de configuration des jar du classpath du projet.
+#[tauri::command]
+pub async fn spring_properties(jars: Vec<PathBuf>) -> CmdResult<Vec<SpringProperty>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut out = std::collections::BTreeMap::new();
+        for jar in jars
+            .iter()
+            .filter(|j| j.extension().is_some_and(|e| e == "jar"))
+        {
+            let Ok(file) = std::fs::File::open(jar) else {
+                continue;
+            };
+            let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+                continue;
+            };
+            for name in [
+                "META-INF/spring-configuration-metadata.json",
+                "META-INF/additional-spring-configuration-metadata.json",
+            ] {
+                if let Ok(mut entry) = archive.by_name(name) {
+                    let mut text = String::new();
+                    if std::io::Read::read_to_string(&mut entry, &mut text).is_ok() {
+                        parse_metadata(&text, &mut out);
+                    }
+                }
+            }
+        }
+        Ok(out.into_values().collect())
+    })
+    .await
+    .map_err(err)?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn reads_spring_metadata() {
+        let mut out = std::collections::BTreeMap::new();
+        parse_metadata(
+            r#"{"properties":[
+                {"name":"server.port","type":"java.lang.Integer","description":"Server HTTP port.","defaultValue":8080},
+                {"name":"spring.jpa.open-in-view","type":"java.lang.Boolean","defaultValue":true,"deprecation":{}}],
+              "hints":[{"name":"server.port","values":[{"value":8080},{"value":"0"}]}]}"#,
+            &mut out,
+        );
+        let port = &out["server.port"];
+        assert_eq!(port.default_value.as_deref(), Some("8080"));
+        assert_eq!(port.values, ["8080", "0"]);
+        assert!(out["spring.jpa.open-in-view"].deprecated);
+        parse_metadata("pas du json", &mut out);
+        assert_eq!(out.len(), 2);
+    }
 
     #[test]
     fn queries_are_filtered() {

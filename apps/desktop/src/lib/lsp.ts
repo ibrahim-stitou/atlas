@@ -35,6 +35,7 @@ import { extensionOf } from "./languages";
 import { norm, relativeTo } from "./paths";
 import { classFileName, fromUri, toUri } from "./uri";
 import { fs } from "./ipc";
+import { springCompletion, springHooks } from "./springConfig";
 import { chainAt, type Crumb, SYMBOL_KINDS } from "./symbols";
 import { activePath, docPath, eachView, editorHooks, isPrimaryView, openFile, setError, withView, workspace } from "./workspace";
 
@@ -423,6 +424,15 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
   return client;
 }
 
+// Complétion de la configuration Spring : classpath d'exécution du module, selon JDT LS.
+springHooks.classpath = async (uri) => {
+  const client = await clientFor(SERVERS.find((s) => s.name === JDTLS)!);
+  await client?.ready;
+  if (!client) return null;
+  const r = await client.request("workspace/executeCommand", { command: "java.project.getClasspaths", arguments: [uri, JSON.stringify({ scope: "runtime" })] });
+  return Array.isArray(r?.classpaths) ? r.classpaths : null;
+};
+
 /** Nom du serveur Java dans le catalogue. */
 export const JDTLS = "Eclipse JDT LS";
 
@@ -693,6 +703,8 @@ function fuzzyIncludes(text: string, typed: string): boolean {
   for (const c of text) if (c === typed[i]) i++;
   return i >= typed.length;
 }
+
+const springSource = (ctx: CompletionContext) => springCompletion(ctx, ctx.state.facet(docPath) ?? "");
 
 async function completion(ctx: CompletionContext): Promise<CompletionResult | null> {
   const view = (ctx as { view?: EditorView }).view;
@@ -1558,7 +1570,8 @@ editorHooks.extensions.push(
   // syntaxique, donc leur couleur l'emporte.
   Prec.highest(semanticField),
   semanticPlugin,
-  EditorState.languageData.of(() => [{ autocomplete: completion }]),
+  // Sources stables : l'autocomplétion reconnaît ses sources par identité.
+  EditorState.languageData.of(() => [{ autocomplete: completion }, { autocomplete: springSource }]),
   hover,
   keymap.of([
     { key: "F12", run: goToDefinition },

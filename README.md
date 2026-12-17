@@ -82,6 +82,8 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - Highlighting for Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML and `.properties` (Spring configuration), and JSP
 - Maven and Gradle tasks (wrapper first): `spring-boot:run`, `bootRun`, `jetty:run`, `quarkus:dev`, and more; compiler errors land in **Problems**
 - JUnit 4/5 tests in the test explorer, including `@Nested` and parameterized tests, run through Surefire or Gradle; debug a single test, and JaCoCo line coverage in the editor (no change to your `pom.xml`)
+- Go to definition inside libraries: F12 on a JDK or Maven/Gradle class opens its attached source, or the decompiled class
+- Spring Boot: **Java: New Spring Boot Project…** (Spring Initializr: Maven or Gradle, Boot and Java versions, jar or war, dependencies), and completion of `application*.properties` / `.yml` keys with types, defaults and descriptions from the project's own jars
 - Debugging with F5: breakpoints, call stack, variables and expressions; the main class and classpath come from the project, and `launch.json` can attach to a running server (Tomcat, WildFly, `spring-boot:run`) on its JDWP port
 
 ### 🐞 Debugging
