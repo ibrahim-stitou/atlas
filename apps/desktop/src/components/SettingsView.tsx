@@ -2,7 +2,9 @@
 // Chaque changement est appliqué tout de suite et écrit dans settings.json (commentaires gardés).
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js";
 import { DEFAULTS, settings, type Settings, updateSetting } from "../lib/settings";
-import { CATEGORIES, type CategoryId, isModified, searchSettings, type SettingSpec } from "../lib/settingsSchema";
+import { CATEGORIES, type CategoryId, isModified, searchExtensionSettings, searchSettings, type SettingControl, type SettingSpec } from "../lib/settingsSchema";
+import { extensionSettings, extensionSettingValue, updateExtensionSetting } from "../lib/extensionSettings";
+import type { ExtensionSetting } from "../lib/extensionsLogic";
 import { previewTheme, setPreviewTheme } from "../lib/theme";
 import { allThemes, type ColorTheme, findTheme, ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES } from "../lib/themes";
 import { setSettingsView, settingsView } from "../lib/ui";
@@ -43,7 +45,15 @@ export function SettingsView() {
 
   const found = createMemo(() => searchSettings(query()));
   const visible = createMemo(() => (query().trim() ? found() : found().filter((s) => s.category === category())));
-  const countIn = (id: CategoryId) => found().filter((s) => s.category === id).length;
+  const extFound = createMemo(() => searchExtensionSettings(query(), extensionSettings()));
+  const extVisible = createMemo(() => (query().trim() || category() === "extensions" ? extFound() : []));
+  // Groupés par section (titre de la configuration de chaque extension), dans l'ordre d'arrivée.
+  const extGroups = createMemo(() => {
+    const groups = new Map<string, ExtensionSetting[]>();
+    for (const s of extVisible()) groups.set(s.section, [...(groups.get(s.section) ?? []), s]);
+    return [...groups].map(([title, items]) => ({ title, items }));
+  });
+  const countIn = (id: CategoryId) => found().filter((s) => s.category === id).length + (id === "extensions" ? extFound().length : 0);
 
   const showCategory = (id: CategoryId) => {
     setQuery("");
@@ -94,10 +104,21 @@ export function SettingsView() {
               <ThemeGallery />
               <IconThemeGallery />
             </Show>
-            <Show when={query().trim() && visible().length === 0}>
+            <Show when={query().trim() && visible().length === 0 && extVisible().length === 0}>
               <p class="settings-empty">Aucun paramètre ne correspond à « {query()} ».</p>
             </Show>
             <For each={visible()}>{(spec) => <SettingRow spec={spec} />}</For>
+            <For each={extGroups()}>
+              {(g) => (
+                <>
+                  <h3 class="settings-group">{g.title}</h3>
+                  <For each={g.items}>{(s) => <ExtensionSettingRow setting={s} />}</For>
+                </>
+              )}
+            </For>
+            <Show when={!query().trim() && category() === "extensions" && !extensionSettings().length}>
+              <p class="settings-empty">{tr("Aucune extension activée n'apporte de paramètres.")}</p>
+            </Show>
           </div>
         </div>
       </div>
@@ -126,16 +147,42 @@ function SettingRow(props: { spec: SettingSpec }) {
         <div class="setting-key">{key()}</div>
       </div>
       <div class="setting-control">
-        <Control spec={props.spec} />
+        <Control control={props.spec.control} value={() => settings[key()]} save={(v) => void save(key(), v as never)} />
       </div>
     </div>
   );
 }
 
-function Control(props: { spec: SettingSpec }) {
-  const key = () => props.spec.key;
-  const value = () => settings[key()] as unknown;
-  const control = props.spec.control;
+function ExtensionSettingRow(props: { setting: ExtensionSetting }) {
+  const value = () => extensionSettingValue(props.setting);
+  const modified = () => JSON.stringify(value()) !== JSON.stringify(props.setting.default);
+  const set = (v: unknown) => updateExtensionSetting(props.setting, v).catch((e) => setError(`Paramètre non enregistré : ${e}`));
+
+  return (
+    <div class="setting" classList={{ modified: modified() }} data-key={props.setting.key}>
+      <div class="setting-text">
+        <div class="setting-label">
+          {props.setting.label}
+          <Show when={modified()}>
+            <button class="setting-reset" title={tr("Rétablir la valeur par défaut")} onClick={() => void set(props.setting.default)}>
+              <RotateCcw size={12} />
+            </button>
+          </Show>
+        </div>
+        <div class="setting-description">{props.setting.description}</div>
+        <div class="setting-key">{props.setting.key}</div>
+      </div>
+      <div class="setting-control">
+        <Control control={props.setting.control} value={value} save={(v) => void set(v)} />
+      </div>
+    </div>
+  );
+}
+
+/** Contrôle typé d'un paramètre d'Atlas ou d'une extension. */
+function Control(props: { control: SettingControl; value: () => unknown; save: (value: unknown) => void }) {
+  const value = props.value;
+  const control = props.control;
 
   return (
     <Switch>
@@ -145,7 +192,7 @@ function Control(props: { spec: SettingSpec }) {
           aria-checked={value() === true}
           class="toggle"
           classList={{ on: value() === true }}
-          onClick={() => save(key(), !value() as never)}
+          onClick={() => props.save(!value())}
         >
           <span class="knob" />
         </button>
@@ -156,7 +203,7 @@ function Control(props: { spec: SettingSpec }) {
             value={String(value())}
             onChange={(e) => {
               const option = c().options.find((o) => String(o.value) === e.currentTarget.value);
-              if (option) void save(key(), option.value as never);
+              if (option) props.save(option.value);
             }}
           >
             <For each={c().options}>{(o) => <option value={String(o.value)}>{tr(o.label)}</option>}</For>
@@ -177,7 +224,7 @@ function Control(props: { spec: SettingSpec }) {
                 if (!Number.isFinite(n)) return (e.currentTarget.value = String(value()));
                 const clamped = Math.min(Math.max(n, c().min), c().max);
                 e.currentTarget.value = String(clamped);
-                void save(key(), clamped as never);
+                props.save(clamped);
               }}
             />
             <Show when={c().unit}>
@@ -195,7 +242,7 @@ function Control(props: { spec: SettingSpec }) {
             placeholder={c().placeholder}
             spellcheck={false}
             // Enregistré à la validation ou à la sortie du champ, pas à chaque frappe.
-            onChange={(e) => void save(key(), e.currentTarget.value.trim() as never)}
+            onChange={(e) => props.save(e.currentTarget.value.trim())}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
         )}

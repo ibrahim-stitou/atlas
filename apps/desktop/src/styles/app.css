@@ -581,6 +581,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .toggle.on .knob { transform: translateX(16px); background: #fff; }
 .gallery { padding: 12px 10px 16px; border-bottom: 1px solid var(--border); max-width: 900px; }
 .gallery h3 { margin: 0 0 2px; font-size: 13px; color: var(--fg-strong); }
+.settings-group { margin: 18px 0 2px; padding: 0 10px; font-size: 13px; color: var(--fg-strong); }
+.settings-group:first-child { margin-top: 0; }
 .theme-grid { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .theme-card, .icon-theme-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: var(--bg-alt); border: 2px solid transparent; border-radius: 8px; text-align: left; }
 .theme-card:hover, .icon-theme-card:hover { border-color: var(--border); }

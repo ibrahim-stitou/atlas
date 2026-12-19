@@ -32,6 +32,8 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { extensionOf } from "./languages";
+import { onExtensionSettingChange } from "./extensionSettings";
+import { configurationSection } from "./extensionsLogic";
 import { norm, relativeTo } from "./paths";
 import { classFileName, fromUri, toUri } from "./uri";
 import { fs } from "./ipc";
@@ -55,6 +57,10 @@ interface ServerSpec {
   initializationOptions?: (root: string) => Promise<unknown>;
   /** Réglages envoyés par `workspace/didChangeConfiguration` après l'initialisation. */
   settings?: unknown;
+  /** Extension qui déclare le serveur ; ses paramètres sont lus par `configuration`. */
+  extension?: string;
+  /** Réglages imbriqués servis à `workspace/configuration` et renvoyés quand ils changent. */
+  configuration?: () => Record<string, unknown>;
   /** Commande calculée pour le projet (au lieu de chercher `commands`) ; `null` : serveur absent. */
   launch?: (root: string) => Promise<{ command: string; args: string[] } | null>;
 }
@@ -169,9 +175,15 @@ function allSpecs(): ServerSpec[] {
 
 /** Serveurs déclarés par les extensions : après ceux de settings.json, avant le catalogue. */
 let extensionServers: ServerSpec[] = [];
-export function setExtensionServers(servers: Array<Pick<ServerSpec, "name" | "commands" | "args" | "languages" | "install">>) {
+export function setExtensionServers(servers: Array<Pick<ServerSpec, "name" | "commands" | "args" | "languages" | "install" | "extension" | "configuration">>) {
   extensionServers = servers.map((s) => ({ ...s, manual: true }));
 }
+// Un paramètre d'extension changé est renvoyé tout de suite à ses serveurs en marche.
+onExtensionSettingChange((extension) => {
+  for (const spec of extensionServers)
+    if (spec.extension === extension && spec.configuration)
+      void clients.get(spec.name)?.then((c) => c?.notify("workspace/didChangeConfiguration", { settings: spec.configuration!() }));
+});
 
 /** Sources de bibliothèques du cache : lues sans serveur (elles ne sont pas dans le projet). */
 const isLibrarySource = (path: string) => /[\\/]jdt-sources[\\/]/.test(path);
@@ -293,7 +305,8 @@ export class Client {
     });
     this.capabilities = result?.capabilities ?? {};
     this.notify("initialized", {});
-    if (spec.settings) this.notify("workspace/didChangeConfiguration", { settings: spec.settings });
+    const settings = spec.settings ?? spec.configuration?.();
+    if (settings && Object.keys(settings).length) this.notify("workspace/didChangeConfiguration", { settings });
   }
 
   request(method: string, params: unknown): Promise<any> {
@@ -331,7 +344,9 @@ export class Client {
     }
     if (msg.id !== undefined) {
       // Requête du serveur : réponses minimales et neutres.
-      const result = msg.method === "workspace/configuration" ? (msg.params?.items ?? []).map(() => null) : null;
+      const config = this.spec.configuration?.();
+      const result =
+        msg.method === "workspace/configuration" ? (msg.params?.items ?? []).map((item: any) => (config ? configurationSection(config, item?.section) : null)) : null;
       void this.send({ jsonrpc: "2.0", id: msg.id, result }).catch(() => {});
       return;
     }

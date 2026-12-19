@@ -206,6 +206,7 @@ export const en: Record<string, string> = {
   "Extensions par projet": "Per-project extensions",
   "Extensions activées ou désactivées dans un projet seulement, par dossier. Se gère avec le bouton d'activation de la vue Extensions.": "Extensions enabled or disabled in a single project only, by folder. Managed with the enable button in the Extensions view.",
   "Désactiver dans ce projet": "Disable in this project",
+  "Aucune extension activée n'apporte de paramètres.": "No enabled extension contributes settings.",
   "Filtrer, ou chercher sur Open VSX": "Filter, or search Open VSX",
   "Recherche impossible : {erreur}": "Search failed: {erreur}",
   "Aucune autre extension trouvée.": "No other extensions found.",

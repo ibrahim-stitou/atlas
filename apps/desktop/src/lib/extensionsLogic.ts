@@ -48,6 +48,28 @@ export interface ServerContribution {
   install: string;
 }
 
+/** Contrôle d'un paramètre, comme dans l'écran Paramètres. */
+export type ExtensionSettingControl =
+  | { type: "boolean" }
+  | { type: "number"; min: number; max: number; step?: number | "any" }
+  | { type: "enum"; options: { value: string | number; label: string }[] }
+  | { type: "string" }
+  | { type: "json" };
+
+/** Paramètre apporté par une extension Atlas (`contributes.configuration`, format VS Code). */
+export interface ExtensionSetting {
+  key: string;
+  /** Identifiant de l'extension. */
+  extension: string;
+  /** Titre de la section (`configuration.title`), ou nom de l'extension. */
+  section: string;
+  label: string;
+  description: string;
+  control: ExtensionSettingControl;
+  default: unknown;
+  order: number;
+}
+
 export interface ExtensionManifest {
   id: string;
   kind: PackageKind;
@@ -64,6 +86,7 @@ export interface ExtensionManifest {
   servers: ServerContribution[];
   grammars: GrammarContribution[];
   iconThemes: IconThemeContribution[];
+  settings: ExtensionSetting[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
   unsupported: string[];
 }
@@ -167,6 +190,10 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   }
   for (const l of languages) l.textmate = grammars.find((g) => g.language === l.id)?.scopeName;
 
+  // Sans leur code, les paramètres d'une extension VS Code n'auraient aucun effet : signalés plus bas.
+  const display = str(m.displayName) || str(m.name, id);
+  const settings = kind === "atlas" ? parseConfiguration(id, display, c.configuration) : [];
+
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
     if (m.main || m.browser) unsupported.push("code de l'extension");
@@ -187,6 +214,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     servers,
     grammars,
     iconThemes,
+    settings,
     unsupported: [...new Set(unsupported)],
   };
 }
@@ -610,4 +638,144 @@ export function parseOpenVsxSearch(raw: unknown): { total: number; items: Remote
     });
   }
   return { total: typeof r.totalSize === "number" ? r.totalSize : items.length, items };
+}
+
+// ── Paramètres des extensions ───────────────────────────────────────────────
+
+const MAX_NUMBER = Number.MAX_SAFE_INTEGER;
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** `server.maxProblems` → « Server › Max problems » : clé sans l'espace de noms de l'extension. */
+export function settingLabel(key: string): string {
+  const segments = key.split(".");
+  return (segments.length > 1 ? segments.slice(1) : segments)
+    .map((seg) => {
+      const words = seg.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    })
+    .join(" › ");
+}
+
+/** Markdown simple ramené à du texte : liens, code, gras. */
+const plain = (md: string) =>
+  md
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\*\*([^*]*)\*\*/g, "$1")
+    .trim();
+
+/** Paramètres d'un manifeste : `configuration` est un objet `{ title, properties }` ou une liste de tels objets. */
+export function parseConfiguration(extension: string, displayName: string, raw: unknown): ExtensionSetting[] {
+  const out: ExtensionSetting[] = [];
+  const blocks = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  for (const block of blocks) {
+    if (!isPlainObject(block) || !isPlainObject(block.properties)) continue;
+    const section = str(block.title) || displayName;
+    for (const [key, p] of Object.entries(block.properties)) {
+      if (!isPlainObject(p) || !/^[A-Za-z][\w-]*(\.[A-Za-z0-9_-]+)+$/.test(key)) continue;
+      if (p.deprecationMessage || p.markdownDeprecationMessage) continue;
+      const control = settingControl(p);
+      if (!control) continue;
+      const setting: ExtensionSetting = {
+        key,
+        extension,
+        section,
+        label: settingLabel(key),
+        description: plain(str(p.markdownDescription) || str(p.description)),
+        control,
+        default: undefined,
+        order: typeof p.order === "number" ? p.order : out.length + 1000,
+      };
+      setting.default = checkSettingValue({ ...setting, default: fallbackValue(control) }, p.default);
+      out.push(setting);
+    }
+  }
+  return out.sort((a, b) => a.order - b.order);
+}
+
+function settingControl(p: Record<string, unknown>): ExtensionSettingControl | null {
+  const types = (Array.isArray(p.type) ? p.type : [p.type]).filter((t) => t !== "null");
+  const type = types.length === 1 ? types[0] : types.length ? "json" : undefined;
+  if (Array.isArray(p.enum)) {
+    const labels = strings(p.enumItemLabels);
+    const options = p.enum
+      .filter((v): v is string | number => typeof v === "string" || typeof v === "number")
+      .map((value, i) => ({ value, label: labels[i] || String(value) }));
+    if (options.length) return { type: "enum", options };
+  }
+  if (type === "boolean") return { type: "boolean" };
+  if (type === "string") return { type: "string" };
+  if (type === "number" || type === "integer") {
+    const min = typeof p.minimum === "number" ? p.minimum : -MAX_NUMBER;
+    const max = typeof p.maximum === "number" ? p.maximum : MAX_NUMBER;
+    return { type: "number", min, max, step: type === "integer" ? 1 : "any" };
+  }
+  if (type === "array" || type === "object" || type === "json") return { type: "json" };
+  return null;
+}
+
+function fallbackValue(control: ExtensionSettingControl): unknown {
+  switch (control.type) {
+    case "boolean":
+      return false;
+    case "string":
+      return "";
+    case "enum":
+      return control.options[0].value;
+    case "number":
+      return Math.min(Math.max(0, control.min), control.max);
+    case "json":
+      return null;
+  }
+}
+
+/** `value` si elle convient au paramètre (nombre ramené dans ses bornes), sinon sa valeur par défaut. */
+export function checkSettingValue(setting: Pick<ExtensionSetting, "control" | "default">, value: unknown): unknown {
+  const c = setting.control;
+  switch (c.type) {
+    case "boolean":
+      return typeof value === "boolean" ? value : setting.default;
+    case "string":
+      return typeof value === "string" ? value : setting.default;
+    case "enum":
+      return c.options.some((o) => o.value === value) ? value : setting.default;
+    case "number": {
+      if (typeof value !== "number" || !Number.isFinite(value)) return setting.default;
+      const n = c.step === 1 ? Math.round(value) : value;
+      return Math.min(Math.max(n, c.min), c.max);
+    }
+    case "json":
+      return value !== undefined && (Array.isArray(value) || isPlainObject(value)) ? value : setting.default;
+  }
+}
+
+/** `{ "a.b.c": 1 }` → `{ a: { b: { c: 1 } } }`, forme attendue par les serveurs de langage. */
+export function nestSettings(values: Record<string, unknown>): Record<string, unknown> {
+  const root: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const path = key.split(".");
+    let node = root;
+    let ok = true;
+    for (const seg of path.slice(0, -1)) {
+      if (node[seg] === undefined) node[seg] = {};
+      if (!isPlainObject(node[seg])) {
+        ok = false;
+        break;
+      }
+      node = node[seg] as Record<string, unknown>;
+    }
+    if (ok && node[path[path.length - 1]] === undefined) node[path[path.length - 1]] = value;
+  }
+  return root;
+}
+
+/** Réponse à un élément de `workspace/configuration` : la section demandée (`a.b`), ou tout si aucune. */
+export function configurationSection(nested: Record<string, unknown>, section: unknown): unknown {
+  if (typeof section !== "string" || !section) return nested;
+  let node: unknown = nested;
+  for (const seg of section.split(".")) {
+    if (!isPlainObject(node) || !(seg in node)) return null;
+    node = node[seg];
+  }
+  return node;
 }

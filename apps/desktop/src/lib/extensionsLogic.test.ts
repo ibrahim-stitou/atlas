@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activation, atlasTheme, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { activation, atlasTheme, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -289,5 +289,74 @@ describe("recherche Open VSX", () => {
 
   it("remonte l'erreur renvoyée par Open VSX", () => {
     expect(() => parseOpenVsxSearch({ error: "Invalid query" })).toThrow("Invalid query");
+  });
+});
+
+describe("paramètres des extensions", () => {
+  const manifest = {
+    name: "demo",
+    displayName: "Démo",
+    contributes: {
+      configuration: [
+        {
+          title: "Démo : serveur",
+          properties: {
+            "demo.server.trace": { type: "string", enum: ["off", "messages", "verbose"], enumItemLabels: ["Aucune"], default: "off", description: "Journal." },
+            "demo.maxProblems": { type: "integer", minimum: 1, maximum: 1000, default: 100, markdownDescription: "Au plus `n` [problèmes](https://x)." },
+            "demo.enable": { type: "boolean", default: "oui" },
+            "demo.paths": { type: "array", default: ["a"] },
+            "demo.old": { type: "boolean", deprecationMessage: "remplacé" },
+            "pas une clé": { type: "string" },
+            "demo.weird": { type: "function" },
+          },
+        },
+        { properties: { "demo.ratio": { type: ["number", "null"], order: 0 } } },
+      ],
+    },
+  };
+
+  it("lit `contributes.configuration` d'une extension Atlas", () => {
+    const m = parseManifest("acme.demo", "atlas", manifest);
+    expect(m.settings.map((s) => s.key)).toEqual(["demo.ratio", "demo.server.trace", "demo.maxProblems", "demo.enable", "demo.paths"]);
+    const [ratio, trace, max, enable, paths] = m.settings;
+    expect(ratio).toMatchObject({ section: "Démo", label: "Ratio", default: 0, control: { type: "number", step: "any" } });
+    expect(trace).toMatchObject({ section: "Démo : serveur", label: "Server › Trace", default: "off", description: "Journal." });
+    expect(trace.control).toEqual({ type: "enum", options: [{ value: "off", label: "Aucune" }, { value: "messages", label: "messages" }, { value: "verbose", label: "verbose" }] });
+    expect(max).toMatchObject({ label: "Max problems", default: 100, description: "Au plus n problèmes.", control: { type: "number", min: 1, max: 1000, step: 1 } });
+    expect(enable.default).toBe(false);
+    expect(paths).toMatchObject({ control: { type: "json" }, default: ["a"] });
+  });
+
+  it("ignore les paramètres d'une extension VS Code, signalés", () => {
+    const m = parseManifest("acme.demo", "vsix", manifest);
+    expect(m.settings).toEqual([]);
+    expect(m.unsupported).toContain("paramètres");
+  });
+
+  it("vérifie les valeurs lues dans settings.json", () => {
+    const [ratio, trace, max, , paths] = parseManifest("acme.demo", "atlas", manifest).settings;
+    expect(checkSettingValue(max, 5000)).toBe(1000);
+    expect(checkSettingValue(max, 7.6)).toBe(8);
+    expect(checkSettingValue(max, "12")).toBe(100);
+    expect(checkSettingValue(ratio, 0.25)).toBe(0.25);
+    expect(checkSettingValue(trace, "verbose")).toBe("verbose");
+    expect(checkSettingValue(trace, "loud")).toBe("off");
+    expect(checkSettingValue(paths, { a: 1 })).toEqual({ a: 1 });
+    expect(checkSettingValue(paths, "a")).toEqual(["a"]);
+  });
+
+  it("imbrique les réglages et sert les sections demandées", () => {
+    const nested = nestSettings({ "demo.server.trace": "off", "demo.maxProblems": 3, "demo.server": "conflit" });
+    expect(nested).toEqual({ demo: { server: { trace: "off" }, maxProblems: 3 } });
+    expect(configurationSection(nested, "demo.server")).toEqual({ trace: "off" });
+    expect(configurationSection(nested, "demo.server.trace")).toBe("off");
+    expect(configurationSection(nested, "autre")).toBeNull();
+    expect(configurationSection(nested, undefined)).toBe(nested);
+  });
+
+  it("libellé tiré de la clé", () => {
+    expect(settingLabel("demo.server.maxNumberOfProblems")).toBe("Server › Max number of problems");
+    expect(settingLabel("solo")).toBe("Solo");
+    expect(settingLabel("demo.format_on-save")).toBe("Format on save");
   });
 });

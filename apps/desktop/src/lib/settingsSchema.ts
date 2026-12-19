@@ -2,12 +2,13 @@
 import { DEFAULTS, type Settings } from "./settings";
 import { ICON_THEMES, THEMES } from "./themes";
 import { t } from "./i18n";
+import type { ExtensionSetting } from "./extensionsLogic";
 
 export type SettingKey = keyof Settings;
 
 export type SettingControl =
   | { type: "boolean" }
-  | { type: "number"; min: number; max: number; step?: number; unit?: string }
+  | { type: "number"; min: number; max: number; step?: number | "any"; unit?: string }
   | { type: "enum"; options: { value: string | number; label: string }[] }
   | { type: "string"; placeholder?: string }
   /** Valeur structurée : modifiée dans settings.json. */
@@ -29,6 +30,7 @@ export const CATEGORIES = [
   { id: "git", label: "Git" },
   { id: "languages", label: "Langages" },
   { id: "claude", label: "Claude" },
+  { id: "extensions", label: "Extensions" },
   { id: "window", label: "Fenêtre" },
 ] as const;
 
@@ -257,14 +259,14 @@ export const SCHEMA: SettingSpec[] = [
   },
   {
     key: "extensions.disabled",
-    category: "languages",
+    category: "extensions",
     label: "Extensions désactivées",
     description: "Extensions installées mais non chargées. Se gère avec la commande « Extensions : gérer les extensions installées… ».",
     control: { type: "json" },
   },
   {
     key: "extensions.projects",
-    category: "languages",
+    category: "extensions",
     label: "Extensions par projet",
     description: "Extensions activées ou désactivées dans un projet seulement, par dossier. Se gère avec le bouton d'activation de la vue Extensions.",
     control: { type: "json" },
@@ -464,6 +466,16 @@ export function searchSettings(query: string, specs: SettingSpec[] = SCHEMA): Se
     const category = CATEGORIES.find((c) => c.id === spec.category)?.label ?? "";
     // Texte français et traduit : la recherche marche dans les deux langues.
     const hay = normalize(`${spec.label} ${spec.description} ${spec.key} ${category} ${t(spec.label)} ${t(spec.description)} ${t(category)}`);
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Paramètres d'extensions correspondant à une recherche (libellé, description, clé, section). */
+export function searchExtensionSettings(query: string, list: ExtensionSetting[]): ExtensionSetting[] {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter((s) => {
+    const hay = normalize(`${s.label} ${s.description} ${s.key} ${s.section} extensions`);
     return words.every((w) => hay.includes(w));
   });
 }

@@ -41,7 +41,15 @@ Une archive zip avec `atlas-extension.json` à la racine :
     "languages": [{ "id": "tpl", "extensions": [".tpl"], "aliases": ["Gabarit"], "grammar": "html" }],
     "languageServers": [
       { "name": "Tpl LS", "command": "tpl-language-server", "args": ["--stdio"], "languages": { "tpl": "tpl" } }
-    ]
+    ],
+    "configuration": {
+      "title": "Gabarits",
+      "properties": {
+        "tpl.validate": { "type": "boolean", "default": true, "description": "Vérifie les gabarits." },
+        "tpl.server.trace": { "type": "string", "enum": ["off", "messages", "verbose"], "default": "off" },
+        "tpl.maxProblems": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 100 }
+      }
+    }
   }
 }
 ```
@@ -55,9 +63,31 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `languages` | Nouvelles extensions de fichier, avec un nom, et la coloration d'un langage intégré désigné par une de ses extensions (`grammar`). Un langage intégré n'est jamais remplacé, sauf par une double extension plus précise (`.blade.php` l'emporte sur `.php`). `configuration` : fichier de configuration de langage VS Code (commentaires pour `Ctrl+/`, paires fermées automatiquement). |
 | `grammars` | Grammaires TextMate au format JSON (`language`, `scopeName`, `path`, `injectTo` facultatif). Un langage sans `grammar` est coloré par la grammaire qui le désigne ; une grammaire peut en inclure une autre par sa portée. |
 | `languageServers` | Programme à lancer (cherché dans le PATH) pour ces extensions de fichier. Atlas demande l'autorisation à l'installation ; refuser installe l'extension désactivée. |
+| `configuration` | Paramètres, au format VS Code (un objet `{ title, properties }` ou une liste de tels objets). Ils s'affichent dans **Paramètres › Extensions**, groupés par `title`, et sont enregistrés dans `settings.json` comme ceux d'Atlas. Voir ci-dessous. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
 256 Mo.
+
+### Paramètres (`configuration`)
+
+Chaque propriété est une clé à points (`tpl.server.trace`), qui ne peut pas reprendre une clé d'Atlas ni
+celle d'une autre extension. Atlas comprend :
+
+- `type` : `boolean` (interrupteur), `string` (champ texte), `number` ou `integer` (champ nombre, bornes
+  `minimum` et `maximum`), `array` ou `object` (modifiés dans `settings.json`) ; avec `enum` (et
+  `enumItemLabels` facultatif), une liste de choix ;
+- `default`, `description` ou `markdownDescription` (le Markdown est ramené à du texte), `order` ;
+- les propriétés avec `deprecationMessage` sont ignorées.
+
+Le libellé vient de la clé, sans son premier segment : `tpl.server.maxProblems` s'affiche
+« Server › Max problems ». Une valeur de `settings.json` invalide (mauvais type, hors des choix) est
+remplacée par la valeur par défaut ; un nombre est ramené dans ses bornes.
+
+Les serveurs de langage de l'extension reçoivent ces paramètres, imbriqués (`{ "tpl": { "server": { "trace":
+"off" } } }`) : par `workspace/didChangeConfiguration` au démarrage puis à chaque changement fait dans l'écran
+Paramètres, et en réponse à `workspace/configuration` (section demandée, ou `null`).
+
+Les paramètres d'une extension VS Code ne sont pas repris : sans son code, ils n'auraient aucun effet.
 
 ## Paquet `.vsix` (VS Code)
 

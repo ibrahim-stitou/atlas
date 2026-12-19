@@ -1,6 +1,7 @@
 // Paramètres utilisateur : un fichier settings.json (avec commentaires) dans le dossier
 // de configuration du système, ouvrable dans l'éditeur et appliqué à l'enregistrement.
 import { isAssignable, normalizeKeys } from "./keybindingsLogic";
+import { createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { fs, type AuthProvider } from "./ipc";
 import { findTheme, ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME } from "./themes";
@@ -325,11 +326,25 @@ export function stepZoom(current: number, direction: 1 | -1): number {
   return [...ZOOM_STEPS].reverse().find((z) => z < current - eps) ?? ZOOM_STEPS[0];
 }
 
+/** Contenu brut de settings.json : les paramètres des extensions, inconnus de `Settings`, y sont lus. */
+const [rawSettings, setRawSettings] = createSignal<Record<string, unknown>>({});
+export { rawSettings };
+
+/** Écrit une clé qui n'appartient pas à `Settings` (paramètre d'extension). */
+export async function updateRawSetting(key: string, value: unknown) {
+  if (key in DEFAULTS) throw new Error(`${key} est un paramètre d'Atlas`);
+  setRawSettings({ ...rawSettings(), [key]: value });
+  if (!path) return;
+  await fs.writeFile(path, setJsoncValue(await fs.readFile(path), key, value));
+}
+
 /** Charge (ou recharge) le fichier ; renvoie un message d'erreur lisible si le JSON est invalide. */
 export async function loadSettings(): Promise<string | null> {
   try {
     path ??= await fs.settingsPath();
-    setSettings(reconcile(sanitize(parseJsonc(await fs.readFile(path)))));
+    const raw = parseJsonc(await fs.readFile(path));
+    setSettings(reconcile(sanitize(raw)));
+    setRawSettings(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
     return null;
   } catch (e) {
     return `Paramètres ignorés (${path ?? "settings.json"}) : ${e}`;

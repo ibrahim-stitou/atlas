@@ -8,6 +8,7 @@ import { type Activation, activation, atlasTheme, type ExtensionManifest, isAtla
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
+import { extensionConfiguration, setExtensionSettings } from "./extensionSettings";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
@@ -103,7 +104,8 @@ export async function loadExtensions() {
     active.flatMap((e) => e.snippets.map((s) => ({ language: s.language, file: join(e.dir, s.path) }))),
     Object.fromEntries(languages.flatMap((l) => l.extensions.map((ext) => [ext, l.id]))),
   );
-  setExtensionServers(active.flatMap((e) => e.servers));
+  setExtensionSettings(active.flatMap((e) => e.settings));
+  setExtensionServers(active.flatMap((e) => e.servers.map((s) => ({ ...s, extension: e.id, configuration: () => extensionConfiguration(e.id) }))));
 }
 
 /** Résumé des contributions, pour la liste et les notifications. */
@@ -115,6 +117,7 @@ export function contributions(e: ExtensionManifest): string {
   count(e.snippets.length, "fichier de snippets", "fichiers de snippets");
   count(e.languages.length, "langage", "langages");
   count(e.servers.length, "serveur de langage", "serveurs de langage");
+  count(e.settings.length, "paramètre", "paramètres");
   return out.join(", ") || "aucune contribution utilisable";
 }
 
