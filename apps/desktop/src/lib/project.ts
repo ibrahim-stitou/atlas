@@ -170,6 +170,8 @@ export async function cloneRepository() {
 export async function startup() {
   const problem = await loadSettings();
   if (problem) setError(problem);
+  // Extensions : thèmes, snippets, langages et serveurs, avant d'ouvrir les fichiers.
+  await import("./extensions").then((m) => m.loadExtensions()).catch((e) => console.warn("[extensions]", e));
   // Méthode de connexion de Claude : appliquée avant le premier processus, puis suivie.
   startAccountTracking();
   checkOnStartup();

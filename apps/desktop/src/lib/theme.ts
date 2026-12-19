@@ -6,7 +6,7 @@ import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { settings } from "./settings";
-import { type ColorTheme, resolveTheme } from "./themes";
+import { type ColorTheme, rememberExtensionTheme, resolveTheme } from "./themes";
 
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const [systemDark, setSystemDark] = createSignal(media.matches);
@@ -117,5 +117,10 @@ function applyUi(theme: ColorTheme) {
   root.dataset.theme = theme.dark ? "dark" : "light";
 }
 
-createRoot(() => createEffect(() => applyUi(current())));
+createRoot(() =>
+  createEffect(() => {
+    applyUi(current());
+    if (!previewTheme()) rememberExtensionTheme(current());
+  }),
+);
 createRoot(() => createEffect(() => (document.documentElement.dataset.density = settings["workbench.density"])));

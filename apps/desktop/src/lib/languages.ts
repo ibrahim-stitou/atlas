@@ -62,6 +62,24 @@ register(["jsp", "jspf", "tag"], "JSP", async () => [(await import("@codemirror/
 
 register(["php"], "PHP", async () => [(await import("@codemirror/lang-php")).php(), (await import("./linkedTags")).linkedTagRename]);
 
+/** Langages des extensions : remplacés en bloc à chaque rechargement, sans masquer un langage intégré. */
+let fromExtensions: Record<string, { name: string; load: Loader }> = {};
+
+/** `languages` : extension de fichier → nom affiché et extension d'un langage intégré dont emprunter la coloration. */
+export function setExtensionLanguages(languages: Array<{ extensions: string[]; name: string; grammar?: string }>) {
+  const next: typeof fromExtensions = {};
+  for (const l of languages) {
+    const grammar = l.grammar ? loaders[l.grammar] : undefined;
+    for (const ext of l.extensions) if (!loaders[ext]) next[ext] = { name: l.name, load: grammar?.load ?? (async () => []) };
+  }
+  fromExtensions = next;
+}
+
+const entryFor = (path: string) => {
+  const ext = extensionOf(path);
+  return loaders[ext] ?? fromExtensions[ext];
+};
+
 export function extensionOf(path: string): string {
   const base = path.split(/[\\/]/).pop() ?? "";
   const dot = base.lastIndexOf(".");
@@ -69,10 +87,10 @@ export function extensionOf(path: string): string {
 }
 
 export function languageName(path: string): string {
-  return loaders[extensionOf(path)]?.name ?? "Texte brut";
+  return entryFor(path)?.name ?? "Texte brut";
 }
 
 export async function loadLanguage(path: string): Promise<Extension | null> {
-  const entry = loaders[extensionOf(path)];
+  const entry = entryFor(path);
   return entry ? entry.load() : null;
 }

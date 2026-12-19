@@ -3,7 +3,7 @@
 import { isAssignable, normalizeKeys } from "./keybindingsLogic";
 import { createStore, reconcile } from "solid-js/store";
 import { fs, type AuthProvider } from "./ipc";
-import { ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME, themeById } from "./themes";
+import { findTheme, ICON_THEMES, type IconThemeId, isThemeId, SYSTEM_THEME } from "./themes";
 
 export type PermissionModeSetting = "default" | "acceptEdits" | "plan";
 
@@ -18,6 +18,8 @@ export interface Settings {
   "window.titleBarStyle": "custom" | "native";
   /** Éléments masqués de la barre d'état (identifiants de STATUS_ITEMS). */
   "workbench.statusBar.hidden": string[];
+  /** Extensions installées mais désactivées (identifiants `éditeur.nom`). */
+  "extensions.disabled": string[];
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
   "editor.lineNumbers": boolean;
@@ -121,6 +123,7 @@ export const DEFAULTS: Settings = {
   "workbench.density": "normal",
   "window.titleBarStyle": "custom",
   "workbench.statusBar.hidden": [],
+  "extensions.disabled": [],
   "editor.tabSize": 2,
   "editor.wordWrap": false,
   "editor.lineNumbers": true,
@@ -262,7 +265,7 @@ export function sanitize(raw: unknown): Settings {
   // Thèmes préférés du mode système : un vrai thème, du bon mode.
   const preferred = (key: "workbench.preferredDarkTheme" | "workbench.preferredLightTheme", dark: boolean) => {
     const id = out[key];
-    if (id === SYSTEM_THEME || !isThemeId(id) || themeById(id).dark !== dark) out[key] = DEFAULTS[key];
+    if (id === SYSTEM_THEME || !isThemeId(id) || findTheme(id)?.dark === !dark) out[key] = DEFAULTS[key];
   };
   preferred("workbench.preferredDarkTheme", true);
   preferred("workbench.preferredLightTheme", false);
@@ -288,6 +291,9 @@ export function sanitize(raw: unknown): Settings {
   if (out["workbench.density"] !== "compact") out["workbench.density"] = "normal";
   if (!["fr,en", "fr", "en"].includes(out["editor.spellCheckLanguages"])) out["editor.spellCheckLanguages"] = "fr,en";
   if (out["window.titleBarStyle"] !== "native") out["window.titleBarStyle"] = "custom";
+  out["extensions.disabled"] = Array.isArray(out["extensions.disabled"])
+    ? out["extensions.disabled"].filter((id): id is string => typeof id === "string")
+    : [];
   out["workbench.statusBar.hidden"] = Array.isArray(out["workbench.statusBar.hidden"])
     ? out["workbench.statusBar.hidden"].filter((id): id is string => typeof id === "string")
     : [];

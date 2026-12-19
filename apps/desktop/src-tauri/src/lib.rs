@@ -1,6 +1,7 @@
 use tauri::Manager;
 mod claude;
 mod dap;
+mod extensions;
 mod fs;
 mod git;
 mod lsp;
@@ -170,6 +171,9 @@ pub fn run() {
             spring::spring_metadata,
             spring::spring_create,
             spring::spring_properties,
+            extensions::extensions_list,
+            extensions::extension_install,
+            extensions::extension_uninstall,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,

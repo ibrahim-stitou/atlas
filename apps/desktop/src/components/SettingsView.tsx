@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show
 import { DEFAULTS, settings, type Settings, updateSetting } from "../lib/settings";
 import { CATEGORIES, type CategoryId, isModified, searchSettings, type SettingSpec } from "../lib/settingsSchema";
 import { previewTheme, setPreviewTheme } from "../lib/theme";
-import { ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES, type ColorTheme } from "../lib/themes";
+import { allThemes, type ColorTheme, findTheme, ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES } from "../lib/themes";
 import { setSettingsView, settingsView } from "../lib/ui";
 import { activePath, openSettingsFile, setError } from "../lib/workspace";
 import { FileIcon, FolderIcon, RotateCcw, Search, X } from "./Icons";
@@ -248,12 +248,12 @@ function ThemeGallery() {
           onClick={() => choose(SYSTEM_THEME)}
         >
           <div class="swatch-split">
-            <ThemeSwatch theme={THEMES.find((t) => t.id === settings["workbench.preferredLightTheme"]) ?? THEMES[1]} />
-            <ThemeSwatch theme={THEMES.find((t) => t.id === settings["workbench.preferredDarkTheme"]) ?? THEMES[0]} />
+            <ThemeSwatch theme={findTheme(settings["workbench.preferredLightTheme"]) ?? THEMES[1]} />
+            <ThemeSwatch theme={findTheme(settings["workbench.preferredDarkTheme"]) ?? THEMES[0]} />
           </div>
           <span class="theme-name">{tr("Système")}</span>
         </button>
-        <For each={THEMES}>
+        <For each={allThemes()}>
           {(theme) => (
             <button
               class="theme-card"

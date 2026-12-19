@@ -320,10 +320,13 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P1 | M | Format de paquet `.atlasx` (zip) avec `atlas-extension.json` : nom, éditeur, version, compatibilité `engines.atlas`, contributions, droits demandés |
-| P1 | M | Contributions sans code : thèmes de couleurs et d'icônes, grammaires TextMate / Lezer, snippets, configuration de langage (commentaires, paires de crochets), serveurs de langage et débogueurs (DAP), modèles de tâches et de projets (comme l'assistant Spring) |
-| P1 | M | **Import des extensions VS Code déclaratives** : thèmes, grammaires et snippets d'un `.vsix` convertis à l'installation |
-| P1 | S | Gestionnaire d'extensions : installer depuis un fichier, activer, désactiver, désinstaller, par projet ou global ; extensions recommandées par le projet (`.atlas/extensions.json`) |
+| ✅ P1 | M | Format de paquet `.atlasx` (zip) avec `atlas-extension.json` : nom, éditeur, version, compatibilité `engines.atlas`, contributions (voir [EXTENSIONS.md](EXTENSIONS.md)) |
+| ✅ P1 | M | Contributions sans code, premier lot : thèmes de couleurs, snippets, langages (extensions de fichier avec la coloration d'un langage intégré), serveurs de langage (autorisés à l'installation) |
+| P1 | M | Contributions sans code, suite : thèmes d'icônes, grammaires TextMate / Lezer, configuration de langage (commentaires, paires de crochets), débogueurs (DAP), modèles de tâches et de projets (comme l'assistant Spring) ; droits demandés dans le manifeste |
+| ✅ P1 | M | **Import des extensions VS Code déclaratives**, premier lot : thèmes (couleurs et portées TextMate converties, `include` suivi) et snippets d'un `.vsix` ; le reste est signalé à l'installation |
+| P1 | M | Import `.vsix`, suite : grammaires TextMate (moteur chargé à la demande) |
+| ✅ P1 | S | Gestionnaire d'extensions (palette) : installer depuis un fichier, activer, désactiver, désinstaller |
+| P1 | S | Extensions par projet ; extensions recommandées par le projet (`.atlas/extensions.json`) ; vue Extensions dans la barre latérale |
 | P2 | S | Paramètres apportés par une extension, visibles dans l'écran Paramètres |
 
 ### 20.3 Phase 2 : extensions avec code (hôte isolé)

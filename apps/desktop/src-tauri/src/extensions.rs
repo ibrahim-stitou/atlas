@@ -1,0 +1,312 @@
+//! Extensions installées : paquets `.atlasx` (manifeste `atlas-extension.json` à la racine) ou
+//! `.vsix` de VS Code (manifeste `extension/package.json`), extraits dans
+//! `<données>/extensions/<éditeur.nom>/`. Le cœur ne fait qu'installer, lister et retirer :
+//! l'interface lit les manifestes et enregistre les contributions (thèmes, snippets, langages,
+//! serveurs de langage). Aucune extension n'exécute de code à ce stade.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::fs::app_data_dir;
+use crate::{CmdResult, blocking, err};
+
+/// Manifeste d'un paquet Atlas.
+const ATLAS_MANIFEST: &str = "atlas-extension.json";
+/// Manifeste d'un paquet VS Code, et dossier de ses fichiers dans l'archive.
+const VSIX_MANIFEST: &str = "extension/package.json";
+const VSIX_PREFIX: &str = "extension/";
+/// Taille maximale une fois extrait : une archive piégée ne doit pas remplir le disque.
+const MAX_SIZE: u64 = 256 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Atlas,
+    Vsix,
+}
+
+impl Kind {
+    fn manifest(self) -> &'static str {
+        match self {
+            Kind::Atlas => ATLAS_MANIFEST,
+            Kind::Vsix => "package.json",
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Installed {
+    pub id: String,
+    pub dir: String,
+    pub kind: Kind,
+    /// Manifeste brut : l'interface le valide et le normalise.
+    pub manifest: String,
+}
+
+fn root() -> CmdResult<PathBuf> {
+    Ok(app_data_dir()?.join("extensions"))
+}
+
+/// Identifiant `éditeur.nom`, en minuscules ; refusé s'il pourrait sortir du dossier.
+pub fn extension_id(manifest: &serde_json::Value) -> Result<String, String> {
+    let field = |key: &str| {
+        manifest
+            .get(key)
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("manifeste incomplet : « {key} » manquant"))
+    };
+    let id = format!("{}.{}", field("publisher")?, field("name")?).to_lowercase();
+    let valid = id.len() <= 128
+        && !id.starts_with('.')
+        && !id.contains("..")
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    if valid {
+        Ok(id)
+    } else {
+        Err(format!("identifiant d'extension invalide : {id}"))
+    }
+}
+
+/// Type et manifeste du paquet.
+fn read_manifest<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+) -> Result<(Kind, serde_json::Value), String> {
+    for (kind, name) in [(Kind::Atlas, ATLAS_MANIFEST), (Kind::Vsix, VSIX_MANIFEST)] {
+        if let Ok(mut entry) = archive.by_name(name) {
+            let mut text = String::new();
+            entry
+                .read_to_string(&mut text)
+                .map_err(|e| format!("{name} illisible : {e}"))?;
+            let value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+                .map_err(|e| format!("{name} invalide : {e}"))?;
+            return Ok((kind, value));
+        }
+    }
+    Err(format!(
+        "ce fichier n'est pas une extension : ni {ATLAS_MANIFEST} ni {VSIX_MANIFEST}"
+    ))
+}
+
+/// Installe (ou met à jour) le paquet `bytes` dans `root` ; renvoie son identifiant.
+/// L'ancienne version n'est remplacée qu'une fois la nouvelle entièrement extraite.
+pub fn install(bytes: &[u8], root: &Path) -> Result<String, String> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("archive illisible : {e}"))?;
+    let (kind, manifest) = read_manifest(&mut archive)?;
+    let id = extension_id(&manifest)?;
+    let prefix = if kind == Kind::Vsix { VSIX_PREFIX } else { "" };
+
+    std::fs::create_dir_all(root).map_err(err)?;
+    let staging = root.join(format!(".{id}.installing"));
+    let _ = std::fs::remove_dir_all(&staging);
+    let result = extract(&mut archive, prefix, &staging);
+    if let Err(e) = result {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(e);
+    }
+    let dest = root.join(&id);
+    if dest.exists() {
+        std::fs::remove_dir_all(&dest).map_err(err)?;
+    }
+    std::fs::rename(&staging, &dest).map_err(err)?;
+    Ok(id)
+}
+
+/// Extrait les entrées sous `prefix` dans `dest`, sans jamais en sortir.
+fn extract<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    prefix: &str,
+    dest: &Path,
+) -> Result<(), String> {
+    let mut total = 0u64;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(err)?;
+        let Some(name) = entry.enclosed_name() else {
+            return Err(format!("chemin refusé dans l'archive : {}", entry.name()));
+        };
+        let Ok(rel) = name.strip_prefix(prefix.trim_end_matches('/')) else {
+            continue; // [Content_Types].xml, extension.vsixmanifest…
+        };
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let path = dest.join(rel);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&path).map_err(err)?;
+            continue;
+        }
+        total += entry.size();
+        if total > MAX_SIZE {
+            return Err("extension trop volumineuse (plus de 256 Mo une fois extraite)".into());
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(err)?;
+        }
+        let mut file = std::fs::File::create(&path).map_err(err)?;
+        std::io::copy(&mut entry, &mut file).map_err(err)?;
+    }
+    Ok(())
+}
+
+/// Extensions de `root`, triées par identifiant ; un dossier sans manifeste lisible est ignoré.
+pub fn list(root: &Path) -> Vec<Installed> {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Installed> = entries
+        .flatten()
+        .filter(|e| e.path().is_dir() && !e.file_name().to_string_lossy().starts_with('.'))
+        .filter_map(|e| {
+            let dir = e.path();
+            let (kind, manifest) = [Kind::Atlas, Kind::Vsix].into_iter().find_map(|kind| {
+                std::fs::read_to_string(dir.join(kind.manifest()))
+                    .ok()
+                    .map(|text| (kind, text))
+            })?;
+            Some(Installed {
+                id: e.file_name().to_string_lossy().into_owned(),
+                dir: dir.to_string_lossy().into_owned(),
+                kind,
+                manifest,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
+}
+
+fn uninstall(root: &Path, id: &str) -> Result<(), String> {
+    let manifest = serde_json::json!({ "publisher": "x", "name": id });
+    // Même règle que l'installation : pas de « .. » ni de séparateur.
+    extension_id(&manifest)?;
+    let dir = root.join(id);
+    if !dir.is_dir() {
+        return Err(format!("extension introuvable : {id}"));
+    }
+    std::fs::remove_dir_all(dir).map_err(err)
+}
+
+#[tauri::command]
+pub async fn extensions_list() -> CmdResult<Vec<Installed>> {
+    let root = root()?;
+    blocking(move || list(&root)).await
+}
+
+/// Installe le paquet `.atlasx` ou `.vsix` choisi par l'utilisateur.
+#[tauri::command]
+pub async fn extension_install(path: PathBuf) -> CmdResult<String> {
+    let root = root()?;
+    blocking(move || {
+        let bytes = std::fs::read(&path).map_err(err)?;
+        install(&bytes, &root)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn extension_uninstall(id: String) -> CmdResult<()> {
+    let root = root()?;
+    blocking(move || uninstall(&root, &id)).await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn package(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut buf = Vec::new();
+        {
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
+            let o = zip::write::SimpleFileOptions::default();
+            for (name, body) in files {
+                z.start_file(*name, o).unwrap();
+                z.write_all(body.as_bytes()).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        buf
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("atlas-ext-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn installs_atlas_package_and_updates_it() {
+        let root = temp("atlas");
+        let v1 = package(&[
+            (
+                ATLAS_MANIFEST,
+                r#"{"publisher":"Acme","name":"night","version":"1.0.0"}"#,
+            ),
+            ("themes/night.json", "{}"),
+        ]);
+        assert_eq!(install(&v1, &root).unwrap(), "acme.night");
+        assert!(root.join("acme.night/themes/night.json").is_file());
+
+        let v2 = package(&[(
+            ATLAS_MANIFEST,
+            r#"{"publisher":"Acme","name":"night","version":"2.0.0"}"#,
+        )]);
+        install(&v2, &root).unwrap();
+        assert!(!root.join("acme.night/themes/night.json").exists());
+        let listed = list(&root);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].kind, Kind::Atlas);
+        assert!(listed[0].manifest.contains("2.0.0"));
+
+        uninstall(&root, "acme.night").unwrap();
+        assert!(list(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn installs_vsix_without_its_envelope() {
+        let root = temp("vsix");
+        let vsix = package(&[
+            ("[Content_Types].xml", "<Types/>"),
+            ("extension.vsixmanifest", "<x/>"),
+            (
+                VSIX_MANIFEST,
+                r#"{"publisher":"dracula-theme","name":"theme-dracula"}"#,
+            ),
+            ("extension/theme/dracula.json", "{}"),
+        ]);
+        assert_eq!(
+            install(&vsix, &root).unwrap(),
+            "dracula-theme.theme-dracula"
+        );
+        let dir = root.join("dracula-theme.theme-dracula");
+        assert!(dir.join("package.json").is_file());
+        assert!(dir.join("theme/dracula.json").is_file());
+        assert!(!dir.join("extension.vsixmanifest").exists());
+        assert_eq!(list(&root)[0].kind, Kind::Vsix);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn refuses_unsafe_packages() {
+        let root = temp("unsafe");
+        let bad_id = package(&[(ATLAS_MANIFEST, r#"{"publisher":"..","name":"x"}"#)]);
+        assert!(install(&bad_id, &root).is_err());
+        let slash = package(&[(ATLAS_MANIFEST, r#"{"publisher":"a/b","name":"x"}"#)]);
+        assert!(install(&slash, &root).is_err());
+        let escape = package(&[
+            (ATLAS_MANIFEST, r#"{"publisher":"a","name":"x"}"#),
+            ("../evil.txt", "x"),
+        ]);
+        assert!(install(&escape, &root).is_err());
+        assert!(!root.join("a.x").exists());
+        assert!(install(&package(&[("readme.md", "")]), &root).is_err());
+        assert!(uninstall(&root, "../x").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

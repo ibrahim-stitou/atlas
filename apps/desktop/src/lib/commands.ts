@@ -85,7 +85,7 @@ import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import { isDark, setPreviewTheme } from "./theme";
-import { ICON_THEMES, type IconThemeId, SYSTEM_THEME, THEMES } from "./themes";
+import { allThemes, ICON_THEMES, type IconThemeId, SYSTEM_THEME } from "./themes";
 import {
   claudeVisible,
   setClaudeVisible,
@@ -170,7 +170,7 @@ function pickColorTheme() {
     current: settings["workbench.colorTheme"],
     items: [
       { id: SYSTEM_THEME, label: "Système", detail: "suit Windows" },
-      ...THEMES.map((t) => ({ id: t.id, label: t.name, detail: t.dark ? "sombre" : "clair" })),
+      ...allThemes().map((t) => ({ id: t.id, label: t.name, detail: t.dark ? "sombre" : "clair" })),
     ],
     onHighlight: (id) => setPreviewTheme(id),
     onAccept: (id) => {
@@ -525,6 +525,8 @@ export const commands: Command[] = [
   { id: "explorer.revealActive", title: "Explorateur : montrer le fichier actif", run: () => withActive((p) => revealInExplorer(p)) },
   { id: "explorer.filter", title: "Explorateur : filtrer les fichiers", run: () => { revealInExplorer("", true); setFilterOpen(true); } },
   { id: "git.clone", title: "Git : cloner un dépôt…", run: () => void cloneRepository() },
+  { id: "extensions.install", title: "Extensions : installer depuis un fichier (.atlasx, .vsix)…", run: () => void import("./extensions").then((m) => m.installFromFile()) },
+  { id: "extensions.manage", title: "Extensions : gérer les extensions installées…", run: () => void import("./extensions").then((m) => m.manageExtensions()) },
   { id: "spring.new", title: "Java : nouveau projet Spring Boot…", run: () => void import("./spring").then((m) => m.newSpringProject()) },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },

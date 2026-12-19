@@ -1,0 +1,283 @@
+// Extensions : lecture des manifestes (Atlas ou VS Code) et conversion des thèmes VS Code.
+// Logique pure, sans accès disque : extensions.ts charge les fichiers et enregistre le résultat.
+import type { ColorTheme } from "./themes";
+
+export type PackageKind = "atlas" | "vsix";
+
+export interface ThemeContribution {
+  id: string;
+  label: string;
+  dark: boolean;
+  path: string;
+}
+export interface SnippetContribution {
+  language: string;
+  path: string;
+}
+export interface LanguageContribution {
+  id: string;
+  /** Extensions de fichier sans le point, en minuscules (`blade`, `astro`). */
+  extensions: string[];
+  name: string;
+  /** Coloration empruntée à un langage intégré, désigné par une de ses extensions (`html`). */
+  grammar?: string;
+}
+export interface ServerContribution {
+  name: string;
+  commands: string[];
+  args: string[];
+  /** Extension de fichier → identifiant de langage LSP. */
+  languages: Record<string, string>;
+  install: string;
+}
+
+export interface ExtensionManifest {
+  id: string;
+  kind: PackageKind;
+  name: string;
+  publisher: string;
+  displayName: string;
+  version: string;
+  description: string;
+  /** Version d'Atlas requise (`>=0.5.0`), si le manifeste en donne une. */
+  engine?: string;
+  themes: ThemeContribution[];
+  snippets: SnippetContribution[];
+  languages: LanguageContribution[];
+  servers: ServerContribution[];
+  /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (grammaires TextMate, code…). */
+  unsupported: string[];
+}
+
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const strings = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === "string");
+
+/** Chemin relatif au dossier de l'extension, refusé s'il en sort (`..`, chemin absolu). */
+export function safeRelative(path: unknown): string | null {
+  if (typeof path !== "string" || !path) return null;
+  const clean = path.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (clean.startsWith("/") || /^[a-z]:/i.test(clean) || clean.split("/").includes("..")) return null;
+  return clean;
+}
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** Contributions VS Code qui demandent du code ou un moteur absent d'Atlas. */
+const VSCODE_UNSUPPORTED: Record<string, string> = {
+  grammars: "grammaires TextMate",
+  commands: "commandes",
+  debuggers: "débogueurs",
+  views: "vues",
+  viewsContainers: "panneaux",
+  menus: "menus",
+  keybindings: "raccourcis",
+  configuration: "paramètres",
+  iconThemes: "thèmes d'icônes",
+  productIconThemes: "thèmes d'icônes",
+};
+
+/** Normalise le manifeste `raw` d'une extension installée sous l'identifiant `id`. */
+export function parseManifest(id: string, kind: PackageKind, raw: unknown): ExtensionManifest {
+  const m = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const c = (m.contributes && typeof m.contributes === "object" ? m.contributes : {}) as Record<string, any>;
+  const unsupported: string[] = [];
+
+  const themes: ThemeContribution[] = [];
+  for (const t of arr(c.themes)) {
+    const path = safeRelative(t?.path);
+    const label = str(t?.label) || str(t?.id);
+    if (!path || !label) continue;
+    // vs, hc-light : clairs ; vs-dark, hc-black : sombres. Un thème Atlas dit `dark`.
+    const dark = typeof t.dark === "boolean" ? t.dark : !["vs", "hc-light"].includes(str(t.uiTheme, "vs-dark"));
+    themes.push({ id: `ext:${id}/${slug(str(t.id) || label)}`, label, dark, path });
+  }
+
+  const snippets: SnippetContribution[] = [];
+  for (const s of arr(c.snippets)) {
+    const path = safeRelative(s?.path);
+    const language = str(s?.language);
+    if (path && language) snippets.push({ language, path });
+  }
+
+  const languages: LanguageContribution[] = [];
+  for (const l of arr(c.languages)) {
+    const lid = str(l?.id);
+    // `.blade.php` : seule la dernière partie compte pour Atlas, qui ne gère pas les doubles extensions.
+    const exts = strings(l?.extensions)
+      .map((e) => e.replace(/^\./, "").toLowerCase())
+      .filter((e) => /^[a-z0-9_+-]+$/.test(e));
+    if (!lid || !exts.length) continue;
+    const grammar = str(l.grammar).replace(/^\./, "").toLowerCase() || undefined;
+    languages.push({ id: lid, extensions: exts, name: strings(l.aliases)[0] ?? lid, grammar });
+  }
+
+  const servers: ServerContribution[] = [];
+  for (const s of arr(c.languageServers)) {
+    const name = str(s?.name);
+    const commands = typeof s?.command === "string" ? [s.command] : strings(s?.commands);
+    const langs = s?.languages && typeof s.languages === "object" ? s.languages : {};
+    const map: Record<string, string> = {};
+    for (const [ext, lang] of Object.entries(langs)) if (typeof lang === "string") map[ext.replace(/^\./, "").toLowerCase()] = lang;
+    if (!name || !commands.length || !Object.keys(map).length) continue;
+    servers.push({ name, commands, args: strings(s.args), languages: map, install: str(s.install, `fourni par l'extension ${id}`) });
+  }
+
+  if (kind === "vsix") {
+    for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
+    if (m.main || m.browser) unsupported.push("code de l'extension");
+  }
+
+  return {
+    id,
+    kind,
+    name: str(m.name, id),
+    publisher: str(m.publisher),
+    displayName: str(m.displayName) || str(m.name, id),
+    version: str(m.version, "0.0.0"),
+    description: str(m.description),
+    engine: kind === "atlas" ? str(m.engines?.atlas) || undefined : undefined,
+    themes,
+    snippets,
+    languages,
+    servers,
+    unsupported: [...new Set(unsupported)],
+  };
+}
+
+const parts = (v: string) => v.split(/[.+-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0);
+
+/** `version` satisfait-elle `range` ? Formes reconnues : `>=x.y.z`, `^x.y.z`, `x.y.z`, `*`. */
+export function satisfies(version: string, range: string | undefined): boolean {
+  if (!range || range.trim() === "*") return true;
+  const r = range.trim();
+  const [a, b] = [parts(version), parts(r.replace(/^[>=^~\s]+/, ""))];
+  const cmp = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  if (r.startsWith(">=")) return cmp >= 0;
+  if (r.startsWith("^")) return cmp >= 0 && (b[0] > 0 ? a[0] === b[0] : a[1] === b[1]);
+  return cmp === 0;
+}
+
+// ── Thèmes VS Code ──────────────────────────────────────────────────────────
+
+export interface VsTheme {
+  colors?: Record<string, string>;
+  tokenColors?: Array<{ scope?: string | string[]; settings?: { foreground?: string } }>;
+  include?: string;
+  type?: string;
+}
+
+/** Thème `child` posé sur le thème qu'il inclut (`include`). */
+export function mergeVsThemes(parent: VsTheme, child: VsTheme): VsTheme {
+  return {
+    ...parent,
+    ...child,
+    colors: { ...parent.colors, ...child.colors },
+    tokenColors: [...arr(parent.tokenColors), ...arr(child.tokenColors)],
+  };
+}
+
+/** Portées TextMate cherchées pour chaque couleur de syntaxe d'Atlas, de la plus précise à la plus générale. */
+const SCOPES: Record<keyof ColorTheme["syntax"], string[]> = {
+  keyword: ["keyword.control", "keyword", "storage.modifier", "storage"],
+  string: ["string.quoted", "string"],
+  number: ["constant.numeric"],
+  comment: ["comment.line", "comment"],
+  func: ["entity.name.function", "support.function", "meta.function-call"],
+  variable: ["variable.other", "variable"],
+  type: ["entity.name.type", "entity.name.class", "support.type", "support.class", "storage.type"],
+  property: ["variable.other.property", "support.type.property-name", "meta.object-literal.key", "variable.other.object.property"],
+  operator: ["keyword.operator"],
+  constant: ["constant.language", "support.constant", "constant"],
+  tag: ["entity.name.tag"],
+  attribute: ["entity.other.attribute-name"],
+  regexp: ["string.regexp"],
+  heading: ["markup.heading", "entity.name.section"],
+  link: ["markup.underline.link", "string.other.link"],
+  invalid: ["invalid.illegal", "invalid"],
+  meta: ["meta.annotation", "meta.decorator", "punctuation.definition.comment", "comment"],
+};
+
+/** Couleur de la règle la plus précise qui couvre `scope` (`keyword` couvre `keyword.control`). */
+export function scopeColor(theme: VsTheme, scope: string): string | undefined {
+  let best: { len: number; color: string } | undefined;
+  for (const rule of arr(theme.tokenColors)) {
+    const color = rule?.settings?.foreground;
+    if (typeof color !== "string") continue;
+    const scopes = typeof rule.scope === "string" ? rule.scope.split(",") : strings(rule.scope);
+    for (const raw of scopes) {
+      const s = raw.trim();
+      // Sélecteurs descendants (`meta.tag string`) : on ne garde que le dernier élément.
+      const last = s.split(/\s+/).pop() ?? "";
+      if (!last || (scope !== last && !scope.startsWith(last + "."))) continue;
+      // À précision égale, la règle la plus tardive l'emporte, comme dans VS Code ;
+      // un sélecteur descendant ne remplace pas une règle simple de même précision.
+      const len = last.length - (s.includes(" ") ? 0.5 : 0);
+      if (!best || len >= best.len) best = { len, color };
+    }
+  }
+  return best?.color;
+}
+
+/** Convertit un thème de couleurs VS Code en thème Atlas, à partir du thème intégré `base` pour les manques. */
+export function vsThemeToAtlas(theme: VsTheme, contribution: Pick<ThemeContribution, "id" | "label" | "dark">, base: ColorTheme): ColorTheme {
+  const c = theme.colors ?? {};
+  const pick = (...keys: string[]) => keys.map((k) => c[k]).find((v) => typeof v === "string" && v.length > 0);
+  const syntax = { ...base.syntax };
+  for (const key of Object.keys(SCOPES) as (keyof ColorTheme["syntax"])[]) {
+    const color = SCOPES[key].map((s) => scopeColor(theme, s)).find(Boolean);
+    if (color) syntax[key] = color;
+  }
+  const editorFg = pick("editor.foreground", "foreground");
+  if (editorFg && !SCOPES.variable.some((s) => scopeColor(theme, s))) syntax.variable = editorFg;
+  return {
+    id: contribution.id,
+    name: contribution.label,
+    dark: contribution.dark,
+    ui: {
+      bg: pick("editor.background") ?? base.ui.bg,
+      bgAlt: pick("sideBar.background", "activityBar.background", "panel.background") ?? base.ui.bgAlt,
+      bgHover: pick("list.hoverBackground", "editor.lineHighlightBackground") ?? base.ui.bgHover,
+      border: pick("panel.border", "sideBar.border", "editorGroup.border", "contrastBorder") ?? base.ui.border,
+      fg: pick("sideBar.foreground", "foreground", "editor.foreground") ?? base.ui.fg,
+      fgStrong: editorFg ?? base.ui.fgStrong,
+      accent: pick("focusBorder", "button.background", "activityBarBadge.background", "textLink.foreground") ?? base.ui.accent,
+      ok: pick("gitDecoration.addedResourceForeground", "terminal.ansiGreen") ?? base.ui.ok,
+      err: pick("errorForeground", "editorError.foreground", "terminal.ansiRed") ?? base.ui.err,
+      warn: pick("editorWarning.foreground", "terminal.ansiYellow") ?? base.ui.warn,
+    },
+    editor: {
+      selection: pick("editor.selectionBackground") ?? base.editor.selection,
+      activeLine: pick("editor.lineHighlightBackground") ?? base.editor.activeLine,
+      cursor: pick("editorCursor.foreground") ?? base.editor.cursor,
+    },
+    syntax,
+  };
+}
+
+/** Thème au format Atlas (`ui`, `editor`, `syntax`), complété par `base`. */
+export function atlasTheme(raw: Record<string, any>, contribution: Pick<ThemeContribution, "id" | "label" | "dark">, base: ColorTheme): ColorTheme {
+  const part = <T extends object>(v: unknown, fallback: T): T => {
+    const out = { ...fallback } as Record<string, string>;
+    if (v && typeof v === "object") for (const [k, color] of Object.entries(v)) if (k in out && typeof color === "string") out[k] = color;
+    return out as T;
+  };
+  return {
+    id: contribution.id,
+    name: contribution.label,
+    dark: contribution.dark,
+    ui: part(raw.ui, base.ui),
+    editor: part(raw.editor, base.editor),
+    syntax: part(raw.syntax, base.syntax),
+  };
+}
+
+/** Le fichier de thème est-il au format Atlas plutôt que VS Code ? */
+export const isAtlasTheme = (raw: unknown): raw is Record<string, any> =>
+  !!raw && typeof raw === "object" && ("syntax" in raw || "ui" in raw) && !("tokenColors" in raw);

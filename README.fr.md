@@ -168,6 +168,7 @@ cargo test --workspace      # tests du cœur Rust
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | installation, commandes, où mettre quoi, tests unitaires et de bout en bout, CI, conventions, dépannage |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | vue d'ensemble, carte du code Rust et de l'interface, données, processus enfants, intégration de Claude Code, sécurité |
 | [docs/RELEASING.md](docs/RELEASING.md) | publier une version, workflow de release, secrets, mises à jour automatiques, signature |
+| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | format des paquets d'extension (`.atlasx`), import des `.vsix` de VS Code |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | grandes étapes du projet |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | backlog détaillé, priorités et état d'avancement |
 

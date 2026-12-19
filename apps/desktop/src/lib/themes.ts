@@ -1,5 +1,6 @@
 // Thèmes de couleur : une palette par thème, appliquée à l'interface (variables CSS),
 // à l'éditeur et au terminal. Données seules : le rendu est dans theme.ts.
+import { createSignal } from "solid-js";
 
 export interface ColorTheme {
   id: string;
@@ -125,8 +126,40 @@ export const THEMES: ColorTheme[] = [
 /** « system » suit le mode clair / sombre de Windows, avec les thèmes préférés de chaque mode. */
 export const SYSTEM_THEME = "system";
 
-export const themeById = (id: string): ColorTheme => THEMES.find((t) => t.id === id) ?? THEMES[0];
-export const isThemeId = (id: unknown): id is string => typeof id === "string" && (id === SYSTEM_THEME || THEMES.some((t) => t.id === id));
+// Thèmes apportés par les extensions (identifiants « ext:<extension>/<thème> »), chargés après le
+// démarrage. Le dernier appliqué est gardé en cache pour s'afficher dès le lancement suivant.
+const CACHE_KEY = "atlas.extensionTheme";
+const cached = (): ColorTheme[] => {
+  try {
+    const t = JSON.parse(globalThis.localStorage?.getItem(CACHE_KEY) ?? "null");
+    return t && typeof t.id === "string" && t.ui && t.syntax && t.editor ? [t] : [];
+  } catch {
+    return [];
+  }
+};
+const [extensionThemes, setExtensionThemesSignal] = createSignal<ColorTheme[]>(cached());
+
+export function setExtensionThemes(themes: ColorTheme[]) {
+  setExtensionThemesSignal(themes);
+}
+/** Garde le thème d'extension appliqué pour le prochain démarrage (aucun si `theme` est intégré). */
+export function rememberExtensionTheme(theme: ColorTheme) {
+  try {
+    if (isExtensionTheme(theme.id)) globalThis.localStorage?.setItem(CACHE_KEY, JSON.stringify(theme));
+    else globalThis.localStorage?.removeItem(CACHE_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+export const isExtensionTheme = (id: string) => id.startsWith("ext:");
+/** Thèmes intégrés puis thèmes des extensions activées. */
+export const allThemes = (): ColorTheme[] => [...THEMES, ...extensionThemes()];
+export const findTheme = (id: string): ColorTheme | undefined => allThemes().find((t) => t.id === id);
+export const themeById = (id: string): ColorTheme => findTheme(id) ?? THEMES[0];
+/** Un thème d'extension pas encore chargé reste valide : il s'appliquera quand l'extension sera lue. */
+export const isThemeId = (id: unknown): id is string =>
+  typeof id === "string" && (id === SYSTEM_THEME || isExtensionTheme(id) || THEMES.some((t) => t.id === id));
 
 /** Thème effectif d'un réglage, `system` résolu selon le mode du système. */
 export function resolveTheme(id: string, systemDark: boolean, preferredDark: string, preferredLight: string): ColorTheme {

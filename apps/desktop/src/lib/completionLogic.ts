@@ -106,6 +106,7 @@ export const SNIPPET_LANGUAGES: Record<string, string> = {
   py: "python", php: "php", rs: "rust", go: "go", html: "html", htm: "html", vue: "vue",
   svelte: "svelte", css: "css", scss: "scss", less: "less", json: "json", jsonc: "jsonc",
   md: "markdown", sql: "sql", sh: "shellscript", yml: "yaml", yaml: "yaml", xml: "xml",
+  java: "java", kt: "kotlin", kts: "kotlin", c: "c", h: "c", cpp: "cpp", cc: "cpp", hpp: "cpp", rb: "ruby",
 };
 
 /** `{ "Nom": { prefix, body, description } }` ; `prefix` et `body` peuvent être des tableaux. */

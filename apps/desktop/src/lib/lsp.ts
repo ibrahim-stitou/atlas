@@ -164,7 +164,13 @@ function allSpecs(): ServerSpec[] {
     install: `commande « ${s.command} » déclarée dans settings.json (lsp.servers)`,
     manual: true,
   }));
-  return [...user, ...SERVERS];
+  return [...user, ...extensionServers, ...SERVERS];
+}
+
+/** Serveurs déclarés par les extensions : après ceux de settings.json, avant le catalogue. */
+let extensionServers: ServerSpec[] = [];
+export function setExtensionServers(servers: Array<Pick<ServerSpec, "name" | "commands" | "args" | "languages" | "install">>) {
+  extensionServers = servers.map((s) => ({ ...s, manual: true }));
 }
 
 /** Sources de bibliothèques du cache : lues sans serveur (elles ne sont pas dans le projet). */

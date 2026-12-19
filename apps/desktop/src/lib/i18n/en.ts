@@ -138,6 +138,9 @@ export const en: Record<string, string> = {
   "lancer le projet": "run project",
   "arrêter le projet": "stop project",
   "choisir la configuration…": "select configuration…",
+  "installer depuis un fichier (.atlasx, .vsix)…": "install from file (.atlasx, .vsix)…",
+  "gérer les extensions installées…": "manage installed extensions…",
+  "nouveau projet Spring Boot…": "new Spring Boot project…",
   "actions de code / correctifs rapides": "code actions / quick fixes",
   "agrandir le texte": "increase text size",
   "aller au symbole dans le fichier": "go to symbol in file",
@@ -199,6 +202,8 @@ export const en: Record<string, string> = {
   "Chemin de out/phpDebug.js de l'extension PHP Debug. Vide : recherche dans les extensions de VS Code, Cursor et VSCodium.":
     "Path to out/phpDebug.js from the PHP Debug extension. Empty: searched in VS Code, Cursor and VSCodium extensions.",
   "Serveurs supplémentaires": "Additional servers",
+  "Extensions désactivées": "Disabled extensions",
+  "Extensions installées mais non chargées. Se gère avec la commande « Extensions : gérer les extensions installées… ».": "Installed extensions that are not loaded. Managed with the “Extensions: Manage Installed Extensions…” command.",
   "Shell par défaut": "Default shell",
   "Shell à lancer": "Shell to launch",
   "Afficher les espaces": "Render whitespace",

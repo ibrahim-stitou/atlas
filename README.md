@@ -168,6 +168,7 @@ cargo test --workspace      # run Rust core tests
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | setup, commands, where things go, unit and end-to-end tests, CI, conventions, troubleshooting |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | overview, map of the Rust and UI code, data, child processes, Claude Code integration, security |
 | [docs/RELEASING.md](docs/RELEASING.md) | publishing a release, release workflow, secrets, automatic updates, signing |
+| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | extension package format (`.atlasx`), VS Code `.vsix` import |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | major project milestones |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | detailed backlog, priorities, and progress |
 

@@ -255,6 +255,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Serveurs ajoutés ou remplaçant ceux du catalogue (commande, arguments, extensions). Se modifie dans settings.json.",
     control: { type: "json" },
   },
+  {
+    key: "extensions.disabled",
+    category: "languages",
+    label: "Extensions désactivées",
+    description: "Extensions installées mais non chargées. Se gère avec la commande « Extensions : gérer les extensions installées… ».",
+    control: { type: "json" },
+  },
   // Claude
   {
     key: "editor.inlineSuggest",

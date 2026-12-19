@@ -9,6 +9,15 @@ import { norm } from "./paths";
 import { parseJsonc } from "./settings";
 import { docPath, editorHooks, openFile, setError } from "./workspace";
 
+/** Snippets apportés par les extensions, et langages qu'elles déclarent (extension de fichier → identifiant). */
+let extensionSnippets: Array<{ language: string; file: string }> = [];
+let extensionLanguageIds: Record<string, string> = {};
+export function setExtensionSnippets(snippets: typeof extensionSnippets, languageIds: Record<string, string>) {
+  extensionSnippets = snippets;
+  extensionLanguageIds = languageIds;
+  cache.clear();
+}
+
 /** Fichiers lus récemment : relus après quelques secondes (modifiés hors d'Atlas, créés depuis). */
 const cache = new Map<string, { at: number; snippets: Promise<UserSnippet[]> }>();
 const CACHE_MS = 5000;
@@ -49,6 +58,9 @@ async function snippetSource(ctx: CompletionContext): Promise<CompletionResult |
   const files = [dir + sep(dir) + "global.json"];
   const own = await snippetFile(path);
   if (own) files.push(own);
+  const ext = extensionOf(path);
+  const language = SNIPPET_LANGUAGES[ext] ?? extensionLanguageIds[ext];
+  for (const s of extensionSnippets) if (s.language === language) files.push(s.file);
   const all = (await Promise.all(files.map(load))).flat();
   if (!all.length || ctx.aborted) return null;
   return {

@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { atlasTheme, isAtlasTheme, mergeVsThemes, parseManifest, safeRelative, satisfies, scopeColor, vsThemeToAtlas } from "./extensionsLogic";
+import { THEMES } from "./themes";
+
+describe("manifestes d'extension", () => {
+  it("lit un paquet Atlas", () => {
+    const m = parseManifest("acme.night", "atlas", {
+      name: "night",
+      publisher: "acme",
+      displayName: "Nuit",
+      version: "1.2.0",
+      engines: { atlas: ">=0.5.0" },
+      contributes: {
+        themes: [{ label: "Nuit bleue", dark: true, path: "themes/nuit.json" }],
+        snippets: [{ language: "php", path: "./snippets/php.json" }],
+        languages: [{ id: "blade", extensions: [".blade.php", ".blade"], aliases: ["Blade"], grammar: "html" }],
+        languageServers: [{ name: "Blade LS", command: "blade-ls", args: ["--stdio"], languages: { ".blade": "blade" } }],
+      },
+    });
+    expect(m.displayName).toBe("Nuit");
+    expect(m.engine).toBe(">=0.5.0");
+    expect(m.themes).toEqual([{ id: "ext:acme.night/nuit-bleue", label: "Nuit bleue", dark: true, path: "themes/nuit.json" }]);
+    expect(m.snippets).toEqual([{ language: "php", path: "snippets/php.json" }]);
+    expect(m.languages[0]).toEqual({ id: "blade", extensions: ["blade"], name: "Blade", grammar: "html" });
+    expect(m.servers[0]).toMatchObject({ name: "Blade LS", commands: ["blade-ls"], args: ["--stdio"], languages: { blade: "blade" } });
+    expect(m.unsupported).toEqual([]);
+  });
+
+  it("lit un paquet VS Code et signale ce qu'Atlas ne sait pas encore faire", () => {
+    const m = parseManifest("dracula-theme.theme-dracula", "vsix", {
+      name: "theme-dracula",
+      publisher: "dracula-theme",
+      main: "./index.js",
+      engines: { vscode: "^1.13.0" },
+      contributes: {
+        themes: [
+          { label: "Dracula", uiTheme: "vs-dark", path: "./theme/dracula.json" },
+          { label: "Alucard", uiTheme: "vs", path: "./theme/alucard.json" },
+        ],
+        grammars: [{ language: "x", path: "./x.tmLanguage.json" }],
+        commands: [{ command: "dracula.hello" }],
+      },
+    });
+    expect(m.engine).toBeUndefined();
+    expect(m.themes.map((t) => [t.label, t.dark])).toEqual([
+      ["Dracula", true],
+      ["Alucard", false],
+    ]);
+    expect(m.unsupported).toEqual(["grammaires TextMate", "commandes", "code de l'extension"]);
+  });
+
+  it("refuse les chemins qui sortent de l'extension", () => {
+    expect(safeRelative("../../etc/passwd")).toBeNull();
+    expect(safeRelative("/etc/passwd")).toBeNull();
+    expect(safeRelative("C:\\Windows\\x")).toBeNull();
+    expect(safeRelative("themes\\a.json")).toBe("themes/a.json");
+    const m = parseManifest("a.b", "atlas", { contributes: { themes: [{ label: "X", path: "../x.json" }] } });
+    expect(m.themes).toEqual([]);
+  });
+
+  it("vérifie la version d'Atlas demandée", () => {
+    expect(satisfies("0.4.0", undefined)).toBe(true);
+    expect(satisfies("0.4.0", ">=0.5.0")).toBe(false);
+    expect(satisfies("0.5.1", ">=0.5.0")).toBe(true);
+    expect(satisfies("0.5.3", "^0.5.0")).toBe(true);
+    expect(satisfies("0.6.0", "^0.5.0")).toBe(false);
+    expect(satisfies("1.9.0", "^1.2.0")).toBe(true);
+    expect(satisfies("2.0.0", "^1.2.0")).toBe(false);
+  });
+});
+
+describe("thèmes VS Code", () => {
+  const vs = {
+    type: "dark",
+    colors: {
+      "editor.background": "#282a36",
+      "editor.foreground": "#f8f8f2",
+      "sideBar.background": "#21222c",
+      focusBorder: "#6272a4",
+      "editor.selectionBackground": "#44475a",
+    },
+    tokenColors: [
+      { scope: "comment", settings: { foreground: "#6272a4" } },
+      { scope: ["keyword", "storage.type"], settings: { foreground: "#ff79c6" } },
+      { scope: "string", settings: { foreground: "#f1fa8c" } },
+      { scope: "entity.name.function, support.function", settings: { foreground: "#50fa7b" } },
+      { scope: "meta.tag string", settings: { foreground: "#000000" } },
+      { scope: "keyword.operator", settings: { foreground: "#ff0000" } },
+    ],
+  };
+
+  it("choisit la règle la plus précise", () => {
+    expect(scopeColor(vs, "keyword.control")).toBe("#ff79c6");
+    expect(scopeColor(vs, "keyword.operator")).toBe("#ff0000");
+    expect(scopeColor(vs, "string.quoted")).toBe("#f1fa8c");
+    expect(scopeColor(vs, "support.function")).toBe("#50fa7b");
+    expect(scopeColor(vs, "constant.numeric")).toBeUndefined();
+  });
+
+  it("convertit les couleurs de l'interface et de la syntaxe", () => {
+    const t = vsThemeToAtlas(vs, { id: "ext:d/dracula", label: "Dracula", dark: true }, THEMES[0]);
+    expect(t.ui.bg).toBe("#282a36");
+    expect(t.ui.bgAlt).toBe("#21222c");
+    expect(t.ui.accent).toBe("#6272a4");
+    expect(t.editor.selection).toBe("#44475a");
+    expect(t.syntax.keyword).toBe("#ff79c6");
+    expect(t.syntax.func).toBe("#50fa7b");
+    expect(t.syntax.type).toBe("#ff79c6"); // storage.type
+    expect(t.syntax.variable).toBe("#f8f8f2"); // pas de règle : couleur du texte
+    expect(t.syntax.number).toBe(THEMES[0].syntax.number); // manque : thème de base
+  });
+
+  it("applique le thème inclus avant le thème lui-même", () => {
+    const merged = mergeVsThemes({ colors: { a: "1", b: "1" }, tokenColors: [{ scope: "x", settings: { foreground: "#111" } }] }, { colors: { b: "2" }, tokenColors: [{ scope: "x", settings: { foreground: "#222" } }] });
+    expect(merged.colors).toEqual({ a: "1", b: "2" });
+    expect(scopeColor(merged, "x")).toBe("#222");
+  });
+
+  it("lit aussi un thème au format Atlas", () => {
+    const raw = { ui: { bg: "#000000", nope: "#fff" }, syntax: { keyword: "#ff0000" } };
+    expect(isAtlasTheme(raw)).toBe(true);
+    expect(isAtlasTheme(vs)).toBe(false);
+    const t = atlasTheme(raw, { id: "ext:a/b", label: "B", dark: true }, THEMES[0]);
+    expect(t.ui.bg).toBe("#000000");
+    expect(t.ui.fg).toBe(THEMES[0].ui.fg);
+    expect("nope" in t.ui).toBe(false);
+    expect(t.syntax.keyword).toBe("#ff0000");
+  });
+});
