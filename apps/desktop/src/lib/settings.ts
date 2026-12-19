@@ -23,6 +23,8 @@ export interface Settings {
   "extensions.disabled": string[];
   /** Par projet (`projectKey`) : extensions activées ou désactivées là seulement. */
   "extensions.projects": Record<string, { enabled?: string[]; disabled?: string[] }>;
+  /** Droits accordés aux extensions avec code, par identifiant. */
+  "extensions.granted": Record<string, string[]>;
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
   "editor.lineNumbers": boolean;
@@ -128,6 +130,7 @@ export const DEFAULTS: Settings = {
   "workbench.statusBar.hidden": [],
   "extensions.disabled": [],
   "extensions.projects": {},
+  "extensions.granted": {},
   "editor.tabSize": 2,
   "editor.wordWrap": false,
   "editor.lineNumbers": true,
@@ -304,6 +307,14 @@ export function sanitize(raw: unknown): Settings {
   if (rawProjects && typeof rawProjects === "object" && !Array.isArray(rawProjects))
     for (const [k, v] of Object.entries(rawProjects)) if (v && typeof v === "object") projects[k] = { enabled: ids((v as any).enabled), disabled: ids((v as any).disabled) };
   out["extensions.projects"] = projects;
+  const granted: Settings["extensions.granted"] = {};
+  const rawGranted = out["extensions.granted"] as unknown;
+  if (rawGranted && typeof rawGranted === "object" && !Array.isArray(rawGranted))
+    for (const [k, v] of Object.entries(rawGranted)) {
+      const list = ids(v);
+      if (list) granted[k] = list;
+    }
+  out["extensions.granted"] = granted;
   out["workbench.statusBar.hidden"] = Array.isArray(out["workbench.statusBar.hidden"])
     ? out["workbench.statusBar.hidden"].filter((id): id is string => typeof id === "string")
     : [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activation, atlasTheme, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { activation, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -398,5 +398,38 @@ describe("extensions avec code", () => {
     expect(v.main).toBeUndefined();
     expect(v.commands).toEqual([]);
     expect(v.unsupported).toEqual(["commandes", "code de l'extension"]);
+  });
+});
+
+describe("activation et droits des extensions avec code", () => {
+  it("lit les événements d'activation et ignore les autres", () => {
+    expect(parseActivationEvents(["onStartupFinished", "*", "onLanguage:php", "workspaceContains:**/pom.xml", "workspaceContains:src/*.ts", "onCommand:x.y", "onDebug", 3])).toEqual([
+      { kind: "startup" },
+      { kind: "startup" },
+      { kind: "language", id: "php" },
+      { kind: "workspaceContains", name: "pom.xml" },
+    ]);
+  });
+
+  it("décide quand activer", () => {
+    const events = parseActivationEvents(["onLanguage:java", "workspaceContains:pom.xml"]);
+    expect(shouldActivate(events, {})).toBe(false);
+    expect(shouldActivate(events, { language: "Java" })).toBe(true);
+    expect(shouldActivate(events, { rootNames: ["src", "POM.xml"] })).toBe(true);
+    expect(shouldActivate(parseActivationEvents(["onStartupFinished"]), {})).toBe(true);
+    expect(languageIdOf("C:\\p\\App.java")).toBe("java");
+    expect(languageIdOf("/p/x.blade", { blade: "blade" })).toBe("blade");
+    expect(languageIdOf("/p/x.inconnu")).toBeUndefined();
+  });
+
+  it("lit les droits demandés, et ceux qui restent à accorder", () => {
+    const m = parseManifest("a.b", "atlas", { main: "a.wasm", permissions: ["workspace:read", "net:api.github.com", "NET:api.github.com", "net:localhost", "process:git", "root", "secrets"] });
+    expect(m.permissions).toEqual(["workspace:read", "net:api.github.com", "process:git", "secrets"]);
+    expect(m.unsupported).toEqual(["droits inconnus"]);
+    expect(parseManifest("a.b", "atlas", { permissions: ["secrets"] }).permissions).toEqual([]);
+    expect(missingPermissions(m.permissions, undefined)).toEqual(m.permissions);
+    expect(missingPermissions(m.permissions, ["workspace:read", "secrets"])).toEqual(["net:api.github.com", "process:git"]);
+    expect(missingPermissions([], [])).toEqual([]);
+    expect(m.permissions.map(describePermission)).toEqual(["lire les fichiers du projet", "joindre api.github.com", "lancer le programme git", "conserver des secrets (jetons)"]);
   });
 });

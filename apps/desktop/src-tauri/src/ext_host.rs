@@ -40,29 +40,130 @@ pub struct ExtHost {
     running: Mutex<Option<Running>>,
 }
 
-/// Exécutable de l'hôte : `ATLAS_EXT_HOST`, sinon à côté d'Atlas.
-fn host_binary() -> CmdResult<PathBuf> {
-    if let Some(path) = std::env::var_os("ATLAS_EXT_HOST") {
-        return Ok(path.into());
-    }
-    let name = if cfg!(windows) {
-        "atlas-ext-host.exe"
+const NAME: &str = if cfg!(windows) {
+    "atlas-ext-host.exe"
+} else {
+    "atlas-ext-host"
+};
+
+/// Binaires de l'hôte publiés avec chaque version d'Atlas, signés avec la clé des mises à jour.
+const RELEASES: &str = "https://github.com/ibrahim-stitou/atlas-releases/releases/download";
+
+/// Nom du binaire publié pour cette plateforme.
+fn asset() -> Option<&'static str> {
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        Some("atlas-ext-host-x86_64-pc-windows-msvc.exe")
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some("atlas-ext-host-aarch64-apple-darwin")
+    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        Some("atlas-ext-host-x86_64-apple-darwin")
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some("atlas-ext-host-x86_64-unknown-linux-gnu")
     } else {
-        "atlas-ext-host"
-    };
-    let exe = std::env::current_exe().map_err(err)?;
-    let path = exe.parent().map(|d| d.join(name)).unwrap_or_default();
-    if path.is_file() {
-        Ok(path)
-    } else {
-        Err(format!(
-            "moteur des extensions avec code absent ({name}) : il n'est pas encore fourni avec Atlas"
-        ))
+        None
     }
 }
 
+/// Vérifie la signature minisign `signature` (base64, format `tauri signer`) de `data` avec la clé
+/// publique `pubkey` (base64, format de `tauri.conf.json`).
+pub fn verify_signature(pubkey: &str, data: &[u8], signature: &str) -> Result<(), String> {
+    use base64::Engine as _;
+    let text = |b64: &str| {
+        base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+    };
+    let key = text(pubkey)
+        .and_then(|t| minisign_verify::PublicKey::decode(&t).ok())
+        .ok_or("clé publique illisible")?;
+    let sig = text(signature)
+        .and_then(|t| minisign_verify::Signature::decode(&t).ok())
+        .ok_or("signature illisible")?;
+    key.verify(data, &sig, false)
+        .map_err(|_| "signature invalide : moteur refusé".to_string())
+}
+
+/// Dossier du moteur téléchargé pour cette version d'Atlas.
+fn download_dir(app: &AppHandle) -> CmdResult<PathBuf> {
+    Ok(crate::fs::app_data_dir()?
+        .join("ext-host")
+        .join(app.package_info().version.to_string()))
+}
+
+/// Télécharge le moteur publié avec cette version d'Atlas, vérifie sa signature, puis l'installe
+/// (une seule fois par version ; les versions précédentes sont retirées).
+fn download(app: &AppHandle, dest: &std::path::Path) -> CmdResult<()> {
+    let asset = asset().ok_or("moteur des extensions non disponible pour cette plateforme")?;
+    let pubkey = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|u| u.get("pubkey"))
+        .and_then(Value::as_str)
+        .ok_or("clé de vérification absente")?
+        .to_string();
+    let version = app.package_info().version.to_string();
+    let url = format!("{RELEASES}/v{version}/{asset}");
+    let _ = app.emit(
+        "ext-host://message",
+        json!({ "method": "downloading", "params": { "version": version } }),
+    );
+    let dir = dest.parent().ok_or("dossier invalide")?;
+    std::fs::create_dir_all(dir).map_err(err)?;
+    let tmp = dir.join(format!("{NAME}.part"));
+    let site = "github.com";
+    crate::spring::curl_site(
+        &["--max-time", "900", "-o", &tmp.to_string_lossy(), &url],
+        site,
+    )?;
+    let signature = crate::spring::curl_site(&[&format!("{url}.sig")], site)?;
+    let data = std::fs::read(&tmp).map_err(err)?;
+    if let Err(e) = verify_signature(&pubkey, &data, &String::from_utf8_lossy(&signature.stdout)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("moteur des extensions : {e}"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).map_err(err)?;
+    }
+    std::fs::rename(&tmp, dest).map_err(err)?;
+    // Les moteurs des versions précédentes ne servent plus.
+    if let Some(root) = dir.parent()
+        && let Ok(entries) = std::fs::read_dir(root)
+    {
+        for entry in entries.flatten() {
+            if entry.path() != dir {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Exécutable de l'hôte : `ATLAS_EXT_HOST`, à côté d'Atlas (développement), sinon celui téléchargé
+/// pour cette version, téléchargé au premier besoin.
+fn host_binary(app: &AppHandle) -> CmdResult<PathBuf> {
+    if let Some(path) = std::env::var_os("ATLAS_EXT_HOST") {
+        return Ok(path.into());
+    }
+    let exe = std::env::current_exe().map_err(err)?;
+    if let Some(path) = exe.parent().map(|d| d.join(NAME))
+        && path.is_file()
+    {
+        return Ok(path);
+    }
+    let path = download_dir(app)?.join(NAME);
+    if !path.is_file() {
+        download(app, &path)?;
+    }
+    Ok(path)
+}
+
 fn spawn(app: &AppHandle) -> CmdResult<Running> {
-    let mut cmd = Command::new(host_binary()?);
+    let mut cmd = Command::new(host_binary(app)?);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
@@ -178,6 +279,19 @@ pub async fn extension_run_command(
     .await?
 }
 
+/// Charge et active l'extension (`activationEvents` réalisé).
+#[tauri::command]
+pub async fn extension_activate(app: AppHandle, extension: String, main: String) -> CmdResult<()> {
+    let path = crate::extensions::component_path(&extension, &main)?;
+    blocking(move || {
+        let params = json!({ "extension": extension, "path": path });
+        app.state::<ExtHost>()
+            .request(&app, "load", params)
+            .map(|_| ())
+    })
+    .await?
+}
+
 /// Oublie l'instance chargée d'une extension (mise à jour, désinstallation, désactivation).
 #[tauri::command]
 pub async fn extension_host_unload(app: AppHandle, extension: String) -> CmdResult<()> {
@@ -191,4 +305,27 @@ pub async fn extension_host_unload(app: AppHandle, extension: String) -> CmdResu
             .map(|_| ())
     })
     .await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::verify_signature;
+
+    // Clé et signature de test (`tauri signer`), jetables.
+    const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0RDE5RDVFRENBMTk4NEUKUldST21LSGNYcDNSQksyOTNOVmhCSGJKcEVQMmRpbm9pQXlySStGWE5yNnZuOVFGNTZocHVkVmUK";
+    const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVST21LSGNYcDNSQlBma201cFJkM3V0SjJCakFnWUtBV3VPc3NybDk1bC9QODh1djV6eHk2aFRneUFxRk9kRjVrYmtiMU1Vc3pwZ1JCb3hpMFhvekdpMWVVN0MvMGFBeWcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Njk1NjUxCWZpbGU6ZGF0YS5iaW4Ka2NIc3N5ZHZWYjByZUFlS2J0bjdVcTVhMkx1SERLeFJYMU1ibDlOeitJeUpzeU5EQ2dKUlVHRU5PMVNKY25XeE5FKzFRSnV3dVVXR0xYY2RzdUxFQXc9PQo=";
+
+    #[test]
+    fn signature_du_moteur() {
+        assert!(verify_signature(PUBKEY, b"atlas-ext-host test\n", SIGNATURE).is_ok());
+        let e = verify_signature(PUBKEY, b"atlas-ext-host modifie\n", SIGNATURE).unwrap_err();
+        assert!(e.contains("signature invalide"), "{e}");
+        assert!(verify_signature(PUBKEY, b"x", "pas du base64").is_err());
+        assert!(verify_signature("", b"x", SIGNATURE).is_err());
+        // Clé d'Atlas (tauri.conf.json) : la signature de test ne passe pas.
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let atlas = conf["plugins"]["updater"]["pubkey"].as_str().unwrap();
+        assert!(verify_signature(atlas, b"atlas-ext-host test\n", SIGNATURE).is_err());
+    }
 }

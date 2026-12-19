@@ -271,6 +271,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Extensions activées ou désactivées dans un projet seulement, par dossier. Se gère avec le bouton d'activation de la vue Extensions.",
     control: { type: "json" },
   },
+  {
+    key: "extensions.granted",
+    category: "extensions",
+    label: "Droits accordés aux extensions",
+    description: "Droits accordés à chaque extension avec code, à l'installation ou à l'activation. Retirer une extension de la liste lui fera redemander ses droits.",
+    control: { type: "json" },
+  },
   // Claude
   {
     key: "editor.inlineSuggest",

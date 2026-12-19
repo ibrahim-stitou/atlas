@@ -75,6 +75,9 @@ export interface CommandContribution {
   title: string;
 }
 
+/** Quand charger le composant d'une extension (ses commandes le chargent toujours). */
+export type ActivationEvent = { kind: "startup" } | { kind: "language"; id: string } | { kind: "workspaceContains"; name: string };
+
 export interface ExtensionManifest {
   id: string;
   kind: PackageKind;
@@ -96,6 +99,9 @@ export interface ExtensionManifest {
   main?: string;
   /** Commandes de la palette, exécutées par le composant. */
   commands: CommandContribution[];
+  activationEvents: ActivationEvent[];
+  /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
+  permissions: string[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
   unsupported: string[];
 }
@@ -220,6 +226,10 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     }
   }
 
+  const activationEvents = main ? parseActivationEvents(m.activationEvents) : [];
+  const permissions = main ? strings(m.permissions).filter((p) => PERMISSION.test(p)) : [];
+  if (main && strings(m.permissions).length > permissions.length) unsupported.push("droits inconnus");
+
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
     if (m.main || m.browser) unsupported.push("code de l'extension");
@@ -243,6 +253,8 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     settings,
     main,
     commands,
+    activationEvents,
+    permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],
   };
 }
@@ -553,6 +565,57 @@ export function parseIconTheme(raw: unknown, path: string): IconTheme {
     if (at) icons[id] = at;
   }
   return { icons, base: iconMap(r), light: r.light ? iconMap(r.light) : undefined };
+}
+
+const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.-]+|secrets)$/;
+
+/** `onStartupFinished` (ou `*`), `onLanguage:<id>`, `workspaceContains:<nom>` ; `onCommand` est implicite. */
+export function parseActivationEvents(raw: unknown): ActivationEvent[] {
+  const out: ActivationEvent[] = [];
+  for (const e of strings(raw)) {
+    const colon = e.indexOf(":");
+    const kind = colon < 0 ? e : e.slice(0, colon);
+    const arg = colon < 0 ? "" : e.slice(colon + 1);
+    if (e === "*" || e === "onStartupFinished") out.push({ kind: "startup" });
+    else if (kind === "onLanguage" && /^[\w.+-]+$/.test(arg)) out.push({ kind: "language", id: arg });
+    else if (kind === "workspaceContains") {
+      // Cherché à la racine du projet : `**/pom.xml` vaut `pom.xml`.
+      const name = arg.replace(/^\*\*\//, "");
+      if (name && !/[\\/*?[]/.test(name)) out.push({ kind: "workspaceContains", name });
+    }
+  }
+  return out;
+}
+
+/** Libellé d'un droit, pour la demande d'autorisation. */
+export function describePermission(p: string): string {
+  if (p === "workspace:read") return "lire les fichiers du projet";
+  if (p === "workspace:write") return "modifier les fichiers du projet";
+  if (p === "secrets") return "conserver des secrets (jetons)";
+  if (p.startsWith("net:")) return `joindre ${p.slice(4)}`;
+  if (p.startsWith("process:")) return `lancer le programme ${p.slice(8)}`;
+  return p;
+}
+
+/** Droits demandés et pas encore accordés. */
+export const missingPermissions = (requested: string[], granted: string[] | undefined): string[] =>
+  granted ? requested.filter((p) => !granted.includes(p)) : requested;
+
+/** L'extension doit-elle être chargée, vu le projet (`rootNames` : noms à sa racine) et le fichier ouvert ? */
+export function shouldActivate(events: ActivationEvent[], ctx: { rootNames?: string[]; language?: string }): boolean {
+  return events.some(
+    (e) =>
+      e.kind === "startup" ||
+      (e.kind === "language" && !!ctx.language && e.id.toLowerCase() === ctx.language.toLowerCase()) ||
+      (e.kind === "workspaceContains" && !!ctx.rootNames?.some((n) => n.toLowerCase() === e.name.toLowerCase())),
+  );
+}
+
+/** Identifiant de langage VS Code du fichier : langages des extensions (`extensions` : extension → id), puis courants. */
+export function languageIdOf(path: string, extensions: Record<string, string> = {}): string | undefined {
+  const name = path.replace(/^.*[\\/]/, "").toLowerCase();
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : name;
+  return extensions[ext] ?? LANGUAGE_IDS[ext];
 }
 
 /** Identifiants de langage VS Code des extensions de fichier courantes (certains thèmes s'en servent). */

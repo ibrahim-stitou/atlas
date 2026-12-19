@@ -135,6 +135,31 @@ jobs:
           # Windows : mise à jour par l'installeur NSIS (installation par utilisateur).
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+      # Moteur des extensions avec code : téléchargé par Atlas à la demande (pas dans l'installeur),
+      # signé avec la clé des mises à jour ; Atlas refuse un binaire dont la signature ne correspond pas.
+      - name: Moteur des extensions (atlas-ext-host)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          ID: ${{ needs.create-release.outputs.release_id }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          case "$RUNNER_OS" in
+            Windows) targets="x86_64-pc-windows-msvc"; ext=".exe" ;;
+            macOS) targets="aarch64-apple-darwin x86_64-apple-darwin"; ext="" ;;
+            *) targets="x86_64-unknown-linux-gnu"; ext="" ;;
+          esac
+          tag=$(gh api "repos/$RELEASES_REPO/releases/$ID" --jq .tag_name)
+          mkdir -p ext-host
+          root=$(pwd -W 2>/dev/null || pwd)
+          for t in $targets; do
+            cargo build -p atlas-ext-host --release --target "$t"
+            asset="ext-host/atlas-ext-host-$t$ext"
+            cp "target/$t/release/atlas-ext-host$ext" "$asset"
+            pnpm --filter @atlas/desktop tauri signer sign "$root/$asset"
+            gh release upload "$tag" "$asset" "$asset.sig" --repo "$RELEASES_REPO" --clobber
+          done
 
   publish:
     needs: [create-release, build]

@@ -12,6 +12,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Vérification du moteur des extensions téléchargé (déjà utilisées par les mises à jour).
+minisign-verify = "0.3"
+base64 = "0.23"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"

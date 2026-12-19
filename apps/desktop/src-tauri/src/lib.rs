@@ -180,6 +180,7 @@ pub fn run() {
             extensions::extension_install_open_vsx,
             extensions::extension_open_vsx_search,
             ext_host::extension_run_command,
+            ext_host::extension_activate,
             ext_host::extension_host_unload,
             lsp::java_debug_install,
             lsp::lsp_start,

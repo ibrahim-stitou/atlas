@@ -67,6 +67,7 @@ impl window::Host for State {
 struct Loaded {
     store: Store<State>,
     bindings: Extension,
+    last_used: std::time::Instant,
 }
 
 pub struct Host {
@@ -131,8 +132,14 @@ impl Host {
             .call_activate(&mut store)
             .map_err(|e| anyhow!("{extension} : activation interrompue : {}", describe(&e)))?
             .map_err(|e| anyhow!("{extension} : activation refusée : {e}"))?;
-        self.loaded
-            .insert(extension.to_string(), Loaded { store, bindings });
+        self.loaded.insert(
+            extension.to_string(),
+            Loaded {
+                store,
+                bindings,
+                last_used: std::time::Instant::now(),
+            },
+        );
         Ok(())
     }
 
@@ -147,6 +154,7 @@ impl Host {
     ) -> anyhow::Result<String> {
         self.load(extension, path)?;
         let loaded = self.loaded.get_mut(extension).expect("chargée juste avant");
+        loaded.last_used = std::time::Instant::now();
         loaded.store.set_epoch_deadline(CALL_TICKS);
         match loaded
             .bindings
@@ -162,6 +170,24 @@ impl Host {
 
     pub fn unload(&mut self, extension: &str) -> bool {
         self.loaded.remove(extension).is_some()
+    }
+
+    /// Décharge les extensions inutilisées depuis `idle` ; renvoie leurs identifiants.
+    pub fn unload_idle(&mut self, idle: Duration) -> Vec<String> {
+        let gone: Vec<String> = self
+            .loaded
+            .iter()
+            .filter(|(_, l)| l.last_used.elapsed() >= idle)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &gone {
+            self.loaded.remove(id);
+        }
+        gone
+    }
+
+    pub fn is_loaded(&self, extension: &str) -> bool {
+        self.loaded.contains_key(extension)
     }
 
     /// Traite une requête `{ id, method, params }` ; renvoie la réponse `{ id, result | error }`.
@@ -267,10 +293,15 @@ mod tests {
         let e = run(&mut host, "hello.memory").unwrap_err().to_string();
         assert!(e.contains("mémoire maximale"), "{e}");
 
+        assert!(!host.is_loaded("acme.hello"), "déchargée après un arrêt");
         // Rechargée après ces arrêts : l'extension marche de nouveau.
         assert_eq!(run(&mut host, "hello.greet").unwrap(), "\"ok\"");
         assert_eq!(seen.lock().unwrap().len(), 2);
         let e = run(&mut host, "hello.unknown").unwrap_err().to_string();
         assert!(e.contains("commande inconnue"), "{e}");
+
+        assert!(host.unload_idle(Duration::from_secs(600)).is_empty());
+        assert_eq!(host.unload_idle(Duration::ZERO), ["acme.hello"]);
+        assert!(!host.is_loaded("acme.hello"));
     }
 }

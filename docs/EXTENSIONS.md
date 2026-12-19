@@ -65,6 +65,8 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `languageServers` | Programme à lancer (cherché dans le PATH) pour ces extensions de fichier. Atlas demande l'autorisation à l'installation ; refuser installe l'extension désactivée. |
 | `configuration` | Paramètres, au format VS Code (un objet `{ title, properties }` ou une liste de tels objets). Ils s'affichent dans **Paramètres › Extensions**, groupés par `title`, et sont enregistrés dans `settings.json` comme ceux d'Atlas. Voir ci-dessous. |
 | `main`, `commands` | Code de l'extension : composant WebAssembly (`.wasm`) et commandes de la palette qu'il exécute (`command`, `title`, `category` facultative). Voir « Extensions avec code ». |
+| `activationEvents` | Quand charger le code sans attendre une commande : `onStartupFinished`, `onLanguage:<id>`, `workspaceContains:<nom>`. |
+| `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`. Accordés par l'utilisateur avant le premier chargement. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
 256 Mo.
@@ -123,8 +125,9 @@ cd examples/extensions/hello && cargo build --release --target wasm32-wasip2
 # paquet : atlas-extension.json + hello.wasm dans un zip renommé en .atlasx
 ```
 
-Pour l'instant l'hôte n'est pas fourni avec Atlas : `cargo build -p atlas-ext-host --release`, puis placer
-`atlas-ext-host` à côté de l'exécutable d'Atlas (ou le désigner par `ATLAS_EXT_HOST`). Conception et suite :
+L'hôte n'est pas dans l'installeur : Atlas le télécharge la première fois qu'une extension avec code en a
+besoin, et vérifie sa signature. En développement : `cargo build -p atlas-ext-host`, l'exécutable est
+alors à côté de celui d'Atlas (ou se désigne par `ATLAS_EXT_HOST`). Conception et suite :
 [EXTENSIONS-HOST.md](EXTENSIONS-HOST.md).
 
 ## Code

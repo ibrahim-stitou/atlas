@@ -339,10 +339,11 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 |---|---|---|
 | ✅ P1 | S | **Étude du moteur** : Wasmtime, wasmi et Web Worker mesurés (taille, démarrage, isolation), architecture, API et découpage dans [EXTENSIONS-HOST.md](EXTENSIONS-HOST.md) ; retenu : Wasmtime dans un processus séparé, Rust d'abord, pas d'hôte Node |
 | ✅ P1 | M | **Lot 1** : `atlas-ext-host` (composants WebAssembly, 64 Mo et 5 s par appel, isolé d'Atlas), API `window`, manifeste `main` et `contributes.commands` dans la palette, extension d'exemple en Rust |
+| ✅ P1 | M | **Lot 2** : hôte téléchargé à la demande et vérifié par signature, désactivation après 3 arrêts de suite, `activationEvents`, `permissions` accordés avant le premier chargement, déchargement après 10 minutes d'inactivité |
 | P1 | L | **Hôte WebAssembly** (Wasmtime, composants WASI) : extensions écrites en Rust, TypeScript (via Javy ou ComponentizeJS), Go… ; mémoire et temps CPU limités, plantage sans effet sur l'IDE |
 | P1 | L | **API Atlas versionnée** (WIT) : commandes, éditeur (sélection, décorations, actions de code), espace de travail (fichiers en lecture et écriture selon les droits), terminal, tâches, notifications, diagnostics, arbres et vues web dans un panneau isolé (iframe sandbox) |
-| P1 | M | **Droits déclarés et accordés** : système de fichiers (projet, lecture seule), réseau (domaines listés), processus, secrets ; demande à l'installation, révocable, journal des accès |
-| P1 | M | Activation paresseuse (`onLanguage`, `onCommand`, `workspaceContains`) et arrêt des extensions inactives |
+| P1 | M | **Droits déclarés et accordés** : système de fichiers (projet, lecture seule), réseau (domaines listés), processus, secrets ; demande à l'installation, révocable, journal des accès (demande et accord faits au lot 2 ; application aux API et journal aux lots 3 et 4) |
+| ✅ P1 | M | Activation paresseuse (`onLanguage`, `onCommand`, `workspaceContains`) et arrêt des extensions inactives (lot 2) |
 | P2 | M | Profileur d'extensions : temps d'activation, mémoire, appels lents, désactivation proposée |
 | P2 | L | Étude : hôte Node optionnel pour exécuter une partie des extensions VS Code (API `vscode` partielle), à comparer au coût en légèreté et en sécurité |
 

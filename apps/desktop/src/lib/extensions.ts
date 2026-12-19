@@ -4,12 +4,12 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type Activation, activation, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type Activation, activation, describePermission, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
 import { extensionConfiguration, setExtensionSettings } from "./extensionSettings";
-import { setExtensionCommands, unloadExtension } from "./extensionHost";
+import { activateExtensions, setExtensionCommands, unloadExtension } from "./extensionHost";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
@@ -85,7 +85,12 @@ export async function loadExtensions() {
       /* manifeste illisible : extension sans contribution */
     }
     const manifest = parseManifest(item.id, item.kind, raw);
-    const blocked = satisfies(version, manifest.engine) ? undefined : `demande Atlas ${manifest.engine}`;
+    const granted = settings["extensions.granted"][item.id];
+    const blocked = !satisfies(version, manifest.engine)
+      ? `demande Atlas ${manifest.engine}`
+      : manifest.main && (!granted || missingPermissions(manifest.permissions, granted).length)
+        ? "droits non accordés"
+        : undefined;
     const state = activation(item.id, settings["extensions.disabled"], project);
     return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked };
   });
@@ -110,6 +115,27 @@ export async function loadExtensions() {
   // Import tardif : `commands` importe ce module.
   const { commands } = await import("./commands");
   setExtensionCommands(active, new Set(commands.map((c) => c.id)));
+  void activateExtensions(active);
+}
+
+/**
+ * Une extension avec code ne se charge qu'une fois ses droits accordés (aucun droit : le code tourne
+ * quand même isolé, l'utilisateur l'accepte une fois). Renvoie `false` si l'utilisateur refuse.
+ */
+async function askPermissions(ext: ExtensionManifest): Promise<boolean> {
+  if (!ext.main) return true;
+  const granted = settings["extensions.granted"][ext.id];
+  if (granted && !missingPermissions(ext.permissions, granted).length) return true;
+  const rights = ext.permissions.length
+    ? `et demande à : ${ext.permissions.map(describePermission).join(", ")}`
+    : "sans accès à vos fichiers, au réseau ni aux programmes";
+  const answer = await choose(`${ext.displayName} exécute du code isolé (WebAssembly) ${rights}`, [
+    { id: "allow", label: "Autoriser et activer", detail: ext.permissions.length ? "droits révocables dans Paramètres › Extensions" : undefined },
+    { id: "deny", label: "Ne pas activer" },
+  ]);
+  if (answer !== "allow") return false;
+  await updateSetting("extensions.granted", { ...settings["extensions.granted"], [ext.id]: ext.permissions });
+  return true;
 }
 
 /** Résumé des contributions, pour la liste et les notifications. */
@@ -132,6 +158,8 @@ function choose(placeholder: string, items: Array<{ id: string; label: string; d
 
 /** Active ou désactive `id` partout ; un choix contraire du projet ouvert est oublié. */
 export async function setEnabled(id: string, enabled: boolean) {
+  const ext = installed().find((e) => e.id === id);
+  if (enabled && ext && !(await askPermissions(ext))) return;
   const rest = settings["extensions.disabled"].filter((x) => x !== id);
   await updateSetting("extensions.disabled", enabled ? rest : [...rest, id]);
   const root = workspace();
@@ -143,6 +171,8 @@ export async function setEnabled(id: string, enabled: boolean) {
 export async function setEnabledHere(id: string, choice: "enabled" | "disabled" | null) {
   const root = workspace();
   if (!root) return;
+  const ext = installed().find((e) => e.id === id);
+  if (choice === "enabled" && ext && !(await askPermissions(ext))) return;
   await updateSetting("extensions.projects", withProjectChoice(settings["extensions.projects"], projectKey(root), id, choice));
   await loadExtensions();
 }
@@ -190,6 +220,8 @@ export async function uninstallExtension(ext: InstalledExtension) {
   try {
     await invoke("extension_uninstall", { id: ext.id });
     unloadExtension(ext.id);
+    const { [ext.id]: _forgotten, ...granted } = settings["extensions.granted"];
+    await updateSetting("extensions.granted", granted);
     await updateSetting("extensions.disabled", settings["extensions.disabled"].filter((x) => x !== ext.id));
     await loadExtensions();
     notify(`${ext.displayName} désinstallée.`);
@@ -297,6 +329,12 @@ async function afterInstall(id: string) {
       { id: "deny", label: "Installer sans l'activer" },
     ]);
     if (answer !== "allow") await setEnabled(id, false);
+  }
+  // Code : droits à accorder (mise à jour : seulement les nouveaux).
+  const current = installed().find((e) => e.id === id);
+  if (current?.main && current.enabled) {
+    if (await askPermissions(current)) await loadExtensions();
+    else await setEnabled(id, false);
   }
   const final = installed().find((e) => e.id === id) ?? ext;
   const parts = [`${final.displayName} ${final.version} installée : ${contributions(final)}.`];

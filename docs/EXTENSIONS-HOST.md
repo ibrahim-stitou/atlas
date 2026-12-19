@@ -68,7 +68,7 @@ c'est le coût que le modèle de composants de Wasmtime évite.
 **Wasmtime, dans un processus séparé téléchargé à la demande.**
 
 - `atlas-ext-host` : petit exécutable Rust (Wasmtime + Cranelift + l'API Atlas), publié avec chaque
-  version dans `atlas-releases`, vérifié par somme SHA-256 et signature, téléchargé **la première fois
+  version dans `atlas-releases`, vérifié par sa signature (clé des mises à jour), téléchargé **la première fois
   qu'on installe une extension avec code**, comme jdtls pour Java. L'installateur d'Atlas reste à 3 Mo, et
   qui n'utilise que des thèmes ou des grammaires ne paie rien.
 - **Processus séparé** : même un défaut de Wasmtime ne fait pas tomber l'IDE ; Atlas relance l'hôte, et
@@ -154,6 +154,22 @@ serveur de langage.
   palette des extensions actives.
 - Exemple : [`examples/extensions/hello`](../examples/extensions/hello) (une commande qui salue, une
   boucle sans fin, une mémoire sans fin).
-- Pas encore livré avec Atlas : l'hôte se compile (`cargo build -p atlas-ext-host --release`) et se place à
-  côté de l'exécutable d'Atlas, ou se désigne par la variable `ATLAS_EXT_HOST`. Le téléchargement à la
-  demande est l'objet du lot 2.
+
+## Lot 2 : état
+
+- **Téléchargement à la demande** : au premier besoin, Atlas télécharge l'hôte publié avec sa version
+  (`atlas-releases`, `v<version>/atlas-ext-host-<cible>` et sa signature `.sig`), vérifie la signature
+  minisign avec la clé publique des mises à jour (`tauri.conf.json`), puis l'installe dans
+  `<données>/ext-host/<version>/` ; les versions précédentes sont retirées. Un binaire mal signé est refusé.
+  La release compile et signe l'hôte pour Windows x64, macOS (Apple Silicon et Intel) et Linux x64 ; il
+  n'est pas dans les installeurs. En développement, l'hôte placé à côté de l'exécutable d'Atlas (ou désigné
+  par `ATLAS_EXT_HOST`) est utilisé.
+- **Plantages** : une extension arrêtée (durée, mémoire, plantage) 3 fois de suite est désactivée, avec
+  une notification « Réactiver ». L'hôte lui-même est relancé à la demande suivante s'il s'arrête.
+- **Activation** (`activationEvents`) : `onStartupFinished` (ou `*`), `onLanguage:<id>` (fichier ouvert),
+  `workspaceContains:<nom>` (à la racine du projet ; `**/` est ignoré) ; les commandes chargent toujours
+  l'extension. Inutilisée depuis 10 minutes, une extension est déchargée.
+- **Droits** (`permissions`) : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`,
+  `secrets`. Une extension avec code ne se charge qu'après accord, à l'installation ou à l'activation ;
+  une mise à jour qui demande de nouveaux droits les redemande. Accordés dans le réglage
+  `extensions.granted`. Les API qui s'en servent arrivent aux lots 3 et 4.
