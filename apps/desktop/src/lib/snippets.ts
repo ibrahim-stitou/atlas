@@ -4,7 +4,7 @@ import { type Completion, type CompletionContext, type CompletionResult, snippet
 import { EditorState } from "@codemirror/state";
 import { lspSnippetToCodeMirror, parseSnippets, SNIPPET_LANGUAGES, type UserSnippet } from "./completionLogic";
 import { fs } from "./ipc";
-import { extensionOf } from "./languages";
+import { extensionOf, languageExtension } from "./languages";
 import { norm } from "./paths";
 import { parseJsonc } from "./settings";
 import { docPath, editorHooks, openFile, setError } from "./workspace";
@@ -58,7 +58,7 @@ async function snippetSource(ctx: CompletionContext): Promise<CompletionResult |
   const files = [dir + sep(dir) + "global.json"];
   const own = await snippetFile(path);
   if (own) files.push(own);
-  const ext = extensionOf(path);
+  const ext = languageExtension(path, Object.keys(extensionLanguageIds).filter((e) => e.includes(".")));
   const language = SNIPPET_LANGUAGES[ext] ?? extensionLanguageIds[ext];
   for (const s of extensionSnippets) if (s.language === language) files.push(s.file);
   const all = (await Promise.all(files.map(load))).flat();

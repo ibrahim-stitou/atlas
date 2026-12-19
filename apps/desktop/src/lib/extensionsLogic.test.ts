@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -21,7 +21,7 @@ describe("manifestes d'extension", () => {
     expect(m.engine).toBe(">=0.5.0");
     expect(m.themes).toEqual([{ id: "ext:acme.night/nuit-bleue", label: "Nuit bleue", dark: true, path: "themes/nuit.json" }]);
     expect(m.snippets).toEqual([{ language: "php", path: "snippets/php.json" }]);
-    expect(m.languages[0]).toEqual({ id: "blade", extensions: ["blade"], name: "Blade", grammar: "html" });
+    expect(m.languages[0]).toEqual({ id: "blade", extensions: ["blade.php", "blade"], name: "Blade", grammar: "html" });
     expect(m.servers[0]).toMatchObject({ name: "Blade LS", commands: ["blade-ls"], args: ["--stdio"], languages: { blade: "blade" } });
     expect(m.unsupported).toEqual([]);
   });
@@ -170,5 +170,28 @@ describe("grammaires TextMate", () => {
     expect(scopeToTag(["source.x", "keyword.control.flow.x"])).toBe("controlKeyword");
     expect(scopeToTag(["source.x", "keywordish"])).toBeNull();
     expect(scopeToTag(["source.x", "meta.block.x"])).toBeNull();
+  });
+});
+
+describe("langages des extensions", () => {
+  it("garde les doubles extensions et la configuration de langage", () => {
+    const m = parseManifest("b.blade", "vsix", {
+      contributes: { languages: [{ id: "blade", extensions: [".blade.php", ".bad..ext"], aliases: ["Blade"], configuration: "./blade.configuration.json" }] },
+    });
+    expect(m.languages[0].extensions).toEqual(["blade.php"]);
+    expect(m.languages[0].configuration).toBe("blade.configuration.json");
+  });
+
+  it("trouve les grammaires incluses, sans les règles locales", () => {
+    const g = { patterns: [{ include: "#x" }, { include: "$self" }, { include: "text.html.basic" }], repository: { x: { patterns: [{ include: "source.css#rules" }, { include: "source.css" }] } } };
+    expect(includedScopes(g).sort()).toEqual(["source.css", "text.html.basic"]);
+  });
+
+  it("lit commentaires et paires de caractères", () => {
+    expect(languageData({ comments: { lineComment: "//", blockComment: ["{{--", "--}}"] }, autoClosingPairs: [["{", "}"], { open: "'", close: "'" }, ["{{", "}}"]] })).toEqual({
+      commentTokens: { line: "//", block: { open: "{{--", close: "--}}" } },
+      closeBrackets: { brackets: ["{", "'"] },
+    });
+    expect(languageData(null)).toEqual({});
   });
 });

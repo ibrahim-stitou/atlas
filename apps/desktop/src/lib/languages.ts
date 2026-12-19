@@ -1,6 +1,7 @@
 // Chargement des langages CodeMirror à la demande : un langage n'est téléchargé
 // et gardé en mémoire que lorsqu'un fichier de ce type est ouvert.
 import { type Extension, Prec } from "@codemirror/state";
+import type { LanguageData } from "./extensionsLogic";
 import { textmateLanguage } from "./textmate";
 
 type Loader = () => Promise<Extension>;
@@ -66,23 +67,35 @@ register(["php"], "PHP", async () => [(await import("@codemirror/lang-php")).php
 /** Langages des extensions : remplacés en bloc à chaque rechargement, sans masquer un langage intégré. */
 let fromExtensions: Record<string, { name: string; load: Loader }> = {};
 
+/** Doubles extensions des extensions (`blade.php`), de la plus longue à la plus courte. */
+let dotted: string[] = [];
+
 /**
  * `languages` : extension de fichier → nom affiché, et coloration : celle d'un langage intégré désigné par
  * une de ses extensions (`grammar`), sinon la grammaire TextMate de l'extension (`textmate`, sa portée).
  */
-export function setExtensionLanguages(languages: Array<{ extensions: string[]; name: string; grammar?: string; textmate?: string }>) {
+export function setExtensionLanguages(languages: Array<{ extensions: string[]; name: string; grammar?: string; textmate?: string; data?: LanguageData }>) {
   const next: typeof fromExtensions = {};
   for (const l of languages) {
     const borrowed = l.grammar ? loaders[l.grammar]?.load : undefined;
     const scope = l.textmate;
-    const load: Loader = borrowed ?? (scope ? () => textmateLanguage(scope, l.name) : async () => []);
+    const load: Loader = borrowed ?? (scope ? () => textmateLanguage(scope, l.name, l.data) : async () => []);
     for (const ext of l.extensions) if (!loaders[ext]) next[ext] = { name: l.name, load };
   }
   fromExtensions = next;
+  dotted = Object.keys(next)
+    .filter((e) => e.includes("."))
+    .sort((a, b) => b.length - a.length);
+}
+
+/** Extension de fichier qui désigne le langage : une double extension connue (`blade.php`), sinon la dernière. */
+export function languageExtension(path: string, known: readonly string[] = dotted): string {
+  const base = (path.split(/[\\/]/).pop() ?? "").toLowerCase();
+  return known.find((e) => base.endsWith("." + e) && base.length > e.length + 1) ?? extensionOf(path);
 }
 
 const entryFor = (path: string) => {
-  const ext = extensionOf(path);
+  const ext = languageExtension(path);
   return loaders[ext] ?? fromExtensions[ext];
 };
 

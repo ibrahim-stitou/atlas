@@ -37,6 +37,7 @@
     "@emmetio/codemirror6-plugin": "^0.4.2",
     "@lezer/highlight": "^1.2.5",
     "@shikijs/engine-javascript": "^4.6.1",
+    "@shikijs/langs": "^4.6.1",
     "@shikijs/vscode-textmate": "^10.1.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",

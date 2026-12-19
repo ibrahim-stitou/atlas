@@ -183,6 +183,9 @@ importers:
       '@shikijs/engine-javascript':
         specifier: ^4.6.1
         version: 4.6.1
+      '@shikijs/langs':
+        specifier: ^4.6.1
+        version: 4.6.1
       '@shikijs/vscode-textmate':
         specifier: ^10.1.0
         version: 10.1.0
@@ -593,6 +596,10 @@ packages:
 
   '@shikijs/engine-javascript@4.6.1':
     resolution: {integrity: sha512-d7Vncc6tOchNie/VwtPpGZwQkG3JObZssJW0Hx9/0aPYYxmYCHznV5nwr8UkYOIDqBcPgAluLQyVlvPnJCSpaQ==}
+    engines: {node: '>=20'}
+
+  '@shikijs/langs@4.6.1':
+    resolution: {integrity: sha512-i03/MF+GCF4BlafJuojpJEcq6oDXNSRJ3BECJbts/C+s/EZG7m/T76RVxzOZloiKgxLyEt4pmfOvXgl2fJno7Q==}
     engines: {node: '>=20'}
 
   '@shikijs/types@4.6.1':
@@ -1659,6 +1666,10 @@ snapshots:
       '@shikijs/types': 4.6.1
       '@shikijs/vscode-textmate': 10.1.0
       oniguruma-to-es: 4.3.6
+
+  '@shikijs/langs@4.6.1':
+    dependencies:
+      '@shikijs/types': 4.6.1
 
   '@shikijs/types@4.6.1':
     dependencies:

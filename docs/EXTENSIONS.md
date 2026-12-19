@@ -45,7 +45,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `engines.atlas` | Version d'Atlas requise : `>=x.y.z`, `^x.y.z`, `x.y.z` ou `*`. Une extension trop récente reste installée mais n'est pas chargée. |
 | `themes` | Thème de couleurs au format VS Code (`colors`, `tokenColors`, `include`) ou au format Atlas (`ui`, `editor`, `syntax`, voir `apps/desktop/src/lib/themes.ts`). Les couleurs manquantes viennent du thème sombre ou clair intégré. |
 | `snippets` | Fichier au format VS Code, pour l'identifiant de langage donné (`php`, `typescript`, `java`…, ou un langage déclaré par l'extension). |
-| `languages` | Nouvelles extensions de fichier, avec un nom, et la coloration d'un langage intégré désigné par une de ses extensions (`grammar`). Un langage intégré n'est jamais remplacé. |
+| `languages` | Nouvelles extensions de fichier, avec un nom, et la coloration d'un langage intégré désigné par une de ses extensions (`grammar`). Un langage intégré n'est jamais remplacé, sauf par une double extension plus précise (`.blade.php` l'emporte sur `.php`). `configuration` : fichier de configuration de langage VS Code (commentaires pour `Ctrl+/`, paires fermées automatiquement). |
 | `grammars` | Grammaires TextMate au format JSON (`language`, `scopeName`, `path`, `injectTo` facultatif). Un langage sans `grammar` est coloré par la grammaire qui le désigne ; une grammaire peut en inclure une autre par sa portée. |
 | `languageServers` | Programme à lancer (cherché dans le PATH) pour ces extensions de fichier. Atlas demande l'autorisation à l'installation ; refuser installe l'extension désactivée. |
 
@@ -61,6 +61,9 @@ l'installation.
 
 Le moteur TextMate (expressions Oniguruma traduites en expressions JavaScript, sans WebAssembly) n'est chargé
 qu'à l'ouverture d'un fichier qui en a besoin. Une ligne de plus de 10 000 caractères reste sans couleur.
+Les grammaires de base que VS Code fournit lui-même (HTML, CSS, SCSS, JavaScript, TypeScript, JSON, SQL,
+XML, PHP, YAML, shell, Python, Java) sont chargées quand une grammaire d'extension les inclut : le HTML,
+le CSS et le JavaScript d'un fichier Blade sont ainsi colorés.
 
 ## Code
 

@@ -23,6 +23,8 @@ export interface LanguageContribution {
   grammar?: string;
   /** Portée de la grammaire TextMate de l'extension qui colore ce langage (`text.html.blade`). */
   textmate?: string;
+  /** Configuration de langage VS Code (commentaires, paires de caractères), chemin dans le paquet. */
+  configuration?: string;
 }
 /** Grammaire TextMate au format JSON ; `injectTo` : portées dans lesquelles elle s'injecte. */
 export interface GrammarContribution {
@@ -118,13 +120,13 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const languages: LanguageContribution[] = [];
   for (const l of arr(c.languages)) {
     const lid = str(l?.id);
-    // `.blade.php` : seule la dernière partie compte pour Atlas, qui ne gère pas les doubles extensions.
+    // Les doubles extensions (`blade.php`) priment sur le langage intégré de la dernière (`php`).
     const exts = strings(l?.extensions)
       .map((e) => e.replace(/^\./, "").toLowerCase())
-      .filter((e) => /^[a-z0-9_+-]+$/.test(e));
+      .filter((e) => /^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*$/.test(e));
     if (!lid || !exts.length) continue;
     const grammar = str(l.grammar).replace(/^\./, "").toLowerCase() || undefined;
-    languages.push({ id: lid, extensions: exts, name: strings(l.aliases)[0] ?? lid, grammar });
+    languages.push({ id: lid, extensions: exts, name: strings(l.aliases)[0] ?? lid, grammar, configuration: safeRelative(l.configuration) || undefined });
   }
 
   const servers: ServerContribution[] = [];
@@ -384,4 +386,43 @@ export function scopeToTag(scopes: readonly string[]): string | null {
     if (hit) return hit[1];
   }
   return null;
+}
+
+/** Portées d'autres grammaires incluses par `grammar` (`source.css`, `text.html.basic#tags`). */
+export function includedScopes(grammar: unknown): string[] {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        if (k === "include" && typeof x === "string" && !/^[#$]/.test(x)) found.add(x.split("#")[0]);
+        else walk(x);
+      }
+  };
+  walk(grammar);
+  found.delete("");
+  return [...found];
+}
+
+/** Données de langage CodeMirror tirées d'une configuration de langage VS Code. */
+export interface LanguageData {
+  commentTokens?: { line?: string; block?: { open: string; close: string } };
+  closeBrackets?: { brackets: string[] };
+}
+
+export function languageData(config: unknown): LanguageData {
+  const c = (config && typeof config === "object" ? config : {}) as Record<string, any>;
+  const data: LanguageData = {};
+  const line = typeof c.comments?.lineComment === "string" ? c.comments.lineComment : str(c.comments?.lineComment?.comment);
+  const block = c.comments?.blockComment;
+  const comments: LanguageData["commentTokens"] = {};
+  if (line) comments.line = line;
+  if (Array.isArray(block) && typeof block[0] === "string" && typeof block[1] === "string") comments.block = { open: block[0], close: block[1] };
+  if (comments.line || comments.block) data.commentTokens = comments;
+  // CodeMirror ne ferme automatiquement que des caractères seuls.
+  const opens = arr(c.autoClosingPairs)
+    .map((p: any) => (Array.isArray(p) ? p[0] : p?.open))
+    .filter((o: unknown): o is string => typeof o === "string" && o.length === 1);
+  if (opens.length) data.closeBrackets = { brackets: [...new Set(opens)] };
+  return data;
 }

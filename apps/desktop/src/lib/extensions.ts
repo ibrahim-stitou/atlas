@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { atlasTheme, type ExtensionManifest, isAtlasTheme, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -35,6 +35,16 @@ async function readVsTheme(dir: string, rel: string, depth = 0): Promise<VsTheme
   const included = (parent(rel) + raw.include).replace(/(^|\/)\.\//g, "$1");
   if (included.split("/").includes("..")) return raw;
   return mergeVsThemes((await readVsTheme(dir, included, depth + 1)) as VsTheme, raw);
+}
+
+/** Commentaires et paires de caractères d'un langage, d'après sa configuration VS Code. */
+async function readLanguageData(dir: string, rel: string): Promise<LanguageData | undefined> {
+  try {
+    return languageData(parseJsonc(await fs.readFile(join(dir, rel))));
+  } catch (e) {
+    console.warn(`[extensions] configuration de langage ${rel} illisible`, e);
+    return undefined;
+  }
 }
 
 async function loadTheme(ext: InstalledExtension, t: ThemeContribution): Promise<ColorTheme | null> {
@@ -75,7 +85,7 @@ export async function loadExtensions() {
 
   const themes = await Promise.all(active.flatMap((e) => e.themes.map((t) => loadTheme(e, t))));
   setExtensionThemes(themes.filter((t): t is ColorTheme => !!t));
-  const languages = active.flatMap((e) => e.languages);
+  const languages = await Promise.all(active.flatMap((e) => e.languages.map(async (l) => ({ ...l, data: l.configuration ? await readLanguageData(e.dir, l.configuration) : undefined }))));
   setGrammars(active.flatMap((e) => e.grammars.map((g) => ({ scopeName: g.scopeName, file: join(e.dir, g.path), injectTo: g.injectTo }))));
   setExtensionLanguages(languages);
   setExtensionSnippets(

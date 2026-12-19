@@ -1,7 +1,7 @@
 // Grammaires TextMate des extensions. Le moteur (expressions Oniguruma traduites en
 // RegExp JavaScript, sans WebAssembly) n'est chargé qu'à l'ouverture d'un fichier qui en a besoin.
 import type { Extension } from "@codemirror/state";
-import { scopeToTag } from "./extensionsLogic";
+import { includedScopes, type LanguageData, scopeToTag } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { parseJsonc } from "./settings";
 
@@ -11,37 +11,71 @@ interface GrammarFile {
 }
 
 let grammars = new Map<string, GrammarFile>();
+/** Grammaires lues, par portée : celles des extensions et les grammaires de base chargées pour elles. */
+let raw = new Map<string, any>();
 let registry: Promise<import("@shikijs/vscode-textmate").Registry> | null = null;
 const built = new Map<string, Promise<Extension>>();
 
 /** Grammaires des extensions actives, par portée (`text.html.blade`). */
 export function setGrammars(list: Array<GrammarFile & { scopeName: string }>) {
   grammars = new Map(list.map((g) => [g.scopeName, { file: g.file, injectTo: g.injectTo }]));
+  raw = new Map();
   registry = null;
   built.clear();
 }
 
+/**
+ * Grammaires de base que VS Code fournit lui-même et que les extensions incluent (le HTML d'une
+ * grammaire Blade, par exemple). Chaque module apporte aussi les grammaires qu'il inclut.
+ */
+const BASE: Record<string, () => Promise<{ default: any[] }>> = {
+  "text.html.basic": () => import("@shikijs/langs/html"),
+  "text.html.derivative": () => import("@shikijs/langs/html-derivative"),
+  "source.css": () => import("@shikijs/langs/css"),
+  "source.css.scss": () => import("@shikijs/langs/scss"),
+  "source.js": () => import("@shikijs/langs/javascript"),
+  "source.js.jsx": () => import("@shikijs/langs/jsx"),
+  "source.ts": () => import("@shikijs/langs/typescript"),
+  "source.tsx": () => import("@shikijs/langs/tsx"),
+  "source.json": () => import("@shikijs/langs/json"),
+  "source.sql": () => import("@shikijs/langs/sql"),
+  "text.xml": () => import("@shikijs/langs/xml"),
+  "source.php": () => import("@shikijs/langs/php"),
+  "source.yaml": () => import("@shikijs/langs/yaml"),
+  "source.shell": () => import("@shikijs/langs/shellscript"),
+  "source.python": () => import("@shikijs/langs/python"),
+  "source.java": () => import("@shikijs/langs/java"),
+};
+
 const within = (scope: string, target: string) => scope === target || scope.startsWith(target + ".");
+const injectionsFor = (scope: string) => [...grammars].filter(([, g]) => g.injectTo.some((t) => within(scope, t))).map(([s]) => s);
+
+/** Lit la grammaire `scope`, puis celles qu'elle inclut et celles qui s'y injectent. */
+async function ensure(scope: string, seen: Set<string>): Promise<void> {
+  if (seen.has(scope)) return;
+  seen.add(scope);
+  if (!raw.has(scope)) {
+    const own = grammars.get(scope);
+    try {
+      if (own) raw.set(scope, parseJsonc(await fs.readFile(own.file)));
+      else if (BASE[scope]) for (const g of (await BASE[scope]()).default) if (g?.scopeName && !raw.has(g.scopeName)) raw.set(g.scopeName, g);
+    } catch (e) {
+      console.warn(`[textmate] grammaire ${scope} illisible`, e);
+    }
+  }
+  const g = raw.get(scope);
+  await Promise.all([...(g ? includedScopes(g) : []), ...injectionsFor(scope)].map((s) => ensure(s, seen)));
+}
 
 function getRegistry() {
   registry ??= (async () => {
     const [{ Registry }, { createJavaScriptRegexEngine }] = await Promise.all([import("@shikijs/vscode-textmate"), import("@shikijs/engine-javascript")]);
-    // Le registre lit les grammaires sans attendre : toutes sont lues d'avance, inclusions comprises.
-    const raw = new Map<string, any>();
-    await Promise.all(
-      [...grammars].map(async ([scope, g]) => {
-        try {
-          raw.set(scope, parseJsonc(await fs.readFile(g.file)));
-        } catch (e) {
-          console.warn(`[textmate] grammaire ${g.file} illisible`, e);
-        }
-      }),
-    );
     const engine = createJavaScriptRegexEngine({ forgiving: true });
+    // Le registre lit les grammaires sans attendre : `ensure` les a lues avant.
     return new Registry({
       onigLib: { createOnigScanner: (patterns) => engine.createScanner(patterns), createOnigString: (text) => engine.createString(text) },
       loadGrammar: (scope) => raw.get(scope) ?? null,
-      getInjections: (scope) => [...grammars].filter(([, g]) => g.injectTo.some((t) => within(scope, t))).map(([s]) => s),
+      getInjections: injectionsFor,
     });
   })();
   return registry;
@@ -58,12 +92,14 @@ interface State {
   i: number;
 }
 
-async function build(scopeName: string, name: string): Promise<Extension> {
+async function build(scopeName: string, name: string, data: LanguageData): Promise<Extension> {
   const [reg, { StreamLanguage }, { INITIAL }] = await Promise.all([getRegistry(), import("@codemirror/language"), import("@shikijs/vscode-textmate")]);
+  await ensure(scopeName, new Set());
   const grammar = await reg.loadGrammar(scopeName);
   if (!grammar) return [];
   return StreamLanguage.define<State>({
     name,
+    languageData: data,
     startState: () => ({ stack: INITIAL, tokens: [], i: 0 }),
     copyState: (s) => ({ ...s }),
     blankLine: (s) => {
@@ -93,16 +129,17 @@ async function build(scopeName: string, name: string): Promise<Extension> {
   });
 }
 
-/** Langage CodeMirror coloré par la grammaire `scopeName`, construit une fois par portée. */
-export function textmateLanguage(scopeName: string, name: string): Promise<Extension> {
-  let p = built.get(scopeName);
+/** Langage CodeMirror coloré par la grammaire `scopeName`, avec les commentaires et paires de `data`. */
+export function textmateLanguage(scopeName: string, name: string, data: LanguageData = {}): Promise<Extension> {
+  const key = `${scopeName}\n${name}`;
+  let p = built.get(key);
   if (!p) {
-    p = build(scopeName, name).catch((e) => {
+    p = build(scopeName, name, data).catch((e) => {
       console.warn(`[textmate] ${scopeName}`, e);
-      built.delete(scopeName);
+      built.delete(key);
       return [];
     });
-    built.set(scopeName, p);
+    built.set(key, p);
   }
   return p;
 }
