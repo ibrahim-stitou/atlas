@@ -87,6 +87,7 @@ export async function openWorkspace(dir: string) {
     if (previous && norm(previous) !== norm(dir) && !(await closeAll())) return;
     setWorkspace(dir);
     setRootEntries(entries);
+    void import("./extensions").then((m) => m.reloadForWorkspace()).catch(() => {});
     fileIndex = null;
     localStorage.setItem(LAST_WORKSPACE, dir);
     localStorage.setItem(RECENT, JSON.stringify(addRecent(recentWorkspaces(), dir)));

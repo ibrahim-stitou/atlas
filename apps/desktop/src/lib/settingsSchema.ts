@@ -262,6 +262,13 @@ export const SCHEMA: SettingSpec[] = [
     description: "Extensions installées mais non chargées. Se gère avec la commande « Extensions : gérer les extensions installées… ».",
     control: { type: "json" },
   },
+  {
+    key: "extensions.projects",
+    category: "languages",
+    label: "Extensions par projet",
+    description: "Extensions activées ou désactivées dans un projet seulement, par dossier. Se gère avec le bouton d'activation de la vue Extensions.",
+    control: { type: "json" },
+  },
   // Claude
   {
     key: "editor.inlineSuggest",

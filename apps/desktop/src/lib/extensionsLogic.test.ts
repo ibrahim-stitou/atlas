@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasTheme, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
+import { activation, atlasTheme, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -244,5 +244,28 @@ describe("thèmes d'icônes", () => {
     expect(iconFor(theme, "src", { dir: true })).toBe("icons/folder-src.svg");
     expect(iconFor(theme, "lib", { dir: true })).toBe("icons/folder.svg");
     expect(iconFor(theme, "lib", { dir: true, open: true })).toBe("icons/folder-open.svg");
+  });
+});
+
+describe("activation par projet", () => {
+  it("le choix du projet prime sur le choix global", () => {
+    expect(activation("a", [], undefined)).toBe("enabled");
+    expect(activation("a", ["a"], undefined)).toBe("disabled");
+    expect(activation("a", [], { disabled: ["a"] })).toBe("projectDisabled");
+    expect(activation("a", ["a"], { enabled: ["a"] })).toBe("projectEnabled");
+  });
+
+  it("identifie un projet par son dossier, sans casse sous Windows", () => {
+    expect(projectKey("C:\\Users\\Moi\\Projet\\")).toBe("c:/users/moi/projet");
+    expect(projectKey("/home/Moi/Projet/")).toBe("/home/Moi/Projet");
+  });
+
+  it("ajoute, déplace et oublie un choix sans laisser d'entrée vide", () => {
+    let c = withProjectChoice({}, "p", "a", "disabled");
+    expect(c).toEqual({ p: { disabled: ["a"] } });
+    c = withProjectChoice(c, "p", "a", "enabled");
+    expect(c).toEqual({ p: { enabled: ["a"] } });
+    c = withProjectChoice({ ...c, q: { disabled: ["b"] } }, "p", "a", null);
+    expect(c).toEqual({ q: { disabled: ["b"] } });
   });
 });

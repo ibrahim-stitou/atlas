@@ -12,6 +12,9 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   [Open VSX](https://open-vsx.org) et s'installent en un clic (dernière version, téléchargée depuis open-vsx.org).
 - Palette de commandes : **Extensions : installer depuis un fichier (.atlasx, .vsix)…** et
   **Extensions : gérer les extensions installées…**.
+- **Par projet** : quand un projet est ouvert, le bouton d'activation propose « dans ce projet » ou
+  « partout ». Le choix d'un projet prime sur le choix global ; il est personnel (paramètre
+  `extensions.projects`, par dossier de projet) et n'est pas écrit dans le dépôt.
 - Les extensions sont extraites dans `<données d'Atlas>/extensions/<éditeur.nom>/` (Windows :
   `%LOCALAPPDATA%\io.github.ibrahimstitou.atlas\extensions`). Les extensions désactivées sont listées dans
   le paramètre `extensions.disabled`.

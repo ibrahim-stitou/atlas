@@ -11,7 +11,7 @@ import {
   loadExtensions,
   loadRecommendations,
   recommendations,
-  setEnabled,
+  chooseActivation,
   uninstallExtension,
 } from "../lib/extensions";
 import { matchesFilter } from "../lib/extensionsLogic";
@@ -42,7 +42,10 @@ function pickTheme(e: InstalledExtension) {
 
 function ExtensionItem(props: { ext: InstalledExtension }) {
   const e = () => props.ext;
-  const state = () => (e().blocked ? tx("bloquée : {raison}", { raison: e().blocked! }) : e().enabled ? null : tx("désactivée"));
+  const state = () =>
+    e().blocked
+      ? tx("bloquée : {raison}", { raison: e().blocked! })
+      : { enabled: null, disabled: tx("désactivée"), projectDisabled: tx("désactivée dans ce projet"), projectEnabled: tx("activée dans ce projet") }[e().activation];
   const themeActive = () => e().themes.some((t) => t.id === settings["workbench.colorTheme"]);
   return (
     <li class="ext-item" classList={{ disabled: !e().enabled || !!e().blocked }} title={[`${e().displayName} (${e().id})`, e().description].filter(Boolean).join("\n")}>
@@ -91,10 +94,10 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
         </Show>
         <button
           classList={{ active: e().enabled }}
-          title={e().enabled ? tx("Désactiver") : tx("Activer")}
+          title={workspace() ? tx("Activer ou désactiver, dans ce projet ou partout") : e().enabled ? tx("Désactiver") : tx("Activer")}
           aria-pressed={e().enabled}
           disabled={busy() === e().id}
-          onClick={() => void setEnabled(e().id, !e().enabled)}
+          onClick={() => chooseActivation(e())}
         >
           <Power {...ICON} />
         </button>

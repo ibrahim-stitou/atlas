@@ -330,7 +330,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | ✅ P1 | S | Gestionnaire d'extensions (palette) : installer depuis un fichier, activer, désactiver, désinstaller |
 | ✅ P1 | S | Vue Extensions dans la barre latérale (`Ctrl+Shift+X`) : installées, filtre, activer, désactiver, désinstaller, choix des thèmes avec aperçu |
 | ✅ P1 | S | Extensions recommandées par le projet (`.atlas/extensions.json`, `.vscode/extensions.json`), installables en un clic depuis Open VSX |
-| P2 | S | Extensions activées ou désactivées par projet |
+| ✅ P2 | S | Extensions activées ou désactivées par projet (choix personnel par dossier, prioritaire sur le choix global) |
 | P2 | S | Paramètres apportés par une extension, visibles dans l'écran Paramètres |
 
 ### 20.3 Phase 2 : extensions avec code (hôte isolé)

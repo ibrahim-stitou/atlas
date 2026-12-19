@@ -541,3 +541,39 @@ export function iconFor(theme: IconTheme, name: string, o: { dir?: boolean; open
   const language = (dotted && o.languages?.[dotted]) || o.languages?.[ext] || LANGUAGE_IDS[ext];
   return (language && pick((m) => m.languageIds[language.toLowerCase()])) || pick((m) => m.file);
 }
+
+/** Choix propres à un projet : extensions activées ou désactivées là seulement. */
+export interface ProjectChoice {
+  enabled?: string[];
+  disabled?: string[];
+}
+export type Activation = "enabled" | "disabled" | "projectEnabled" | "projectDisabled";
+
+/** Clé d'un projet dans `extensions.projects` : séparateurs `/`, sans `/` final, sans casse sous Windows. */
+export function projectKey(dir: string): string {
+  const p = dir.replace(/\\/g, "/").replace(/\/+$/, "");
+  return /^[a-z]:\//i.test(p) ? p.toLowerCase() : p;
+}
+
+/** État d'une extension : le choix du projet prime sur le choix global. */
+export function activation(id: string, globalDisabled: readonly string[], project?: ProjectChoice): Activation {
+  if (project?.disabled?.includes(id)) return "projectDisabled";
+  if (project?.enabled?.includes(id)) return "projectEnabled";
+  return globalDisabled.includes(id) ? "disabled" : "enabled";
+}
+
+/** Copie de `choices` où le projet `key` active (`enabled`), désactive ou suit le choix global (`null`) `id`. */
+export function withProjectChoice(choices: Record<string, ProjectChoice>, key: string, id: string, choice: "enabled" | "disabled" | null): Record<string, ProjectChoice> {
+  const current = choices[key] ?? {};
+  const next: ProjectChoice = {
+    enabled: (current.enabled ?? []).filter((x) => x !== id),
+    disabled: (current.disabled ?? []).filter((x) => x !== id),
+  };
+  if (choice) next[choice]!.push(id);
+  const out = { ...choices };
+  if (!next.enabled!.length) delete next.enabled;
+  if (!next.disabled!.length) delete next.disabled;
+  if (next.enabled || next.disabled) out[key] = next;
+  else delete out[key];
+  return out;
+}

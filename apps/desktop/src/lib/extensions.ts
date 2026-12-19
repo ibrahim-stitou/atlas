@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas } from "./extensionsLogic";
+import { type Activation, activation, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -15,10 +15,14 @@ import { setExtensionIconThemes } from "./iconThemes";
 import { setGrammars } from "./textmate";
 import { type ColorTheme, setExtensionThemes, THEMES } from "./themes";
 import { openPick } from "./ui";
+import { workspace } from "./workspace";
+import { t as tx } from "./i18n";
 
 export interface InstalledExtension extends ExtensionManifest {
   dir: string;
   enabled: boolean;
+  /** D'où vient `enabled` : choix global, ou choix du projet ouvert. */
+  activation: Activation;
   /** Raison pour laquelle l'extension n'est pas chargée (version d'Atlas trop ancienne). */
   blocked?: string;
 }
@@ -69,7 +73,8 @@ export async function loadExtensions() {
     return;
   }
   const version = await getVersion().catch(() => "0.0.0");
-  const disabled = new Set(settings["extensions.disabled"]);
+  const root = workspace();
+  const project = root ? settings["extensions.projects"][projectKey(root)] : undefined;
   const all: InstalledExtension[] = list.map((item) => {
     let raw: unknown = {};
     try {
@@ -79,7 +84,8 @@ export async function loadExtensions() {
     }
     const manifest = parseManifest(item.id, item.kind, raw);
     const blocked = satisfies(version, manifest.engine) ? undefined : `demande Atlas ${manifest.engine}`;
-    return { ...manifest, dir: item.dir, enabled: !disabled.has(item.id), blocked };
+    const state = activation(item.id, settings["extensions.disabled"], project);
+    return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked };
   });
   setInstalled(all);
   const active = all.filter((e) => e.enabled && !e.blocked);
@@ -116,10 +122,55 @@ function choose(placeholder: string, items: Array<{ id: string; label: string; d
   return new Promise((resolve) => openPick({ placeholder, items, onAccept: resolve, onCancel: () => resolve(null) }));
 }
 
+/** Active ou désactive `id` partout ; un choix contraire du projet ouvert est oublié. */
 export async function setEnabled(id: string, enabled: boolean) {
   const rest = settings["extensions.disabled"].filter((x) => x !== id);
   await updateSetting("extensions.disabled", enabled ? rest : [...rest, id]);
+  const root = workspace();
+  if (root) await updateSetting("extensions.projects", withProjectChoice(settings["extensions.projects"], projectKey(root), id, null));
   await loadExtensions();
+}
+
+/** Active ou désactive `id` dans le projet ouvert seulement ; `null` : comme ailleurs. */
+export async function setEnabledHere(id: string, choice: "enabled" | "disabled" | null) {
+  const root = workspace();
+  if (!root) return;
+  await updateSetting("extensions.projects", withProjectChoice(settings["extensions.projects"], projectKey(root), id, choice));
+  await loadExtensions();
+}
+
+/** Bouton d'activation de la vue : sans projet ouvert, bascule ; sinon, choix entre ce projet et partout. */
+export function chooseActivation(e: InstalledExtension) {
+  if (!workspace()) return void setEnabled(e.id, !e.enabled);
+  const actions: Record<Activation, Array<{ id: string; label: string; detail: string; run: () => Promise<void> }>> = {
+    enabled: [
+      { id: "here", label: tx("Désactiver dans ce projet"), detail: tx("Reste active dans les autres projets"), run: () => setEnabledHere(e.id, "disabled") },
+      { id: "all", label: tx("Désactiver partout"), detail: "", run: () => setEnabled(e.id, false) },
+    ],
+    disabled: [
+      { id: "here", label: tx("Activer dans ce projet seulement"), detail: tx("Reste désactivée dans les autres projets"), run: () => setEnabledHere(e.id, "enabled") },
+      { id: "all", label: tx("Activer partout"), detail: "", run: () => setEnabled(e.id, true) },
+    ],
+    projectDisabled: [
+      { id: "here", label: tx("Réactiver dans ce projet"), detail: tx("Désactivée ici seulement"), run: () => setEnabledHere(e.id, null) },
+      { id: "all", label: tx("Désactiver partout"), detail: "", run: () => setEnabled(e.id, false) },
+    ],
+    projectEnabled: [
+      { id: "here", label: tx("Désactiver dans ce projet"), detail: tx("Activée ici seulement"), run: () => setEnabledHere(e.id, null) },
+      { id: "all", label: tx("Activer partout"), detail: "", run: () => setEnabled(e.id, true) },
+    ],
+  };
+  const items = actions[e.activation];
+  openPick({
+    placeholder: e.displayName,
+    items: items.map(({ id, label, detail }) => ({ id, label, detail })),
+    onAccept: (id) => void items.find((i) => i.id === id)?.run(),
+  });
+}
+
+/** À l'ouverture d'un autre projet : ses choix d'extensions s'appliquent. */
+export function reloadForWorkspace() {
+  if (Object.keys(settings["extensions.projects"]).length) void loadExtensions();
 }
 
 /** Extension en cours d'installation ou de désinstallation (identifiant), pour la vue. */
