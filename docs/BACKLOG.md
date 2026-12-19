@@ -337,6 +337,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 
 | Prio | Taille | Élément |
 |---|---|---|
+| ✅ P1 | S | **Étude du moteur** : Wasmtime, wasmi et Web Worker mesurés (taille, démarrage, isolation), architecture, API et découpage proposés dans [EXTENSIONS-HOST.md](EXTENSIONS-HOST.md) ; choix à valider |
 | P1 | L | **Hôte WebAssembly** (Wasmtime, composants WASI) : extensions écrites en Rust, TypeScript (via Javy ou ComponentizeJS), Go… ; mémoire et temps CPU limités, plantage sans effet sur l'IDE |
 | P1 | L | **API Atlas versionnée** (WIT) : commandes, éditeur (sélection, décorations, actions de code), espace de travail (fichiers en lecture et écriture selon les droits), terminal, tâches, notifications, diagnostics, arbres et vues web dans un panneau isolé (iframe sandbox) |
 | P1 | M | **Droits déclarés et accordés** : système de fichiers (projet, lecture seule), réseau (domaines listés), processus, secrets ; demande à l'installation, révocable, journal des accès |
