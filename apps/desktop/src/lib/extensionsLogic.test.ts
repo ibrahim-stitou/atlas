@@ -360,3 +360,43 @@ describe("paramètres des extensions", () => {
     expect(settingLabel("demo.format_on-save")).toBe("Format on save");
   });
 });
+
+describe("extensions avec code", () => {
+  it("lit le composant et les commandes d'un paquet Atlas", () => {
+    const m = parseManifest("acme.hello", "atlas", {
+      main: "./bin/hello.wasm",
+      contributes: {
+        commands: [
+          { command: "hello.greet", title: "saluer", category: "Bonjour" },
+          { command: "hello.greet", title: "doublon" },
+          { command: "sans-point", title: "invalide" },
+          { command: "hello.untitled" },
+          { command: "hello.loop", title: "Bonjour : boucle" },
+        ],
+      },
+    });
+    expect(m.main).toBe("bin/hello.wasm");
+    expect(m.commands).toEqual([
+      { command: "hello.greet", title: "Bonjour : saluer" },
+      { command: "hello.loop", title: "Bonjour : boucle" },
+    ]);
+    expect(m.unsupported).toEqual([]);
+  });
+
+  it("refuse un composant hors du paquet ou qui n'est pas du WebAssembly", () => {
+    for (const main of ["../x.wasm", "C:/x.wasm", "extension.js"]) {
+      const m = parseManifest("a.b", "atlas", { main, contributes: { commands: [{ command: "a.run", title: "Lancer" }] } });
+      expect(m.main).toBeUndefined();
+      expect(m.commands).toEqual([]);
+      expect(m.unsupported).toEqual(["code de l'extension (composant .wasm attendu)"]);
+    }
+  });
+
+  it("ignore les commandes sans composant, et le code des paquets VS Code", () => {
+    expect(parseManifest("a.b", "atlas", { contributes: { commands: [{ command: "a.run", title: "Lancer" }] } }).commands).toEqual([]);
+    const v = parseManifest("a.b", "vsix", { main: "./out/extension.wasm", contributes: { commands: [{ command: "a.run", title: "Lancer" }] } });
+    expect(v.main).toBeUndefined();
+    expect(v.commands).toEqual([]);
+    expect(v.unsupported).toEqual(["commandes", "code de l'extension"]);
+  });
+});

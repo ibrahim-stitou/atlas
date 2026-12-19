@@ -70,6 +70,11 @@ export interface ExtensionSetting {
   order: number;
 }
 
+export interface CommandContribution {
+  command: string;
+  title: string;
+}
+
 export interface ExtensionManifest {
   id: string;
   kind: PackageKind;
@@ -87,6 +92,10 @@ export interface ExtensionManifest {
   grammars: GrammarContribution[];
   iconThemes: IconThemeContribution[];
   settings: ExtensionSetting[];
+  /** Composant WebAssembly de l'extension (`main`), exécuté par `atlas-ext-host`. */
+  main?: string;
+  /** Commandes de la palette, exécutées par le composant. */
+  commands: CommandContribution[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
   unsupported: string[];
 }
@@ -194,6 +203,23 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const display = str(m.displayName) || str(m.name, id);
   const settings = kind === "atlas" ? parseConfiguration(id, display, c.configuration) : [];
 
+  // Code : un composant WebAssembly, et les commandes qu'il exécute (sans composant, aucune).
+  const mainPath = kind === "atlas" ? safeRelative(m.main) : null;
+  const main = mainPath?.endsWith(".wasm") ? mainPath : undefined;
+  if (kind === "atlas" && m.main !== undefined && !main) unsupported.push("code de l'extension (composant .wasm attendu)");
+  const commands: CommandContribution[] = [];
+  if (main) {
+    const seen = new Set<string>();
+    for (const cmd of arr(c.commands)) {
+      const command = str(cmd?.command);
+      const title = str(cmd?.title);
+      if (!/^[A-Za-z][\w-]*(\.[\w-]+)+$/.test(command) || !title || seen.has(command)) continue;
+      seen.add(command);
+      const category = str(cmd?.category);
+      commands.push({ command, title: category ? `${category} : ${title}` : title });
+    }
+  }
+
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
     if (m.main || m.browser) unsupported.push("code de l'extension");
@@ -215,6 +241,8 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     grammars,
     iconThemes,
     settings,
+    main,
+    commands,
     unsupported: [...new Set(unsupported)],
   };
 }

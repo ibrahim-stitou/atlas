@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show, untrack } from "solid-js";
 import { docSymbols, openWorkspaceSymbol, workspaceSymbols } from "../lib/lsp";
-import { commands } from "../lib/commands";
+import { commands as atlasCommands } from "../lib/commands";
+import { extensionCommands } from "../lib/extensionHost";
 import { rank, type FuzzyMatch } from "../lib/fuzzy";
 import type { FileItem } from "../lib/ipc";
 import { baseName, norm } from "../lib/paths";
@@ -110,6 +111,7 @@ export function CommandPalette() {
       }));
     }
     if (q.startsWith(">")) {
+      const commands = [...atlasCommands, ...extensionCommands()];
       const run = (c: (typeof commands)[number]) => () => {
         noteCommand(c.id);
         c.run();

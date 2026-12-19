@@ -64,6 +64,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `grammars` | Grammaires TextMate au format JSON (`language`, `scopeName`, `path`, `injectTo` facultatif). Un langage sans `grammar` est coloré par la grammaire qui le désigne ; une grammaire peut en inclure une autre par sa portée. |
 | `languageServers` | Programme à lancer (cherché dans le PATH) pour ces extensions de fichier. Atlas demande l'autorisation à l'installation ; refuser installe l'extension désactivée. |
 | `configuration` | Paramètres, au format VS Code (un objet `{ title, properties }` ou une liste de tels objets). Ils s'affichent dans **Paramètres › Extensions**, groupés par `title`, et sont enregistrés dans `settings.json` comme ceux d'Atlas. Voir ci-dessous. |
+| `main`, `commands` | Code de l'extension : composant WebAssembly (`.wasm`) et commandes de la palette qu'il exécute (`command`, `title`, `category` facultative). Voir « Extensions avec code ». |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
 256 Mo.
@@ -108,6 +109,24 @@ extensions (la plus longue d'abord), langage, dossiers ouverts ou fermés, varia
 clairs. Les icônes de police (`fontCharacter`, comme Seti) ne sont pas encore prises en charge : les icônes
 d'Atlas les remplacent, comme pour tout fichier que le thème ne couvre pas.
 
+### Extensions avec code (`main`)
+
+Une extension peut exécuter du code : un composant WebAssembly qui implémente l'API
+[`atlas:api`](../crates/atlas-ext-host/wit/atlas.wit). Il tourne hors d'Atlas, dans le processus
+`atlas-ext-host`, sans accès aux fichiers, au réseau ni aux variables d'environnement, avec 64 Mo de
+mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
+Exemple complet en Rust : [`examples/extensions/hello`](../examples/extensions/hello).
+
+```sh
+rustup target add wasm32-wasip2
+cd examples/extensions/hello && cargo build --release --target wasm32-wasip2
+# paquet : atlas-extension.json + hello.wasm dans un zip renommé en .atlasx
+```
+
+Pour l'instant l'hôte n'est pas fourni avec Atlas : `cargo build -p atlas-ext-host --release`, puis placer
+`atlas-ext-host` à côté de l'exécutable d'Atlas (ou le désigner par `ATLAS_EXT_HOST`). Conception et suite :
+[EXTENSIONS-HOST.md](EXTENSIONS-HOST.md).
+
 ## Code
 
 | Fichier | Rôle |
@@ -116,3 +135,6 @@ d'Atlas les remplacent, comme pour tout fichier que le thème ne couvre pas.
 | `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas, et → étiquettes de coloration) |
 | `apps/desktop/src/lib/textmate.ts` | Registre des grammaires, découpage ligne à ligne pour CodeMirror |
 | `apps/desktop/src/lib/extensions.ts` | Chargement au démarrage, enregistrement des contributions, commandes d'installation et de gestion |
+| `crates/atlas-ext-host` | Hôte des extensions avec code (Wasmtime), processus séparé |
+| `apps/desktop/src-tauri/src/ext_host.rs` | Lancement de l'hôte et dialogue avec lui |
+| `apps/desktop/src/lib/extensionHost.ts` | Commandes des extensions dans la palette, messages affichés |

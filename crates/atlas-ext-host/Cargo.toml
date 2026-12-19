@@ -1,0 +1,17 @@
+[package]
+name = "atlas-ext-host"
+description = "Hôte des extensions Atlas avec code : composants WebAssembly isolés (Wasmtime), dans un processus séparé"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "atlas-ext-host"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow = "1"
+wasmtime = { version = "51", default-features = false, features = ["runtime", "std", "cranelift", "component-model", "parallel-compilation", "anyhow"] }
+wasmtime-wasi = { version = "51", default-features = false, features = ["p2"] }

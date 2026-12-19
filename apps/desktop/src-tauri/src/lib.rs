@@ -1,6 +1,7 @@
 use tauri::Manager;
 mod claude;
 mod dap;
+mod ext_host;
 mod extensions;
 mod fs;
 mod git;
@@ -98,6 +99,7 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         .manage(lsp::LspServers::default())
         .manage(dap::DapSessions::default())
+        .manage(ext_host::ExtHost::default())
         .manage(system::Probe::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
@@ -177,6 +179,8 @@ pub fn run() {
             extensions::extension_open_vsx_info,
             extensions::extension_install_open_vsx,
             extensions::extension_open_vsx_search,
+            ext_host::extension_run_command,
+            ext_host::extension_host_unload,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,
@@ -231,6 +235,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 app.state::<lsp::LspServers>().stop_all();
                 app.state::<dap::DapSessions>().stop_all();
+                app.state::<ext_host::ExtHost>().stop();
                 app.state::<claude::AssistState>().stop_all();
             }
         });

@@ -1,8 +1,8 @@
 # Extensions avec code : étude du moteur (phase 2)
 
 Étude du 19 décembre 2026, préalable à la phase 2 du backlog (section 20.3). Elle compare les moteurs
-possibles sur des mesures réelles, puis propose une architecture et un découpage. **Rien n'est encore
-développé : les choix marqués « à valider » attendent une décision.**
+possibles sur des mesures réelles, puis propose une architecture et un découpage. Les choix ont été
+arrêtés le même jour (voir [Décisions](#décisions)) ; le lot 1 est développé.
 
 ## Ce qu'on attend du moteur
 
@@ -63,7 +63,7 @@ la mémoire ferme Atlas, sans parade pour le JavaScript. Il ne convient pas à d
 wasmi est léger mais oblige à inventer et maintenir notre propre interface binaire, pour chaque langage :
 c'est le coût que le modèle de composants de Wasmtime évite.
 
-## Architecture proposée (à valider)
+## Architecture retenue
 
 **Wasmtime, dans un processus séparé téléchargé à la demande.**
 
@@ -121,7 +121,7 @@ serveur de langage.
    partagé). À mesurer au lot 3 avant de choisir.
 3. Go (TinyGo) et Python (componentize-py) suivent sans travail d'Atlas, grâce aux composants.
 
-## Découpage proposé
+## Découpage
 
 | Lot | Contenu | Livrable vérifiable |
 |---|---|---|
@@ -130,11 +130,30 @@ serveur de langage.
 | 3 | API `editor`, `workspace`, `diagnostics`, `settings` ; TypeScript (mesure ComponentizeJS ou Javy) | Une extension de vérification (ex. règles d'un framework) qui souligne des problèmes |
 | 4 | `net`, `process`, `secrets`, journal des accès ; profileur (temps d'activation, mémoire, appels lents) | Une extension qui interroge une API distante autorisée et une autre refusée |
 
-## Questions à trancher
+## Décisions
 
-1. **Moteur** : Wasmtime dans un processus téléchargé à la demande (recommandé), Wasmtime intégré au cœur
-   (+2 Mo pour tout le monde, plus simple), ou wasmi (léger, API maison) ?
-2. **TypeScript** dès le lot 1, ou Rust seul d'abord (recommandé : l'API se stabilise avant d'en générer
-   les liaisons TypeScript) ?
-3. **Compatibilité VS Code** (hôte Node, API `vscode` partielle) : écartée pour l'instant, au profit des
-   contributions déclaratives déjà importées ? Elle ajouterait Node (plusieurs dizaines de Mo) et une large surface d'attaque.
+1. **Moteur** : Wasmtime (Cranelift) dans le processus séparé `atlas-ext-host`. Atlas ne grossit pas pour
+   qui n'utilise pas d'extension avec code ; l'hôte sera téléchargé à la demande (lot 2).
+2. **Langage des auteurs** : Rust seul au lot 1 ; TypeScript au lot 3, quand l'API se sera stabilisée.
+3. **Compatibilité VS Code** (hôte Node) : écartée pour l'instant. Les contributions déclaratives des
+   paquets `.vsix` restent importées ; leur code est signalé comme non pris en charge.
+
+## Lot 1 : état
+
+- `crates/atlas-ext-host` : exécutable qui lit des requêtes JSON sur l'entrée standard (une par ligne :
+  `load`, `runCommand`, `unload`, `ping`) et y répond sur la sortie standard, où il écrit aussi les
+  notifications des extensions (`showMessage`). API : [`wit/atlas.wit`](../crates/atlas-ext-host/wit/atlas.wit)
+  (`window.show-message` ; exports `activate`, `run-command`).
+- Limites par extension : 64 Mo de mémoire, 5 s par appel (interruption par époques Wasmtime, pas de
+  10 ms). Au-delà, ou si elle plante, l'extension est déchargée ; elle est rechargée au prochain appel.
+  WASI sans fichiers, réseau ni variables d'environnement.
+- Atlas (`src-tauri/src/ext_host.rs`) lance l'hôte au premier appel, le relance s'il s'arrête et le
+  juge bloqué après 15 s sans réponse. Le chemin du composant est recalculé et vérifié côté Rust : il ne
+  peut pas sortir du dossier de l'extension.
+- Manifeste : `main` (composant `.wasm`) et `contributes.commands` ; les commandes apparaissent dans la
+  palette des extensions actives.
+- Exemple : [`examples/extensions/hello`](../examples/extensions/hello) (une commande qui salue, une
+  boucle sans fin, une mémoire sans fin).
+- Pas encore livré avec Atlas : l'hôte se compile (`cargo build -p atlas-ext-host --release`) et se place à
+  côté de l'exécutable d'Atlas, ou se désigne par la variable `ATLAS_EXT_HOST`. Le téléchargement à la
+  demande est l'objet du lot 2.

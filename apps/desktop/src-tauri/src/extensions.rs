@@ -2,7 +2,8 @@
 //! `.vsix` de VS Code (manifeste `extension/package.json`), extraits dans
 //! `<données>/extensions/<éditeur.nom>/`. Le cœur ne fait qu'installer, lister et retirer :
 //! l'interface lit les manifestes et enregistre les contributions (thèmes, snippets, langages,
-//! serveurs de langage). Aucune extension n'exécute de code à ce stade.
+//! serveurs de langage). Le code des extensions (composant WebAssembly) s'exécute hors d'Atlas,
+//! dans `atlas-ext-host` (`ext_host.rs`).
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -69,6 +70,29 @@ pub fn extension_id(manifest: &serde_json::Value) -> Result<String, String> {
         Ok(id)
     } else {
         Err(format!("identifiant d'extension invalide : {id}"))
+    }
+}
+
+/// Composant WebAssembly `main` de l'extension installée `id` ; refusé s'il sort de son dossier.
+pub fn component_path(id: &str, main: &str) -> CmdResult<PathBuf> {
+    component_in(&root()?, id, main)
+}
+
+fn component_in(root: &Path, id: &str, main: &str) -> CmdResult<PathBuf> {
+    extension_id(&serde_json::json!({ "publisher": "x", "name": id }))?;
+    let rel = Path::new(main);
+    let inside = !main.is_empty()
+        && rel
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    if !inside || rel.extension().and_then(|e| e.to_str()) != Some("wasm") {
+        return Err(format!("composant invalide : {main}"));
+    }
+    let path = root.join(id).join(rel);
+    if path.is_file() {
+        Ok(path)
+    } else {
+        Err(format!("composant introuvable : {main}"))
     }
 }
 
@@ -307,6 +331,26 @@ pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn composant_dans_son_dossier() {
+        let root = std::env::temp_dir().join(format!("atlas-ext-comp-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("acme.hello/bin")).unwrap();
+        std::fs::write(root.join("acme.hello/bin/hello.wasm"), b"\0asm").unwrap();
+        assert!(component_in(&root, "acme.hello", "bin/hello.wasm").is_ok());
+        for bad in [
+            "../x.wasm",
+            "/abs.wasm",
+            "bin/hello.txt",
+            "",
+            "bin/../bin/hello.wasm",
+        ] {
+            assert!(component_in(&root, "acme.hello", bad).is_err(), "{bad}");
+        }
+        assert!(component_in(&root, "../acme", "bin/hello.wasm").is_err());
+        assert!(component_in(&root, "acme.hello", "absent.wasm").is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     fn package(files: &[(&str, &str)]) -> Vec<u8> {
         let mut buf = Vec::new();

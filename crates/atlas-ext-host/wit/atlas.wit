@@ -1,0 +1,20 @@
+// API des extensions Atlas avec code. Version 0.1 : commandes et messages ; le reste viendra par
+// lots (éditeur, fichiers du projet, diagnostics, réseau), chacun soumis à un droit déclaré.
+package atlas:api@0.1.0;
+
+interface window {
+  enum level { info, warning, error }
+
+  /// Notification dans Atlas.
+  show-message: func(level: level, message: string);
+}
+
+world extension {
+  import window;
+
+  /// Appelé une fois, au premier usage de l'extension.
+  export activate: func() -> result<_, string>;
+
+  /// Commande déclarée dans `contributes.commands`. `args` : JSON ; renvoie un JSON.
+  export run-command: func(command: string, args: string) -> result<string, string>;
+}

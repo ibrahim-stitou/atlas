@@ -1,0 +1,16 @@
+{
+  "publisher": "acme",
+  "name": "hello",
+  "displayName": "Bonjour (exemple WebAssembly)",
+  "version": "0.1.0",
+  "description": "Extension d'exemple avec code : une commande, et deux qui montrent les limites de l'hôte.",
+  "engines": { "atlas": ">=0.5.0" },
+  "main": "hello.wasm",
+  "contributes": {
+    "commands": [
+      { "command": "hello.greet", "title": "Bonjour : saluer" },
+      { "command": "hello.loop", "title": "Bonjour : boucle sans fin (interrompue après 5 s)" },
+      { "command": "hello.memory", "title": "Bonjour : mémoire sans fin (refusée au-delà de 64 Mo)" }
+    ]
+  }
+}

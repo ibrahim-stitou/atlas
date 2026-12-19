@@ -9,6 +9,7 @@ import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
 import { extensionConfiguration, setExtensionSettings } from "./extensionSettings";
+import { setExtensionCommands, unloadExtension } from "./extensionHost";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
@@ -106,6 +107,9 @@ export async function loadExtensions() {
   );
   setExtensionSettings(active.flatMap((e) => e.settings));
   setExtensionServers(active.flatMap((e) => e.servers.map((s) => ({ ...s, extension: e.id, configuration: () => extensionConfiguration(e.id) }))));
+  // Import tardif : `commands` importe ce module.
+  const { commands } = await import("./commands");
+  setExtensionCommands(active, new Set(commands.map((c) => c.id)));
 }
 
 /** Résumé des contributions, pour la liste et les notifications. */
@@ -118,6 +122,7 @@ export function contributions(e: ExtensionManifest): string {
   count(e.languages.length, "langage", "langages");
   count(e.servers.length, "serveur de langage", "serveurs de langage");
   count(e.settings.length, "paramètre", "paramètres");
+  count(e.commands.length, "commande", "commandes");
   return out.join(", ") || "aucune contribution utilisable";
 }
 
@@ -184,6 +189,7 @@ export async function uninstallExtension(ext: InstalledExtension) {
   setBusy(ext.id);
   try {
     await invoke("extension_uninstall", { id: ext.id });
+    unloadExtension(ext.id);
     await updateSetting("extensions.disabled", settings["extensions.disabled"].filter((x) => x !== ext.id));
     await loadExtensions();
     notify(`${ext.displayName} désinstallée.`);
@@ -278,6 +284,8 @@ export async function installFromFile() {
 
 /** Après une installation : autorisation des serveurs de langage, puis résumé. */
 async function afterInstall(id: string) {
+  // Mise à jour : l'ancienne version chargée dans le moteur est oubliée.
+  unloadExtension(id);
   await loadExtensions();
   const ext = installed().find((e) => e.id === id);
   if (!ext) return;
