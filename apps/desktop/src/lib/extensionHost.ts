@@ -1,14 +1,18 @@
 // Extensions avec code : leurs commandes dans la palette, exécutées par `atlas-ext-host` (composant
-// WebAssembly isolé, hors du processus d'Atlas), leur activation (`activationEvents`), et les
-// messages qu'elles affichent.
+// WebAssembly isolé, hors du processus d'Atlas), leur activation (`activationEvents`), l'analyse des
+// fichiers (`contributes.diagnostics`), les messages qu'elles affichent et leurs questions à Atlas
+// (fichier affiché, sélection, paramètres). Chaque appel transmet le projet ouvert et les droits accordés.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { Command } from "./commands";
-import { type ExtensionManifest, languageIdOf, shouldActivate } from "./extensionsLogic";
+import { extensionSettings, extensionSettingValue } from "./extensionSettings";
+import { diagnosesLanguage, type ExtensionManifest, languageIdOf, projectRelative, shouldActivate } from "./extensionsLogic";
 import { fs } from "./ipc";
+import { type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notify, notifyError, notifyWarning } from "./notify";
-import { activePath, workspace } from "./workspace";
+import { settings } from "./settings";
+import { activePath, editorHooks, fileText, reloadCleanTabs, withView, workspace } from "./workspace";
 
 const [extensionCommands, setCommands] = createSignal<Command[]>([]);
 export { extensionCommands };
@@ -17,6 +21,10 @@ export { extensionCommands };
 export const MAX_CRASHES = 3;
 
 const names = new Map<string, string>();
+/** Extensions actives avec code, par identifiant. */
+const manifests = new Map<string, ExtensionManifest>();
+/** Problèmes relevés par chaque extension : chemin → liste. */
+const found = new Map<string, Record<string, LspDiagnostic[]>>();
 const crashes = new Map<string, number>();
 /** Extensions activées depuis le dernier chargement de la liste. */
 const activated = new Set<string>();
@@ -28,9 +36,11 @@ let languageIds: Record<string, string> = {};
 export function setExtensionCommands(active: ExtensionManifest[], taken: Set<string>) {
   const list: Command[] = [];
   const seen = new Set(taken);
+  manifests.clear();
   for (const e of active) {
     names.set(e.id, e.displayName);
     if (!e.main) continue;
+    manifests.set(e.id, e);
     const main = e.main;
     for (const c of e.commands) {
       if (seen.has(c.command)) continue;
@@ -39,6 +49,20 @@ export function setExtensionCommands(active: ExtensionManifest[], taken: Set<str
     }
   }
   setCommands(list);
+  // Problèmes des extensions retirées ou désactivées : effacés.
+  for (const id of [...found.keys()]) if (!manifests.has(id)) clearFound(id);
+}
+
+/** Projet ouvert et droits accordés (parmi ceux que l'extension déclare). */
+function context(extension: string) {
+  const declared = manifests.get(extension)?.permissions ?? [];
+  const granted = settings["extensions.granted"][extension] ?? [];
+  return { root: workspace() ?? null, permissions: declared.filter((p) => granted.includes(p)) };
+}
+
+function clearFound(extension: string) {
+  found.delete(extension);
+  setTaskDiagnostics({}, `ext:${extension}`);
 }
 
 /** Une erreur de l'hôte qui signale un arrêt de l'extension (et non une erreur qu'elle renvoie). */
@@ -66,13 +90,13 @@ async function track<T>(extension: string, call: () => Promise<T>): Promise<T | 
 }
 
 export function runExtensionCommand(extension: string, main: string, command: string, args: unknown = null) {
-  return track(extension, () => invoke<unknown>("extension_run_command", { extension, main, command, args }));
+  return track(extension, () => invoke<unknown>("extension_run_command", { extension, main, command, args, context: context(extension) }));
 }
 
 function activate(e: ExtensionManifest) {
   if (!e.main || activated.has(e.id)) return;
   activated.add(e.id);
-  void track(e.id, () => invoke("extension_activate", { extension: e.id, main: e.main }));
+  void track(e.id, () => invoke("extension_activate", { extension: e.id, main: e.main, context: context(e.id) }));
 }
 
 /** Après le chargement de la liste : active les extensions dont un événement est déjà réalisé. */
@@ -99,9 +123,43 @@ createRoot(() =>
   ),
 );
 
+/** Analyse `path` par les extensions qui relèvent les problèmes de son langage (droit `workspace:read`). */
+async function diagnose(path: string) {
+  const rel = projectRelative(workspace(), path);
+  if (!rel) return;
+  const language = languageIdOf(path, languageIds);
+  const readers = [...manifests.values()].filter((e) => diagnosesLanguage(e.diagnostics, language) && context(e.id).permissions.includes("workspace:read"));
+  if (!readers.length) return;
+  const text = await fileText(path).catch(() => null);
+  if (text === null) return;
+  for (const e of readers) {
+    const list = await track(e.id, () => invoke<LspDiagnostic[]>("extension_diagnose", { extension: e.id, main: e.main, context: context(e.id), file: rel, text }));
+    if (!list || !manifests.has(e.id)) continue;
+    const byPath = { ...found.get(e.id) };
+    if (list.length) byPath[path] = list;
+    else delete byPath[path];
+    found.set(e.id, byPath);
+    setTaskDiagnostics(byPath, `ext:${e.id}`);
+  }
+}
+
+// Analyse à l'ouverture et à l'enregistrement. `activePath` change juste avant que l'éditeur affiche
+// le nouveau document : l'analyse attend la fin de ce changement.
+createRoot(() =>
+  createEffect(
+    on(activePath, (path) => {
+      if (path && manifests.size) queueMicrotask(() => void diagnose(path));
+    }),
+  ),
+);
+editorHooks.saved.push((path) => {
+  if (manifests.size) void diagnose(path);
+});
+
 /** Oublie l'instance chargée (mise à jour, désinstallation) : la prochaine commande relit le paquet. */
 export function unloadExtension(extension: string) {
   activated.delete(extension);
+  clearFound(extension);
   invoke("extension_host_unload", { extension }).catch(() => {});
 }
 
@@ -111,6 +169,11 @@ interface HostMessage {
 }
 
 void listen<HostMessage>("ext-host://message", ({ payload }) => {
+  // Fichier du projet écrit par une extension : les onglets non modifiés sont relus.
+  if (payload.method === "fileWritten") {
+    void reloadCleanTabs();
+    return;
+  }
   if (payload.method === "downloading") {
     notify("Téléchargement du moteur des extensions avec code (une seule fois par version d'Atlas)…", { kind: "info" });
     return;
@@ -118,4 +181,55 @@ void listen<HostMessage>("ext-host://message", ({ payload }) => {
   if (payload.method !== "showMessage") return;
   const { extension, level, message } = payload.params;
   notify(`${names.get(extension) ?? extension} : ${message ?? ""}`, { kind: level ?? "info" });
+});
+
+interface HostRequest {
+  id: string;
+  method: string;
+  params: { extension: string; text?: string; key?: string };
+}
+
+/** Réponse à une question d'une extension ; les droits sont vérifiés par l'hôte avant la question. */
+function answer({ method, params }: HostRequest): unknown {
+  switch (method) {
+    case "editor.activeFile": {
+      const path = activePath();
+      return path ? projectRelative(workspace(), path) : null;
+    }
+    case "editor.selection": {
+      let text: string | null = null;
+      withView((v) => {
+        const { from, to } = v.state.selection.main;
+        if (from < to) text = v.state.sliceDoc(from, to);
+      });
+      return text;
+    }
+    case "editor.replaceSelection": {
+      let done = false;
+      withView((v) => {
+        v.dispatch(v.state.replaceSelection(params.text ?? ""));
+        done = true;
+      });
+      if (!done) throw new Error("aucun fichier affiché");
+      return null;
+    }
+    case "settings.get": {
+      // Seulement les paramètres que l'extension déclare.
+      const s = extensionSettings().find((x) => x.key === params.key && x.extension === params.extension);
+      return s ? extensionSettingValue(s) : null;
+    }
+    default:
+      throw new Error(`question inconnue : ${method}`);
+  }
+}
+
+void listen<HostRequest>("ext-host://request", ({ payload }) => {
+  let result: unknown = null;
+  let error: string | null = null;
+  try {
+    result = answer(payload) ?? null;
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+  void invoke("extension_host_reply", { id: payload.id, result, error }).catch(() => {});
 });

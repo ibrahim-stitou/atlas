@@ -100,6 +100,8 @@ export interface ExtensionManifest {
   /** Commandes de la palette, exécutées par le composant. */
   commands: CommandContribution[];
   activationEvents: ActivationEvent[];
+  /** Langages dont le composant relève les problèmes (`contributes.diagnostics`, `*` : tous). */
+  diagnostics: string[];
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
   permissions: string[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
@@ -227,6 +229,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   }
 
   const activationEvents = main ? parseActivationEvents(m.activationEvents) : [];
+  const diagnostics = main ? [...new Set(strings(c.diagnostics).filter((l) => /^(\*|[\w.+#-]+)$/.test(l)))] : [];
   const permissions = main ? strings(m.permissions).filter((p) => PERMISSION.test(p)) : [];
   if (main && strings(m.permissions).length > permissions.length) unsupported.push("droits inconnus");
 
@@ -254,6 +257,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     main,
     commands,
     activationEvents,
+    diagnostics,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],
   };
@@ -869,4 +873,20 @@ export function configurationSection(nested: Record<string, unknown>, section: u
     node = node[seg];
   }
   return node;
+}
+
+/** L'extension relève-t-elle les problèmes des fichiers du langage `language` ? */
+export const diagnosesLanguage = (languages: string[], language: string | undefined) => !!language && languages.some((l) => l === "*" || l === language);
+
+/** Chemin relatif au projet (séparateurs `/`), ou null hors du projet. */
+export function projectRelative(root: string | null | undefined, path: string): string | null {
+  if (!root) return null;
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  const r = norm(root);
+  const p = norm(path);
+  const windows = /^[a-z]:/i.test(r);
+  const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (!same(p.slice(0, r.length), r) || p[r.length] !== "/") return null;
+  const rel = p.slice(r.length + 1);
+  return rel && !rel.split("/").includes("..") ? rel : null;
 }

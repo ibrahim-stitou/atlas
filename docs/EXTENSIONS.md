@@ -66,6 +66,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `configuration` | Paramètres, au format VS Code (un objet `{ title, properties }` ou une liste de tels objets). Ils s'affichent dans **Paramètres › Extensions**, groupés par `title`, et sont enregistrés dans `settings.json` comme ceux d'Atlas. Voir ci-dessous. |
 | `main`, `commands` | Code de l'extension : composant WebAssembly (`.wasm`) et commandes de la palette qu'il exécute (`command`, `title`, `category` facultative). Voir « Extensions avec code ». |
 | `activationEvents` | Quand charger le code sans attendre une commande : `onStartupFinished`, `onLanguage:<id>`, `workspaceContains:<nom>`. |
+| `contributes.diagnostics` | Langages (ou `*`) dont le composant relève les problèmes, à l'ouverture et à l'enregistrement ; demande `workspace:read`. |
 | `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`. Accordés par l'utilisateur avant le premier chargement. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
@@ -115,8 +116,10 @@ d'Atlas les remplacent, comme pour tout fichier que le thème ne couvre pas.
 
 Une extension peut exécuter du code : un composant WebAssembly qui implémente l'API
 [`atlas:api`](../crates/atlas-ext-host/wit/atlas.wit). Il tourne hors d'Atlas, dans le processus
-`atlas-ext-host`, sans accès aux fichiers, au réseau ni aux variables d'environnement, avec 64 Mo de
-mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
+`atlas-ext-host`, sans accès direct aux fichiers, au réseau ni aux variables d'environnement, avec 64 Mo
+de mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
+Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du projet, lire ses paramètres
+et signaler des problèmes, dans la limite des droits accordés (`permissions`).
 Exemple complet en Rust : [`examples/extensions/hello`](../examples/extensions/hello).
 
 ```sh

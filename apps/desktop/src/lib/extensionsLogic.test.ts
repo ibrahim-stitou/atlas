@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activation, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { activation, diagnosesLanguage, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -431,5 +431,28 @@ describe("activation et droits des extensions avec code", () => {
     expect(missingPermissions(m.permissions, ["workspace:read", "secrets"])).toEqual(["net:api.github.com", "process:git"]);
     expect(missingPermissions([], [])).toEqual([]);
     expect(m.permissions.map(describePermission)).toEqual(["lire les fichiers du projet", "joindre api.github.com", "lancer le programme git", "conserver des secrets (jetons)"]);
+  });
+});
+
+describe("API des extensions avec code", () => {
+  it("lit les langages analysés, seulement avec du code", () => {
+    const m = parseManifest("a.b", "atlas", { main: "x.wasm", contributes: { diagnostics: ["markdown", "markdown", "*", "pas bon", 3] } });
+    expect(m.diagnostics).toEqual(["markdown", "*"]);
+    expect(parseManifest("a.b", "atlas", { contributes: { diagnostics: ["markdown"] } }).diagnostics).toEqual([]);
+    expect(diagnosesLanguage(["markdown"], "markdown")).toBe(true);
+    expect(diagnosesLanguage(["markdown"], "rust")).toBe(false);
+    expect(diagnosesLanguage(["*"], "rust")).toBe(true);
+    expect(diagnosesLanguage(["*"], undefined)).toBe(false);
+  });
+
+  it("donne le chemin relatif au projet, ou null hors du projet", () => {
+    expect(projectRelative("C:\\p\\app", "C:\\p\\app\\src\\a.md")).toBe("src/a.md");
+    expect(projectRelative("C:/p/app/", "c:/P/App/a.md")).toBe("a.md");
+    expect(projectRelative("/home/p", "/home/p/a.md")).toBe("a.md");
+    expect(projectRelative("/home/p", "/home/P/a.md")).toBeNull();
+    expect(projectRelative("/home/p", "/home/pp/a.md")).toBeNull();
+    expect(projectRelative("/home/p", "/home/p")).toBeNull();
+    expect(projectRelative("/home/p", "/home/p/../x")).toBeNull();
+    expect(projectRelative(null, "/home/p/a.md")).toBeNull();
   });
 });

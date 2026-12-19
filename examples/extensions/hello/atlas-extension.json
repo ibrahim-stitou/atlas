@@ -2,15 +2,52 @@
   "publisher": "acme",
   "name": "hello",
   "displayName": "Bonjour (exemple WebAssembly)",
-  "version": "0.1.0",
-  "description": "Extension d'exemple avec code : une commande, et deux qui montrent les limites de l'hôte.",
-  "engines": { "atlas": ">=0.5.0" },
+  "version": "0.2.0",
+  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, et limites de l'hôte.",
+  "engines": {
+    "atlas": ">=0.5.0"
+  },
   "main": "hello.wasm",
   "contributes": {
     "commands": [
-      { "command": "hello.greet", "title": "Bonjour : saluer" },
-      { "command": "hello.loop", "title": "Bonjour : boucle sans fin (interrompue après 5 s)" },
-      { "command": "hello.memory", "title": "Bonjour : mémoire sans fin (refusée au-delà de 64 Mo)" }
-    ]
-  }
+      {
+        "command": "hello.greet",
+        "title": "Bonjour : saluer"
+      },
+      {
+        "command": "hello.upper",
+        "title": "Bonjour : sélection en majuscules"
+      },
+      {
+        "command": "hello.loop",
+        "title": "Bonjour : boucle sans fin (interrompue après 5 s)"
+      },
+      {
+        "command": "hello.memory",
+        "title": "Bonjour : mémoire sans fin (refusée au-delà de 64 Mo)"
+      }
+    ],
+    "diagnostics": [
+      "markdown",
+      "plaintext"
+    ],
+    "configuration": {
+      "title": "Bonjour",
+      "properties": {
+        "hello.marker": {
+          "type": "string",
+          "default": "TODO",
+          "description": "Mot signalé par l'analyse de l'extension."
+        }
+      }
+    }
+  },
+  "permissions": [
+    "workspace:read",
+    "workspace:write"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:plaintext"
+  ]
 }

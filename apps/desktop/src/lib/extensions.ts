@@ -149,6 +149,7 @@ export function contributions(e: ExtensionManifest): string {
   count(e.servers.length, "serveur de langage", "serveurs de langage");
   count(e.settings.length, "paramètre", "paramètres");
   count(e.commands.length, "commande", "commandes");
+  if (e.diagnostics.length) out.push("analyse des fichiers");
   return out.join(", ") || "aucune contribution utilisable";
 }
 

@@ -76,6 +76,33 @@ describe("setJsoncValue", () => {
     expect(parseJsonc(setJsoncValue("{}", "a", 1))).toEqual({ a: 1 });
   });
 
+  it("remplace un tableau ou un objet entier", () => {
+    const text = `{
+  "extensions.disabled": ["a.b", "c.d"],
+  "extensions.granted": { "x.y": ["workspace:read", "workspace:write"], "z.w": [] }, // accordés
+  "editor.fontSize": 13
+}`;
+    let next = setJsoncValue(text, "extensions.disabled", ["e.f"]);
+    next = setJsoncValue(next, "extensions.granted", { "x.y": ["workspace:read"] });
+    expect(next).toContain("// accordés");
+    expect(parseJsonc(next)).toEqual({ "extensions.disabled": ["e.f"], "extensions.granted": { "x.y": ["workspace:read"] }, "editor.fontSize": 13 });
+  });
+
+  it("ignore une clé de même nom dans un objet imbriqué", () => {
+    const text = `{ "a": { "b": 1 }, "b": 2 }`;
+    expect(parseJsonc(setJsoncValue(text, "b", 3))).toEqual({ a: { b: 1 }, b: 3 });
+    expect(parseJsonc(setJsoncValue(`{ "a": { "b": 1 } }`, "b", 3))).toEqual({ a: { b: 1 }, b: 3 });
+  });
+
+  it("retire une clé avec undefined", () => {
+    expect(parseJsonc(setJsoncValue(file, "editor.wordWrap", undefined))).toEqual({ "editor.fontSize": 13, "files.autoSave": "off" });
+    const last = setJsoncValue(file, "files.autoSave", undefined);
+    expect(parseJsonc(last)).toEqual({ "editor.fontSize": 13, "editor.wordWrap": false });
+    expect(last).toContain("// Paramètres");
+    expect(setJsoncValue(file, "absent", undefined)).toBe(file);
+    expect(parseJsonc(setJsoncValue(`{ "a": [1, 2] }`, "a", undefined))).toEqual({});
+  });
+
   it("ne confond pas une clé avec une autre qui la contient", () => {
     const text = `{ "editor.fontSize": 13, "terminal.editor.fontSize": 9 }`;
     expect(parseJsonc(setJsoncValue(text, "editor.fontSize", 20))).toEqual({

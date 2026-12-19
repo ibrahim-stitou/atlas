@@ -362,12 +362,112 @@ export async function loadSettings(): Promise<string | null> {
   }
 }
 
-/** Remplace (ou ajoute) la valeur d'une clé de premier niveau en gardant commentaires et mise en forme. */
+/** Fin d'une chaîne JSON commençant en `i` (guillemet ouvrant). */
+function stringEnd(text: string, i: number): number {
+  let j = i + 1;
+  while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+  return j + 1;
+}
+
+/** Saute espaces et commentaires à partir de `i`. */
+function skipBlank(text: string, i: number): number {
+  for (;;) {
+    while (i < text.length && /\s/.test(text[i])) i++;
+    if (text.startsWith("//", i)) {
+      const nl = text.indexOf("\n", i);
+      i = nl < 0 ? text.length : nl;
+    } else if (text.startsWith("/*", i)) {
+      const close = text.indexOf("*/", i + 2);
+      i = close < 0 ? text.length : close + 2;
+    } else return i;
+  }
+}
+
+/** Fin de la valeur JSON qui commence en `i` : chaîne, objet ou tableau entier, ou littéral. */
+function valueEnd(text: string, i: number): number {
+  if (text[i] === '"') return stringEnd(text, i);
+  if (text[i] === "{" || text[i] === "[") {
+    let depth = 0;
+    let j = i;
+    while (j < text.length) {
+      const c = text[j];
+      if (c === '"') {
+        j = stringEnd(text, j);
+        continue;
+      }
+      if (text.startsWith("//", j) || text.startsWith("/*", j)) {
+        j = skipBlank(text, j);
+        continue;
+      }
+      if (c === "{" || c === "[") depth++;
+      else if ((c === "}" || c === "]") && --depth === 0) return j + 1;
+      j++;
+    }
+    return text.length;
+  }
+  let j = i;
+  while (j < text.length && !/[,}\]\r\n]/.test(text[j]) && !text.startsWith("//", j) && !text.startsWith("/*", j)) j++;
+  while (j > i && /\s/.test(text[j - 1])) j--;
+  return j;
+}
+
+/** Clé `key` du premier niveau : début de la clé, début et fin de sa valeur. */
+function topLevelEntry(text: string, key: string): { key: number; start: number; end: number } | null {
+  let depth = 0;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (text.startsWith("//", i) || text.startsWith("/*", i)) {
+      i = skipBlank(text, i);
+      continue;
+    }
+    if (c === '"') {
+      const end = stringEnd(text, i);
+      const colon = skipBlank(text, end);
+      if (depth === 1 && text[colon] === ":") {
+        let name: unknown = null;
+        try {
+          name = JSON.parse(text.slice(i, end));
+        } catch {
+          // Clé mal formée : ignorée.
+        }
+        const start = skipBlank(text, colon + 1);
+        if (name === key) return { key: i, start, end: valueEnd(text, start) };
+        i = valueEnd(text, start);
+        continue;
+      }
+      i = end;
+      continue;
+    }
+    if (c === "{" || c === "[") depth++;
+    else if (c === "}" || c === "]") depth--;
+    i++;
+  }
+  return null;
+}
+
+/** Remplace, ajoute ou retire (`undefined`) la valeur d'une clé de premier niveau, en gardant
+ *  commentaires et mise en forme. Les valeurs objets et tableaux sont remplacées entières. */
 export function setJsoncValue(text: string, key: string, value: unknown): string {
+  const found = topLevelEntry(text, key);
+  if (value === undefined) {
+    if (!found) return text;
+    // Retire la ligne de la clé et sa virgule (la suivante, sinon la précédente).
+    let from = found.key;
+    let to = found.end;
+    const after = skipBlank(text, to);
+    if (text[after] === ",") to = after + 1;
+    else {
+      let before = from - 1;
+      while (before >= 0 && /\s/.test(text[before])) before--;
+      if (text[before] === ",") from = before;
+    }
+    while (from > 0 && /[ \t]/.test(text[from - 1])) from--;
+    if (text[from - 1] === "\n" && /^[ \t]*\r?\n/.test(text.slice(to))) to += text.slice(to).indexOf("\n") + 1;
+    return text.slice(0, from) + text.slice(to);
+  }
   const literal = JSON.stringify(value);
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`("${escaped}"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|[^,}\\n\\r]+?)(\\s*[,}\\n\\r])`);
-  if (re.test(text)) return text.replace(re, (_m, head: string, _old: string, tail: string) => head + literal + tail);
+  if (found) return text.slice(0, found.start) + literal + text.slice(found.end);
   // Clé absente : ajoutée avant l'accolade fermante.
   const end = text.lastIndexOf("}");
   if (end < 0) return JSON.stringify({ [key]: value }, null, 2) + "\n";

@@ -7,7 +7,7 @@
 //! dialogue avec Atlas en JSON, une ligne par message.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Component as PathPart, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 wasmtime::component::bindgen!({ world: "extension", path: "wit" });
 
-use atlas::api::window;
+use atlas::api::{editor, settings, types, window, workspace};
 
 /// Mémoire maximale d'une extension.
 pub const MEMORY_LIMIT: usize = 64 << 20;
@@ -30,10 +30,40 @@ const CALL_TICKS: u64 = 500;
 
 /// Message envoyé à Atlas sans qu'il l'ait demandé (notification d'une extension).
 pub type Notify = Arc<dyn Fn(Value) + Send + Sync>;
+/// Requête à Atlas pendant un appel d'extension (éditeur, paramètres) : méthode, paramètres → réponse.
+pub type Call = Arc<dyn Fn(&str, Value) -> Result<Value, String> + Send + Sync>;
+
+/// Contexte d'un appel : projet ouvert et droits accordés à l'extension.
+#[derive(Clone, Debug, Default)]
+pub struct Context {
+    pub root: Option<PathBuf>,
+    pub permissions: Vec<String>,
+}
+
+impl Context {
+    pub fn from_params(p: &Value) -> Self {
+        Context {
+            root: p["root"]
+                .as_str()
+                .filter(|r| !r.is_empty())
+                .map(PathBuf::from),
+            permissions: p["permissions"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+}
 
 struct State {
     extension: String,
     notify: Notify,
+    call: Call,
+    ctx: Context,
     limits: StoreLimits,
     wasi: WasiCtx,
     table: ResourceTable,
@@ -48,13 +78,115 @@ impl WasiView for State {
     }
 }
 
+fn level_name(level: types::Level) -> &'static str {
+    match level {
+        types::Level::Info => "info",
+        types::Level::Warning => "warning",
+        types::Level::Error => "error",
+    }
+}
+
+impl State {
+    fn allow(&self, permission: &str) -> Result<(), String> {
+        if self.ctx.permissions.iter().any(|p| p == permission) {
+            Ok(())
+        } else {
+            Err(format!("droit « {permission} » non accordé"))
+        }
+    }
+
+    /// Chemin du projet désigné par `rel` ; refusé s'il en sort (`..`, absolu, lien vers l'extérieur).
+    fn project_path(&self, rel: &str) -> Result<PathBuf, String> {
+        let root = self.ctx.root.as_ref().ok_or("aucun projet ouvert")?;
+        let inside = !rel.is_empty()
+            && Path::new(rel)
+                .components()
+                .all(|c| matches!(c, PathPart::Normal(_) | PathPart::CurDir));
+        if !inside {
+            return Err(format!("chemin refusé : {rel}"));
+        }
+        Ok(root.join(rel))
+    }
+
+    fn check_inside(&self, path: &Path) -> Result<(), String> {
+        let root = self.ctx.root.as_ref().ok_or("aucun projet ouvert")?;
+        let root = root.canonicalize().map_err(|e| e.to_string())?;
+        let real = path.canonicalize().map_err(|e| e.to_string())?;
+        if real.starts_with(&root) {
+            Ok(())
+        } else {
+            Err("chemin hors du projet".into())
+        }
+    }
+
+    fn ask(&self, method: &str, params: Value) -> Result<Value, String> {
+        let mut params = params;
+        params["extension"] = json!(self.extension);
+        (self.call)(method, params)
+    }
+}
+
+impl types::Host for State {}
+
+impl editor::Host for State {
+    fn active_file(&mut self) -> Result<Option<String>, String> {
+        self.allow("workspace:read")?;
+        Ok(self
+            .ask("editor.activeFile", json!({}))?
+            .as_str()
+            .map(String::from))
+    }
+
+    fn selection(&mut self) -> Result<Option<String>, String> {
+        self.allow("workspace:read")?;
+        Ok(self
+            .ask("editor.selection", json!({}))?
+            .as_str()
+            .map(String::from))
+    }
+
+    fn replace_selection(&mut self, text: String) -> Result<(), String> {
+        self.allow("workspace:write")?;
+        self.ask("editor.replaceSelection", json!({ "text": text }))
+            .map(|_| ())
+    }
+}
+
+impl workspace::Host for State {
+    fn read_file(&mut self, path: String) -> Result<String, String> {
+        self.allow("workspace:read")?;
+        let full = self.project_path(&path)?;
+        self.check_inside(&full)?;
+        std::fs::read_to_string(&full).map_err(|e| format!("{path} : {e}"))
+    }
+
+    fn write_file(&mut self, path: String, text: String) -> Result<(), String> {
+        self.allow("workspace:write")?;
+        let full = self.project_path(&path)?;
+        let dir = full.parent().ok_or("chemin refusé")?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("{path} : {e}"))?;
+        self.check_inside(dir)?;
+        std::fs::write(&full, text).map_err(|e| format!("{path} : {e}"))?;
+        // Atlas recharge le fichier s'il est ouvert.
+        (self.notify)(
+            json!({ "method": "fileWritten", "params": { "extension": self.extension, "path": full } }),
+        );
+        Ok(())
+    }
+}
+
+impl settings::Host for State {
+    fn get(&mut self, key: String) -> Option<String> {
+        self.ask("settings.get", json!({ "key": key }))
+            .ok()
+            .filter(|v| !v.is_null())
+            .map(|v| v.to_string())
+    }
+}
+
 impl window::Host for State {
-    fn show_message(&mut self, level: window::Level, message: String) {
-        let level = match level {
-            window::Level::Info => "info",
-            window::Level::Warning => "warning",
-            window::Level::Error => "error",
-        };
+    fn show_message(&mut self, level: types::Level, message: String) {
+        let level = level_name(level);
         // Un message démesuré ne doit pas inonder l'interface.
         let message: String = message.chars().take(2000).collect();
         (self.notify)(json!({
@@ -74,11 +206,12 @@ pub struct Host {
     engine: Engine,
     linker: Linker<State>,
     notify: Notify,
+    call: Call,
     loaded: HashMap<String, Loaded>,
 }
 
 impl Host {
-    pub fn new(notify: Notify) -> anyhow::Result<Self> {
+    pub fn new(notify: Notify, call: Call) -> anyhow::Result<Self> {
         let mut config = Config::new();
         config.epoch_interruption(true);
         let engine = Engine::new(&config)?;
@@ -98,13 +231,15 @@ impl Host {
             engine,
             linker,
             notify,
+            call,
             loaded: HashMap::new(),
         })
     }
 
     /// Charge et active l'extension si ce n'est pas déjà fait.
-    pub fn load(&mut self, extension: &str, path: &Path) -> anyhow::Result<()> {
-        if self.loaded.contains_key(extension) {
+    pub fn load(&mut self, extension: &str, path: &Path, ctx: &Context) -> anyhow::Result<()> {
+        if let Some(loaded) = self.loaded.get_mut(extension) {
+            loaded.store.data_mut().ctx = ctx.clone();
             return Ok(());
         }
         let component = Component::from_file(&self.engine, path)
@@ -115,6 +250,8 @@ impl Host {
         let state = State {
             extension: extension.to_string(),
             notify: self.notify.clone(),
+            call: self.call.clone(),
+            ctx: ctx.clone(),
             limits: StoreLimitsBuilder::new()
                 .memory_size(MEMORY_LIMIT)
                 .trap_on_grow_failure(true)
@@ -143,29 +280,74 @@ impl Host {
         Ok(())
     }
 
-    /// Exécute une commande de l'extension, chargée au besoin. Une extension qui plante, dépasse sa
-    /// mémoire ou sa durée est déchargée : elle sera rechargée au prochain appel.
+    /// Appelle l'extension, chargée au besoin. Une extension qui plante, dépasse sa mémoire ou sa
+    /// durée est déchargée : elle sera rechargée au prochain appel.
+    fn call<T>(
+        &mut self,
+        extension: &str,
+        path: &Path,
+        ctx: &Context,
+        label: &str,
+        f: impl FnOnce(&Extension, &mut Store<State>) -> wasmtime::Result<T>,
+    ) -> anyhow::Result<T> {
+        self.load(extension, path, ctx)?;
+        let loaded = self.loaded.get_mut(extension).expect("chargée juste avant");
+        loaded.last_used = std::time::Instant::now();
+        loaded.store.set_epoch_deadline(CALL_TICKS);
+        match f(&loaded.bindings, &mut loaded.store) {
+            Ok(result) => Ok(result),
+            Err(e) => {
+                self.loaded.remove(extension);
+                Err(anyhow!("{label} interrompue : {}", describe(&e)))
+            }
+        }
+    }
+
     pub fn run_command(
         &mut self,
         extension: &str,
         path: &Path,
+        ctx: &Context,
         command: &str,
         args: &str,
     ) -> anyhow::Result<String> {
-        self.load(extension, path)?;
-        let loaded = self.loaded.get_mut(extension).expect("chargée juste avant");
-        loaded.last_used = std::time::Instant::now();
-        loaded.store.set_epoch_deadline(CALL_TICKS);
-        match loaded
-            .bindings
-            .call_run_command(&mut loaded.store, command, args)
-        {
-            Ok(result) => result.map_err(|e| anyhow!("{command} : {e}")),
-            Err(e) => {
-                self.loaded.remove(extension);
-                Err(anyhow!("{command} interrompue : {}", describe(&e)))
-            }
-        }
+        self.call(extension, path, ctx, command, |b, store| {
+            b.call_run_command(store, command, args)
+        })?
+        .map_err(|e| anyhow!("{command} : {e}"))
+    }
+
+    /// Problèmes de `file` (chemin relatif au projet) relevés par l'extension, au format LSP.
+    pub fn diagnose(
+        &mut self,
+        extension: &str,
+        path: &Path,
+        ctx: &Context,
+        file: &str,
+        text: &str,
+    ) -> anyhow::Result<Vec<Value>> {
+        let list = self.call(extension, path, ctx, "analyse", |b, store| {
+            b.call_diagnose(store, file, text)
+        })?;
+        Ok(list
+            .into_iter()
+            .take(1000)
+            .map(|d| {
+                json!({
+                    "range": {
+                        "start": { "line": d.line, "character": d.column },
+                        "end": { "line": d.end_line, "character": d.end_column },
+                    },
+                    "severity": match d.severity {
+                        types::Level::Error => 1,
+                        types::Level::Warning => 2,
+                        types::Level::Info => 3,
+                    },
+                    "message": d.message.chars().take(2000).collect::<String>(),
+                    "source": extension,
+                })
+            })
+            .collect())
     }
 
     pub fn unload(&mut self, extension: &str) -> bool {
@@ -195,9 +377,10 @@ impl Host {
         let id = request.get("id").cloned().unwrap_or(Value::Null);
         let p = &request["params"];
         let s = |key: &str| p[key].as_str().unwrap_or_default().to_string();
+        let ctx = Context::from_params(p);
         let result = match request["method"].as_str().unwrap_or_default() {
             "load" => self
-                .load(&s("extension"), Path::new(&s("path")))
+                .load(&s("extension"), Path::new(&s("path")), &ctx)
                 .map(|()| Value::Null),
             "runCommand" => {
                 let args = if p["args"].is_null() {
@@ -205,9 +388,24 @@ impl Host {
                 } else {
                     p["args"].to_string()
                 };
-                self.run_command(&s("extension"), Path::new(&s("path")), &s("command"), &args)
-                    .map(|out| serde_json::from_str(&out).unwrap_or(Value::String(out)))
+                self.run_command(
+                    &s("extension"),
+                    Path::new(&s("path")),
+                    &ctx,
+                    &s("command"),
+                    &args,
+                )
+                .map(|out| serde_json::from_str(&out).unwrap_or(Value::String(out)))
             }
+            "diagnose" => self
+                .diagnose(
+                    &s("extension"),
+                    Path::new(&s("path")),
+                    &ctx,
+                    &s("file"),
+                    &s("text"),
+                )
+                .map(Value::from),
             "unload" => Ok(Value::Bool(self.unload(&s("extension")))),
             "ping" => Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "api": "0.1.0" })),
             other => Err(anyhow!("méthode inconnue : {other}")),
@@ -244,8 +442,65 @@ mod tests {
     fn host() -> (Host, Arc<Mutex<Vec<Value>>>) {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let sink = seen.clone();
-        let host = Host::new(Arc::new(move |v| sink.lock().unwrap().push(v))).unwrap();
+        let call: Call = Arc::new(|method: &str, params: Value| match method {
+            "editor.selection" => Ok(json!("abc é")),
+            "editor.replaceSelection" => {
+                assert_eq!(params["text"], "ABC É");
+                Ok(Value::Null)
+            }
+            "settings.get" if params["key"] == "hello.marker" => Ok(json!("FIXME")),
+            _ => Ok(Value::Null),
+        });
+        let host = Host::new(Arc::new(move |v| sink.lock().unwrap().push(v)), call).unwrap();
         (host, seen)
+    }
+
+    fn state(root: Option<&Path>, permissions: &[&str]) -> State {
+        State {
+            extension: "a.b".into(),
+            notify: Arc::new(|_| {}),
+            call: Arc::new(|_, _| Ok(Value::Null)),
+            ctx: Context {
+                root: root.map(Into::into),
+                permissions: permissions.iter().map(|p| p.to_string()).collect(),
+            },
+            limits: StoreLimitsBuilder::new().build(),
+            wasi: WasiCtx::builder().build(),
+            table: ResourceTable::new(),
+        }
+    }
+
+    #[test]
+    fn droits_et_chemins_du_projet() {
+        let dir = std::env::temp_dir().join(format!("atlas-ext-host-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = state(Some(&dir), &[]);
+        let e = workspace::Host::read_file(&mut s, "a.txt".into()).unwrap_err();
+        assert!(e.contains("workspace:read"), "{e}");
+        assert!(
+            editor::Host::selection(&mut s)
+                .unwrap_err()
+                .contains("non accordé")
+        );
+
+        let mut s = state(Some(&dir), &["workspace:read", "workspace:write"]);
+        workspace::Host::write_file(&mut s, "sous/a.txt".into(), "x".into()).unwrap();
+        assert_eq!(
+            workspace::Host::read_file(&mut s, "sous/a.txt".into()).unwrap(),
+            "x"
+        );
+        for bad in ["../dehors.txt", "", "sous/../../x"] {
+            let e = workspace::Host::read_file(&mut s, bad.into()).unwrap_err();
+            assert!(e.contains("refusé"), "{bad} : {e}");
+        }
+        let absolute = dir.join("a.txt").display().to_string();
+        assert!(workspace::Host::write_file(&mut s, absolute, "x".into()).is_err());
+        assert!(!dir.join("a.txt").exists());
+
+        let mut s = state(None, &["workspace:read"]);
+        let e = workspace::Host::read_file(&mut s, "a.txt".into()).unwrap_err();
+        assert!(e.contains("aucun projet"), "{e}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -277,8 +532,13 @@ mod tests {
             return;
         };
         let (mut host, seen) = host();
-        let run =
-            |host: &mut Host, command: &str| host.run_command("acme.hello", &path, command, "null");
+        let granted = Context {
+            root: None,
+            permissions: vec!["workspace:read".into(), "workspace:write".into()],
+        };
+        let run = |host: &mut Host, command: &str| {
+            host.run_command("acme.hello", &path, &granted, command, "null")
+        };
 
         assert_eq!(run(&mut host, "hello.greet").unwrap(), "\"ok\"");
         let message = seen.lock().unwrap()[0].clone();
@@ -299,6 +559,37 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 2);
         let e = run(&mut host, "hello.unknown").unwrap_err().to_string();
         assert!(e.contains("commande inconnue"), "{e}");
+
+        // Sélection lue puis remplacée par Atlas (questions de l'hôte).
+        assert_eq!(run(&mut host, "hello.upper").unwrap(), "5");
+        let e = host
+            .run_command(
+                "acme.hello",
+                &path,
+                &Context::default(),
+                "hello.upper",
+                "null",
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("non accordé"), "{e}");
+        // Analyse : le marqueur vient du paramètre `hello.marker`.
+        let found = host
+            .diagnose(
+                "acme.hello",
+                &path,
+                &granted,
+                "a.md",
+                "ok\n  é FIXME là\nTODO",
+            )
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0]["range"]["start"],
+            json!({ "line": 1, "character": 4 })
+        );
+        assert_eq!(found[0]["range"]["end"]["character"], 9);
+        assert_eq!(found[0]["source"], "acme.hello");
 
         assert!(host.unload_idle(Duration::from_secs(600)).is_empty());
         assert_eq!(host.unload_idle(Duration::ZERO), ["acme.hello"]);

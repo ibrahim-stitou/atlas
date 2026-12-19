@@ -1,20 +1,64 @@
-// API des extensions Atlas avec code. Version 0.1 : commandes et messages ; le reste viendra par
-// lots (éditeur, fichiers du projet, diagnostics, réseau), chacun soumis à un droit déclaré.
+// API des extensions Atlas avec code. Chaque accès aux fichiers du projet est soumis à un droit
+// déclaré dans le manifeste (`permissions`) et accordé par l'utilisateur : `workspace:read` pour lire
+// (fichiers, fichier affiché, sélection), `workspace:write` pour modifier. Les chemins sont relatifs à
+// la racine du projet et ne peuvent pas en sortir.
 package atlas:api@0.1.0;
 
-interface window {
+interface types {
   enum level { info, warning, error }
+
+  /// Problème relevé dans un fichier ; lignes et colonnes comptées à partir de 0.
+  record diagnostic {
+    line: u32,
+    column: u32,
+    end-line: u32,
+    end-column: u32,
+    severity: level,
+    message: string,
+  }
+}
+
+interface window {
+  use types.{level};
 
   /// Notification dans Atlas.
   show-message: func(level: level, message: string);
 }
 
+interface editor {
+  /// Fichier affiché (chemin relatif au projet). Droit `workspace:read`.
+  active-file: func() -> result<option<string>, string>;
+  /// Texte sélectionné dans l'éditeur. Droit `workspace:read`.
+  selection: func() -> result<option<string>, string>;
+  /// Remplace la sélection (insère au curseur sans sélection). Droit `workspace:write`.
+  replace-selection: func(text: string) -> result<_, string>;
+}
+
+interface workspace {
+  /// Droit `workspace:read`.
+  read-file: func(path: string) -> result<string, string>;
+  /// Droit `workspace:write`. Crée les dossiers manquants.
+  write-file: func(path: string, text: string) -> result<_, string>;
+}
+
+interface settings {
+  /// Valeur (JSON) d'un paramètre déclaré par l'extension (`contributes.configuration`).
+  get: func(key: string) -> option<string>;
+}
+
 world extension {
+  use types.{diagnostic};
   import window;
+  import editor;
+  import workspace;
+  import settings;
 
   /// Appelé une fois, au premier usage de l'extension.
   export activate: func() -> result<_, string>;
 
   /// Commande déclarée dans `contributes.commands`. `args` : JSON ; renvoie un JSON.
   export run-command: func(command: string, args: string) -> result<string, string>;
+
+  /// Problèmes d'un fichier (`contributes.diagnostics`), à l'ouverture et à l'enregistrement.
+  export diagnose: func(path: string, text: string) -> list<diagnostic>;
 }

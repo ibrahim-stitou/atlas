@@ -1,8 +1,12 @@
 # Bonjour : extension Atlas avec code, en Rust
 
 Composant WebAssembly qui implémente l'API [`atlas:api`](../../../crates/atlas-ext-host/wit/atlas.wit).
-Trois commandes : `hello.greet` affiche un message ; `hello.loop` et `hello.memory` montrent que l'hôte
-interrompt une extension qui boucle (5 s) ou qui dépasse sa mémoire (64 Mo), sans geler Atlas.
+- `hello.greet` affiche un message ;
+- `hello.upper` met la sélection en majuscules (droits `workspace:read` et `workspace:write`) ;
+- l'analyse signale les `TODO` des fichiers Markdown et texte (`contributes.diagnostics`) ; le mot
+  cherché se change avec le paramètre `hello.marker` ;
+- `hello.loop` et `hello.memory` montrent que l'hôte interrompt une extension qui boucle (5 s) ou qui
+  dépasse sa mémoire (64 Mo), sans geler Atlas.
 
 ```sh
 rustup target add wasm32-wasip2

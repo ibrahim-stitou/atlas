@@ -173,3 +173,20 @@ serveur de langage.
   `secrets`. Une extension avec code ne se charge qu'après accord, à l'installation ou à l'activation ;
   une mise à jour qui demande de nouveaux droits les redemande. Accordés dans le réglage
   `extensions.granted`. Les API qui s'en servent arrivent aux lots 3 et 4.
+
+## Lot 3 : état (API)
+
+- **`editor`** : `active-file`, `selection` (droit `workspace:read`), `replace-selection`
+  (`workspace:write`). L'hôte pose la question à Atlas pendant l'appel (`{ id: "h<n>", method, params }`
+  sur sa sortie, réponse sur son entrée, 5 s au plus).
+- **`workspace`** : `read-file` (`workspace:read`), `write-file` (`workspace:write`), chemins relatifs
+  au projet ; `..`, chemins absolus et liens vers l'extérieur sont refusés. Les onglets non modifiés
+  d'un fichier écrit sont relus.
+- **`settings.get`** : valeur JSON d'un paramètre que l'extension déclare (`contributes.configuration`),
+  et seulement les siens.
+- **Analyse** (`diagnose`, `contributes.diagnostics` : langages ou `*`) : appelée à l'ouverture et à
+  l'enregistrement d'un fichier du projet, si `workspace:read` est accordé ; les problèmes rejoignent
+  la vue Problèmes et le soulignement de l'éditeur, avec l'extension comme source.
+- Les droits sont vérifiés par l'hôte à chaque appel (projet ouvert et droits accordés transmis par
+  Atlas), et non par l'extension.
+- TypeScript (mesure ComponentizeJS ou Javy) : lot 3b.

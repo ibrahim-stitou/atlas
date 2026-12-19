@@ -196,6 +196,11 @@ fn spawn(app: &AppHandle) -> CmdResult<Running> {
                         let _ = tx.send(message);
                     }
                 }
+                // Question d'une extension à Atlas (sélection, paramètres) : l'interface répond par
+                // `extension_host_reply`.
+                None if message["id"].is_string() && message.get("method").is_some() => {
+                    let _ = app.emit("ext-host://request", message);
+                }
                 // Notification d'une extension (message à afficher…).
                 None if message.get("method").is_some() => {
                     let _ = app.emit("ext-host://message", message);
@@ -252,6 +257,13 @@ impl ExtHost {
         }
     }
 
+    /// Réponse d'Atlas à une question d'une extension.
+    fn reply(&self, line: Value) {
+        if let Some(r) = self.running.lock().unwrap().as_mut() {
+            let _ = writeln!(r.stdin, "{line}").and_then(|()| r.stdin.flush());
+        }
+    }
+
     pub fn stop(&self) {
         *self.running.lock().unwrap() = None;
     }
@@ -265,6 +277,7 @@ pub async fn extension_run_command(
     main: String,
     command: String,
     args: Value,
+    context: Context,
 ) -> CmdResult<Value> {
     let path = crate::extensions::component_path(&extension, &main)?;
     blocking(move || {
@@ -273,6 +286,8 @@ pub async fn extension_run_command(
             "path": path,
             "command": command,
             "args": args,
+            "root": context.root,
+            "permissions": context.permissions,
         });
         app.state::<ExtHost>().request(&app, "runCommand", params)
     })
@@ -281,15 +296,68 @@ pub async fn extension_run_command(
 
 /// Charge et active l'extension (`activationEvents` réalisé).
 #[tauri::command]
-pub async fn extension_activate(app: AppHandle, extension: String, main: String) -> CmdResult<()> {
+pub async fn extension_activate(
+    app: AppHandle,
+    extension: String,
+    main: String,
+    context: Context,
+) -> CmdResult<()> {
     let path = crate::extensions::component_path(&extension, &main)?;
     blocking(move || {
-        let params = json!({ "extension": extension, "path": path });
+        let params = json!({
+            "extension": extension,
+            "path": path,
+            "root": context.root,
+            "permissions": context.permissions,
+        });
         app.state::<ExtHost>()
             .request(&app, "load", params)
             .map(|_| ())
     })
     .await?
+}
+
+/// Problèmes de `file` (chemin relatif au projet) selon l'extension, au format LSP.
+#[tauri::command]
+pub async fn extension_diagnose(
+    app: AppHandle,
+    extension: String,
+    main: String,
+    context: Context,
+    file: String,
+    text: String,
+) -> CmdResult<Value> {
+    let path = crate::extensions::component_path(&extension, &main)?;
+    blocking(move || {
+        let params = json!({
+            "extension": extension,
+            "path": path,
+            "root": context.root,
+            "permissions": context.permissions,
+            "file": file,
+            "text": text,
+        });
+        app.state::<ExtHost>().request(&app, "diagnose", params)
+    })
+    .await?
+}
+
+/// Réponse de l'interface à une question d'une extension (`ext-host://request`).
+#[tauri::command]
+pub fn extension_host_reply(app: AppHandle, id: String, result: Value, error: Option<String>) {
+    let line = match error {
+        Some(e) => json!({ "id": id, "error": e }),
+        None => json!({ "id": id, "result": result }),
+    };
+    app.state::<ExtHost>().reply(line);
+}
+
+/// Projet ouvert et droits accordés à l'extension, transmis à chaque appel.
+#[derive(serde::Deserialize)]
+pub struct Context {
+    root: Option<String>,
+    #[serde(default)]
+    permissions: Vec<String>,
 }
 
 /// Oublie l'instance chargée d'une extension (mise à jour, désinstallation, désactivation).
