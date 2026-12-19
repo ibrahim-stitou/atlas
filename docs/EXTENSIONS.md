@@ -46,6 +46,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `themes` | Thème de couleurs au format VS Code (`colors`, `tokenColors`, `include`) ou au format Atlas (`ui`, `editor`, `syntax`, voir `apps/desktop/src/lib/themes.ts`). Les couleurs manquantes viennent du thème sombre ou clair intégré. |
 | `snippets` | Fichier au format VS Code, pour l'identifiant de langage donné (`php`, `typescript`, `java`…, ou un langage déclaré par l'extension). |
 | `languages` | Nouvelles extensions de fichier, avec un nom, et la coloration d'un langage intégré désigné par une de ses extensions (`grammar`). Un langage intégré n'est jamais remplacé. |
+| `grammars` | Grammaires TextMate au format JSON (`language`, `scopeName`, `path`, `injectTo` facultatif). Un langage sans `grammar` est coloré par la grammaire qui le désigne ; une grammaire peut en inclure une autre par sa portée. |
 | `languageServers` | Programme à lancer (cherché dans le PATH) pour ces extensions de fichier. Atlas demande l'autorisation à l'installation ; refuser installe l'extension désactivée. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
@@ -54,13 +55,18 @@ Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Ta
 ## Paquet `.vsix` (VS Code)
 
 Atlas lit `extension/package.json` et reprend `contributes.themes`, `contributes.snippets` et
-`contributes.languages`. Le reste (grammaires TextMate, commandes, code JavaScript…) est signalé comme
-« pas encore pris en charge » à l'installation.
+`contributes.languages` et `contributes.grammars` (grammaires JSON ; les anciennes au format plist sont
+signalées). Le reste (commandes, code JavaScript…) est signalé comme « pas encore pris en charge » à
+l'installation.
+
+Le moteur TextMate (expressions Oniguruma traduites en expressions JavaScript, sans WebAssembly) n'est chargé
+qu'à l'ouverture d'un fichier qui en a besoin. Une ligne de plus de 10 000 caractères reste sans couleur.
 
 ## Code
 
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
-| `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas) |
+| `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas, et → étiquettes de coloration) |
+| `apps/desktop/src/lib/textmate.ts` | Registre des grammaires, découpage ligne à ligne pour CodeMirror |
 | `apps/desktop/src/lib/extensions.ts` | Chargement au démarrage, enregistrement des contributions, commandes d'installation et de gestion |

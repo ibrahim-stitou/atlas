@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, scopeColor, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -46,7 +46,7 @@ describe("manifestes d'extension", () => {
       ["Dracula", true],
       ["Alucard", false],
     ]);
-    expect(m.unsupported).toEqual(["grammaires TextMate", "commandes", "code de l'extension"]);
+    expect(m.unsupported).toEqual(["commandes", "code de l'extension"]);
   });
 
   it("refuse les chemins qui sortent de l'extension", () => {
@@ -140,5 +140,35 @@ describe("recommandations et filtre", () => {
     expect(matchesFilter(e, "BLEU")).toBe(true);
     expect(matchesFilter(e, "ocean")).toBe(true);
     expect(matchesFilter(e, "dracula")).toBe(false);
+  });
+});
+
+describe("grammaires TextMate", () => {
+  it("relie la grammaire JSON à son langage et signale les plist", () => {
+    const m = parseManifest("x.gql", "vsix", {
+      contributes: {
+        languages: [{ id: "graphql", extensions: [".graphql", ".gql"], aliases: ["GraphQL"] }],
+        grammars: [
+          { language: "graphql", scopeName: "source.graphql", path: "./grammars/graphql.json" },
+          { scopeName: "inline.graphql", path: "grammars/inline.json", injectTo: ["source.js", "source.ts"] },
+          { language: "old", scopeName: "source.old", path: "old.tmLanguage" },
+          { scopeName: "evil", path: "../../evil.json" },
+        ],
+      },
+    });
+    expect(m.languages[0].textmate).toBe("source.graphql");
+    expect(m.grammars.map((g) => g.scopeName)).toEqual(["source.graphql", "inline.graphql"]);
+    expect(m.grammars[1].injectTo).toEqual(["source.js", "source.ts"]);
+    expect(m.unsupported).toEqual(["grammaires au format plist"]);
+  });
+
+  it("colore d'après la portée la plus précise qui a une correspondance", () => {
+    expect(scopeToTag(["source.graphql", "comment.line.graphql"])).toBe("comment");
+    expect(scopeToTag(["source.php", "string.quoted.double.php", "constant.character.escape.php"])).toBe("escape");
+    expect(scopeToTag(["source.x", "string.quoted.x", "punctuation.definition.string.begin.x"])).toBe("string");
+    expect(scopeToTag(["source.x", "meta.function.x", "entity.name.function.x"])).toBe("variableName.function");
+    expect(scopeToTag(["source.x", "keyword.control.flow.x"])).toBe("controlKeyword");
+    expect(scopeToTag(["source.x", "keywordish"])).toBeNull();
+    expect(scopeToTag(["source.x", "meta.block.x"])).toBeNull();
   });
 });

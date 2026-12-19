@@ -169,7 +169,7 @@ export function ExtensionsView() {
         when={shown().length}
         fallback={
           <p class="empty">
-            {installed().length ? tx("Aucune extension ne correspond au filtre.") : tx("Aucune extension installée. Installez un paquet .atlasx, ou une extension VS Code (.vsix) : thèmes, snippets et langages sont pris en charge.")}
+            {installed().length ? tx("Aucune extension ne correspond au filtre.") : tx("Aucune extension installée. Installez un paquet .atlasx, ou une extension VS Code (.vsix) : thèmes, snippets, langages et grammaires TextMate sont pris en charge.")}
           </p>
         }
       >

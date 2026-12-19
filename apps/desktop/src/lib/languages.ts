@@ -1,6 +1,7 @@
 // Chargement des langages CodeMirror à la demande : un langage n'est téléchargé
 // et gardé en mémoire que lorsqu'un fichier de ce type est ouvert.
 import { type Extension, Prec } from "@codemirror/state";
+import { textmateLanguage } from "./textmate";
 
 type Loader = () => Promise<Extension>;
 
@@ -65,12 +66,17 @@ register(["php"], "PHP", async () => [(await import("@codemirror/lang-php")).php
 /** Langages des extensions : remplacés en bloc à chaque rechargement, sans masquer un langage intégré. */
 let fromExtensions: Record<string, { name: string; load: Loader }> = {};
 
-/** `languages` : extension de fichier → nom affiché et extension d'un langage intégré dont emprunter la coloration. */
-export function setExtensionLanguages(languages: Array<{ extensions: string[]; name: string; grammar?: string }>) {
+/**
+ * `languages` : extension de fichier → nom affiché, et coloration : celle d'un langage intégré désigné par
+ * une de ses extensions (`grammar`), sinon la grammaire TextMate de l'extension (`textmate`, sa portée).
+ */
+export function setExtensionLanguages(languages: Array<{ extensions: string[]; name: string; grammar?: string; textmate?: string }>) {
   const next: typeof fromExtensions = {};
   for (const l of languages) {
-    const grammar = l.grammar ? loaders[l.grammar] : undefined;
-    for (const ext of l.extensions) if (!loaders[ext]) next[ext] = { name: l.name, load: grammar?.load ?? (async () => []) };
+    const borrowed = l.grammar ? loaders[l.grammar]?.load : undefined;
+    const scope = l.textmate;
+    const load: Loader = borrowed ?? (scope ? () => textmateLanguage(scope, l.name) : async () => []);
+    for (const ext of l.extensions) if (!loaders[ext]) next[ext] = { name: l.name, load };
   }
   fromExtensions = next;
 }

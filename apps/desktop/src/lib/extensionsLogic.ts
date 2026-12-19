@@ -21,6 +21,15 @@ export interface LanguageContribution {
   name: string;
   /** Coloration empruntée à un langage intégré, désigné par une de ses extensions (`html`). */
   grammar?: string;
+  /** Portée de la grammaire TextMate de l'extension qui colore ce langage (`text.html.blade`). */
+  textmate?: string;
+}
+/** Grammaire TextMate au format JSON ; `injectTo` : portées dans lesquelles elle s'injecte. */
+export interface GrammarContribution {
+  language?: string;
+  scopeName: string;
+  path: string;
+  injectTo: string[];
 }
 export interface ServerContribution {
   name: string;
@@ -45,7 +54,8 @@ export interface ExtensionManifest {
   snippets: SnippetContribution[];
   languages: LanguageContribution[];
   servers: ServerContribution[];
-  /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (grammaires TextMate, code…). */
+  grammars: GrammarContribution[];
+  /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
   unsupported: string[];
 }
 
@@ -71,7 +81,6 @@ const slug = (s: string) =>
 
 /** Contributions VS Code qui demandent du code ou un moteur absent d'Atlas. */
 const VSCODE_UNSUPPORTED: Record<string, string> = {
-  grammars: "grammaires TextMate",
   commands: "commandes",
   debuggers: "débogueurs",
   views: "vues",
@@ -129,6 +138,20 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     servers.push({ name, commands, args: strings(s.args), languages: map, install: str(s.install, `fourni par l'extension ${id}`) });
   }
 
+  const grammars: GrammarContribution[] = [];
+  for (const g of arr(c.grammars)) {
+    const path = safeRelative(g?.path);
+    const scopeName = str(g?.scopeName);
+    if (!path || !scopeName) continue;
+    // Atlas lit les grammaires JSON ; les anciennes, en plist XML, sont signalées.
+    if (!/\.json$/i.test(path)) {
+      unsupported.push("grammaires au format plist");
+      continue;
+    }
+    grammars.push({ language: str(g.language) || undefined, scopeName, path, injectTo: strings(g.injectTo) });
+  }
+  for (const l of languages) l.textmate = grammars.find((g) => g.language === l.id)?.scopeName;
+
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
     if (m.main || m.browser) unsupported.push("code de l'extension");
@@ -147,6 +170,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     snippets,
     languages,
     servers,
+    grammars,
     unsupported: [...new Set(unsupported)],
   };
 }
@@ -295,4 +319,69 @@ export function matchesFilter(e: Pick<ExtensionManifest, "id" | "displayName" | 
   const q = filter.trim().toLowerCase();
   if (!q) return true;
   return [e.id, e.displayName, e.description, e.publisher].some((s) => s.toLowerCase().includes(q));
+}
+
+/** Portées TextMate → étiquettes de coloration CodeMirror (`nom.modificateur`), de la plus précise à la plus large. */
+const SCOPE_TAGS: Array<[string, string]> = [
+  ["comment", "comment"],
+  ["punctuation.definition.comment", "comment"],
+  ["string.regexp", "regexp"],
+  ["constant.character.escape", "escape"],
+  ["punctuation.definition.string", "string"],
+  ["string", "string"],
+  ["constant.numeric", "number"],
+  ["constant.language.boolean", "bool"],
+  ["constant.language.null", "null"],
+  ["constant.language", "atom"],
+  ["constant", "variableName.constant"],
+  ["keyword.control", "controlKeyword"],
+  ["keyword.operator", "operator"],
+  ["storage.modifier", "modifier"],
+  ["keyword", "keyword"],
+  ["storage", "keyword"],
+  ["entity.name.function", "variableName.function"],
+  ["support.function", "variableName.function.standard"],
+  ["entity.name.type", "typeName"],
+  ["entity.name.class", "className"],
+  ["entity.other.inherited-class", "className"],
+  ["support.class", "className"],
+  ["support.type.property-name", "propertyName"],
+  ["support.type", "typeName"],
+  ["entity.name.tag", "tagName"],
+  ["entity.other.attribute-name", "attributeName"],
+  ["entity.name.namespace", "namespace"],
+  ["entity.name.section", "heading"],
+  ["entity.name", "variableName.definition"],
+  ["variable.language", "variableName.special"],
+  ["variable.other.property", "propertyName"],
+  ["variable.other.object.property", "propertyName"],
+  ["variable.other.constant", "variableName.constant"],
+  ["variable", "variableName"],
+  ["support.constant", "atom"],
+  ["support.variable", "variableName.standard"],
+  ["markup.heading", "heading"],
+  ["markup.bold", "strong"],
+  ["markup.italic", "emphasis"],
+  ["markup.underline.link", "link"],
+  ["markup.inline.raw", "monospace"],
+  ["markup.raw", "monospace"],
+  ["markup.quote", "quote"],
+  ["markup.inserted", "inserted"],
+  ["markup.deleted", "deleted"],
+  ["invalid", "invalid"],
+  ["punctuation.definition.tag", "angleBracket"],
+  ["punctuation.section", "bracket"],
+  ["meta.brace", "bracket"],
+  ["punctuation", "punctuation"],
+];
+
+const inScope = (scope: string, prefix: string) => scope === prefix || scope.startsWith(prefix + ".");
+
+/** Étiquette de coloration d'un jeton TextMate dont `scopes` va de la portée la plus large à la plus précise. */
+export function scopeToTag(scopes: readonly string[]): string | null {
+  for (let i = scopes.length - 1; i >= 0; i--) {
+    const hit = SCOPE_TAGS.find(([prefix]) => inScope(scopes[i], prefix));
+    if (hit) return hit[1];
+  }
+  return null;
 }

@@ -305,7 +305,7 @@ export const en: Record<string, string> = {
   "Installer depuis Open VSX": "Install from Open VSX",
   Installées: "Installed",
   "Aucune extension ne correspond au filtre.": "No extension matches the filter.",
-  "Aucune extension installée. Installez un paquet .atlasx, ou une extension VS Code (.vsix) : thèmes, snippets et langages sont pris en charge.": "No extensions installed. Install an .atlasx package or a VS Code extension (.vsix): themes, snippets, and languages are supported.",
+  "Aucune extension installée. Installez un paquet .atlasx, ou une extension VS Code (.vsix) : thèmes, snippets, langages et grammaires TextMate sont pris en charge.": "No extensions installed. Install an .atlasx package or a VS Code extension (.vsix): themes, snippets, languages, and TextMate grammars are supported.",
   extensions: "extensions",
   "Résultats : références et hiérarchies": "Results: references and hierarchies",
   Paramètres: "Settings",

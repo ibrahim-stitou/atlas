@@ -11,6 +11,7 @@ import { setExtensionServers } from "./lsp";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
+import { setGrammars } from "./textmate";
 import { type ColorTheme, setExtensionThemes, THEMES } from "./themes";
 import { openPick } from "./ui";
 
@@ -75,6 +76,7 @@ export async function loadExtensions() {
   const themes = await Promise.all(active.flatMap((e) => e.themes.map((t) => loadTheme(e, t))));
   setExtensionThemes(themes.filter((t): t is ColorTheme => !!t));
   const languages = active.flatMap((e) => e.languages);
+  setGrammars(active.flatMap((e) => e.grammars.map((g) => ({ scopeName: g.scopeName, file: join(e.dir, g.path), injectTo: g.injectTo }))));
   setExtensionLanguages(languages);
   setExtensionSnippets(
     active.flatMap((e) => e.snippets.map((s) => ({ language: s.language, file: join(e.dir, s.path) }))),
