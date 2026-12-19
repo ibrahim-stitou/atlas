@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activation, atlasTheme, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { activation, atlasTheme, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -267,5 +267,27 @@ describe("activation par projet", () => {
     expect(c).toEqual({ p: { enabled: ["a"] } });
     c = withProjectChoice({ ...c, q: { disabled: ["b"] } }, "p", "a", null);
     expect(c).toEqual({ q: { disabled: ["b"] } });
+  });
+});
+
+describe("recherche Open VSX", () => {
+  it("lit les résultats et écarte les dépréciées et les identifiants douteux", () => {
+    const r = parseOpenVsxSearch({
+      totalSize: 42,
+      extensions: [
+        { namespace: "dracula-theme", name: "theme-dracula", displayName: "Dracula", version: "2.25.1", downloadCount: 1200, verified: true },
+        { namespace: "old", name: "thing", deprecated: true },
+        { namespace: "../evil", name: "x" },
+        { namespace: "a", name: "b" },
+      ],
+    });
+    expect(r.total).toBe(42);
+    expect(r.items.map((i) => i.id)).toEqual(["dracula-theme.theme-dracula", "a.b"]);
+    expect(r.items[0]).toMatchObject({ displayName: "Dracula", downloads: 1200, verified: true, publisher: "dracula-theme" });
+    expect(r.items[1]).toMatchObject({ displayName: "b", downloads: 0, verified: false });
+  });
+
+  it("remonte l'erreur renvoyée par Open VSX", () => {
+    expect(() => parseOpenVsxSearch({ error: "Invalid query" })).toThrow("Invalid query");
   });
 });

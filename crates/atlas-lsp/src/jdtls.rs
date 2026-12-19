@@ -304,6 +304,9 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
+        // Comme les navigateurs : la révocation du certificat est vérifiée, sauf si
+        // le serveur de révocation est injoignable (Schannel refuserait alors tout).
+        cmd.arg("--ssl-revoke-best-effort");
     }
     let out = cmd.output().map_err(|e| e.to_string())?;
     if !out.status.success() {

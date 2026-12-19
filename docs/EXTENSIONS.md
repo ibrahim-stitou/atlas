@@ -10,6 +10,10 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
 - **Recommandées pour ce projet** : les identifiants de `recommendations` dans `.atlas/extensions.json` ou
   `.vscode/extensions.json` du projet. Celles qui ne sont pas installées s'affichent avec leur fiche
   [Open VSX](https://open-vsx.org) et s'installent en un clic (dernière version, téléchargée depuis open-vsx.org).
+- **Recherche Open VSX** : dès deux caractères, le champ du haut filtre les extensions installées et cherche aussi
+  sur Open VSX (30 résultats par page, triés par pertinence, avec l'éditeur, ✓ s'il est vérifié, et le nombre de
+  téléchargements). Un résultat s'installe en un clic ; seules ses parties prises en charge (thèmes, snippets,
+  langages, grammaires) sont actives, le reste est signalé à l'installation.
 - Palette de commandes : **Extensions : installer depuis un fichier (.atlasx, .vsix)…** et
   **Extensions : gérer les extensions installées…**.
 - **Par projet** : quand un projet est ouvert, le bouton d'activation propose « dans ce projet » ou

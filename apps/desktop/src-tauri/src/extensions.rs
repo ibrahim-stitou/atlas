@@ -248,6 +248,35 @@ pub async fn extension_open_vsx_info(id: String) -> CmdResult<String> {
     blocking(move || open_vsx_metadata(&id).map(|v| v.to_string())).await?
 }
 
+/// `s` encodé pour une URL : seuls les caractères non réservés (RFC 3986) restent tels quels.
+fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
+/// Recherche sur Open VSX, 30 résultats à partir de `offset`, JSON brut.
+#[tauri::command]
+pub async fn extension_open_vsx_search(query: String, offset: u32) -> CmdResult<String> {
+    blocking(move || {
+        let query: String = query.trim().chars().take(200).collect();
+        let url = format!(
+            "{OPEN_VSX}/api/-/search?query={}&size=30&offset={}&sortBy=relevance&sortOrder=desc",
+            url_encode(&query),
+            offset.min(10_000)
+        );
+        let out = crate::spring::curl_site(&["--max-time", "30", &url], "open-vsx.org")?;
+        String::from_utf8(out.stdout).map_err(|e| format!("réponse d'Open VSX illisible : {e}"))
+    })
+    .await?
+}
+
 /// Télécharge la dernière version de `id` sur Open VSX et l'installe.
 #[tauri::command]
 pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
@@ -367,6 +396,7 @@ mod tests {
         assert!(!root.join("a.x").exists());
         assert!(install(&package(&[("readme.md", "")]), &root).is_err());
         assert!(uninstall(&root, "../x").is_err());
+        assert_eq!(url_encode("thème dark&x=1"), "th%C3%A8me%20dark%26x%3D1");
         assert!(open_vsx_parts("a.b").is_ok());
         assert!(open_vsx_parts("a/../b.c").is_err());
         assert!(open_vsx_parts("a.b?x=1").is_err());

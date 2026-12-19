@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type Activation, activation, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type Activation, activation, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -251,6 +251,11 @@ export async function installFromOpenVsx(id: string) {
   } finally {
     setBusy(null);
   }
+}
+
+/** Recherche `query` sur Open VSX, 30 résultats à partir de `offset`. */
+export async function searchOpenVsx(query: string, offset = 0) {
+  return parseOpenVsxSearch(JSON.parse(await invoke<string>("extension_open_vsx_search", { query, offset })));
 }
 
 /** Installe un paquet `.atlasx` ou `.vsix` choisi sur le disque. */

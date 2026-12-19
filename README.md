@@ -109,7 +109,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 ### 🎨 Polished Interface
 - Built-in themes (Dark, Light, High Contrast, GitHub, Dracula, Nord, Monokai, Solarized) and icon themes
 - Command palette, resizable panels, zoom, and notifications
-- **Extensions** view (`Ctrl+Shift+X`): install `.atlasx` packages or VS Code `.vsix` extensions (color and icon themes, snippets, languages, TextMate grammars), and the project's recommended extensions from Open VSX in one click
+- **Extensions** view (`Ctrl+Shift+X`): install `.atlasx` packages or VS Code `.vsix` extensions (color and icon themes, snippets, languages, TextMate grammars), and extensions from Open VSX in one click: search them, or pick the project's recommendations
 - UI available in **English** and **French**, switchable without restarting
 
 <div align="center">

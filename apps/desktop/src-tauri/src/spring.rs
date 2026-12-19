@@ -23,6 +23,9 @@ pub(crate) fn curl_site(args: &[&str], site: &str) -> Result<std::process::Outpu
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
+        // Comme les navigateurs : la révocation du certificat est vérifiée, sauf si
+        // le serveur de révocation est injoignable (Schannel refuserait alors tout).
+        cmd.arg("--ssl-revoke-best-effort");
     }
     let out = cmd.output().map_err(err)?;
     if !out.status.success() {

@@ -1,6 +1,6 @@
 // Vue Extensions : extensions installées (activer, désactiver, désinstaller, choisir un thème)
-// et extensions recommandées par le projet, installables depuis Open VSX.
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+// extensions recommandées par le projet, et recherche sur Open VSX avec installation en un clic.
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import {
   busy,
   contributions,
@@ -11,10 +11,11 @@ import {
   loadExtensions,
   loadRecommendations,
   recommendations,
+  searchOpenVsx,
   chooseActivation,
   uninstallExtension,
 } from "../lib/extensions";
-import { matchesFilter } from "../lib/extensionsLogic";
+import { matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
@@ -109,6 +110,40 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
   );
 }
 
+/** Extension d'Open VSX, recommandée ou trouvée par la recherche, avec son bouton d'installation. */
+function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean }) {
+  return (
+    <li class="ext-item" title={[`${props.name} (${props.id})`, props.description].filter(Boolean).join("\n")}>
+      <div class="ext-icon">
+        <Puzzle size={20} stroke-width={1.5} />
+      </div>
+      <div class="ext-body">
+        <div class="ext-title">
+          <span class="ext-name">{props.name}</span>
+        </div>
+        <Show when={props.description}>
+          <div class="ext-description">{props.description}</div>
+        </Show>
+        <div class="ext-footer">
+          <div class="ext-meta">
+            <Show when={props.version}>
+              <span class="ext-version">{props.version}</span>
+            </Show>
+            {props.meta}
+            <Show when={props.unavailable}> · {tx("introuvable sur Open VSX")}</Show>
+          </div>
+          <button class="ext-install" disabled={busy() === props.id || props.unavailable} title={tx("Installer depuis Open VSX")} onClick={() => void installFromOpenVsx(props.id)}>
+            <Download size={12} />
+            <span>{busy() === props.id ? tx("Installation…") : tx("Installer")}</span>
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+const compact = () => new Intl.NumberFormat(settings["workbench.language"], { notation: "compact", maximumFractionDigits: 1 });
+
 export function ExtensionsView() {
   const [filter, setFilter] = createSignal("");
   const visible = () => sidebarVisible() && sidebarView() === "extensions";
@@ -118,6 +153,46 @@ export function ExtensionsView() {
     }),
   );
   const shown = () => installed().filter((e) => matchesFilter(e, filter()));
+
+  // Recherche sur Open VSX, 400 ms après la dernière frappe ; une réponse dépassée est ignorée.
+  const [results, setResults] = createSignal<RemoteExtension[]>([]);
+  const [total, setTotal] = createSignal(0);
+  const [searching, setSearching] = createSignal(false);
+  const [searchError, setSearchError] = createSignal<string | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let seq = 0;
+  const search = async (query: string, offset: number) => {
+    const n = ++seq;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const r = await searchOpenVsx(query, offset);
+      if (n !== seq) return;
+      setResults(offset ? [...results(), ...r.items] : r.items);
+      setTotal(r.total);
+    } catch (e) {
+      if (n === seq) setSearchError(String(e));
+    } finally {
+      if (n === seq) setSearching(false);
+    }
+  };
+  createEffect(
+    on(filter, (q) => {
+      clearTimeout(timer);
+      const query = q.trim();
+      if (query.length < 2) {
+        seq++;
+        setResults([]);
+        setTotal(0);
+        setSearching(false);
+        setSearchError(null);
+        return;
+      }
+      timer = setTimeout(() => void search(query, 0), 400);
+    }),
+  );
+  onCleanup(() => clearTimeout(timer));
+  const remote = () => results().filter((r) => !installed().some((e) => e.id === r.id.toLowerCase()));
   const missing = () =>
     recommendations().filter(
       (r) => !installed().some((e) => e.id === r.id) && matchesFilter({ id: r.id, displayName: r.info?.displayName ?? "", description: r.info?.description ?? "", publisher: "" }, filter()),
@@ -136,39 +211,21 @@ export function ExtensionsView() {
           </button>
         </div>
       </div>
-      <input class="outline-filter" placeholder={tx("Filtrer les extensions")} value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
+      <input class="outline-filter" placeholder={tx("Filtrer, ou chercher sur Open VSX")} value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
 
       <Show when={missing().length}>
         <h3 class="ext-section">{tx("Recommandées pour ce projet")}</h3>
         <ul class="ext-list">
           <For each={missing()}>
             {(r) => (
-              <li class="ext-item" title={r.id}>
-                <div class="ext-icon">
-                  <Puzzle size={20} stroke-width={1.5} />
-                </div>
-                <div class="ext-body">
-                  <div class="ext-title">
-                    <span class="ext-name">{r.info?.displayName ?? r.id}</span>
-                  </div>
-                  <Show when={r.info?.description}>
-                    <div class="ext-description">{r.info!.description}</div>
-                  </Show>
-                  <div class="ext-meta">
-                    <Show when={r.info?.version}>
-                      <span class="ext-version">{r.info!.version}</span>
-                    </Show>
-                    {r.id}
-                    <Show when={r.info === null}> · {tx("introuvable sur Open VSX")}</Show>
-                  </div>
-                </div>
-                <div class="ext-actions">
-                  <button class="ext-install" disabled={busy() === r.id || r.info === null} title={tx("Installer depuis Open VSX")} onClick={() => void installFromOpenVsx(r.id)}>
-                    <Download {...ICON} />
-                    <span>{busy() === r.id ? tx("Installation…") : tx("Installer")}</span>
-                  </button>
-                </div>
-              </li>
+              <RemoteItem
+                id={r.id}
+                name={r.info?.displayName ?? r.id}
+                description={r.info?.description}
+                version={r.info?.version}
+                meta={r.id}
+                unavailable={r.info === null}
+              />
             )}
           </For>
         </ul>
@@ -188,6 +245,39 @@ export function ExtensionsView() {
         <ul class="ext-list">
           <For each={shown()}>{(e) => <ExtensionItem ext={e} />}</For>
         </ul>
+      </Show>
+
+      <Show when={filter().trim().length >= 2}>
+        <h3 class="ext-section">
+          Open VSX <span class="ext-count">{total()}</span>
+        </h3>
+        <Show when={searchError()}>
+          <p class="empty">{tx("Recherche impossible : {erreur}", { erreur: searchError()! })}</p>
+        </Show>
+        <Show when={!searchError() && !searching() && !remote().length}>
+          <p class="empty">{tx("Aucune autre extension trouvée.")}</p>
+        </Show>
+        <ul class="ext-list">
+          <For each={remote()}>
+            {(r) => (
+              <RemoteItem
+                id={r.id}
+                name={r.displayName}
+                description={r.description}
+                version={r.version}
+                meta={`${r.publisher}${r.verified ? " ✓" : ""} · ${tx("{n} téléchargements", { n: compact().format(r.downloads) })}`}
+              />
+            )}
+          </For>
+        </ul>
+        <Show when={searching()}>
+          <p class="empty">{tx("Recherche sur Open VSX…")}</p>
+        </Show>
+        <Show when={!searching() && results().length < total()}>
+          <button class="ext-more" onClick={() => void search(filter().trim(), results().length)}>
+            {tx("Plus de résultats")}
+          </button>
+        </Show>
       </Show>
     </div>
   );

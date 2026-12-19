@@ -577,3 +577,37 @@ export function withProjectChoice(choices: Record<string, ProjectChoice>, key: s
   else delete out[key];
   return out;
 }
+
+/** Extension trouvée sur Open VSX. */
+export interface RemoteExtension {
+  id: string;
+  displayName: string;
+  description: string;
+  version: string;
+  publisher: string;
+  downloads: number;
+  verified: boolean;
+}
+
+/** Résultats d'une recherche Open VSX ; les entrées dépréciées ou à l'identifiant douteux sont écartées. */
+export function parseOpenVsxSearch(raw: unknown): { total: number; items: RemoteExtension[] } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  if (typeof r.error === "string") throw new Error(r.error);
+  const part = /^[A-Za-z0-9_-]+$/;
+  const items: RemoteExtension[] = [];
+  for (const e of arr(r.extensions)) {
+    const publisher = str(e?.namespace);
+    const name = str(e?.name);
+    if (!part.test(publisher) || !part.test(name) || e.deprecated === true) continue;
+    items.push({
+      id: `${publisher}.${name}`,
+      displayName: str(e.displayName) || name,
+      description: str(e.description),
+      version: str(e.version),
+      publisher,
+      downloads: typeof e.downloadCount === "number" ? e.downloadCount : 0,
+      verified: e.verified === true,
+    });
+  }
+  return { total: typeof r.totalSize === "number" ? r.totalSize : items.length, items };
+}
