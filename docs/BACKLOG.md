@@ -347,7 +347,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | P1 | L | **API Atlas versionnée** (WIT) : commandes, éditeur (sélection, décorations, actions de code), espace de travail (fichiers en lecture et écriture selon les droits), terminal, tâches, notifications, diagnostics, arbres et vues web dans un panneau isolé (iframe sandbox) |
 | ✅ P1 | M | **Droits déclarés et accordés** : système de fichiers (projet, lecture seule), réseau (domaines listés), processus, secrets ; demande à l'installation, révocable, journal des accès (demande et accord au lot 2, application aux API aux lots 3 et 4, journal au lot 4) |
 | ✅ P1 | M | Activation paresseuse (`onLanguage`, `onCommand`, `workspaceContains`) et arrêt des extensions inactives (lot 2) |
-| P2 | M | Profileur d'extensions : temps d'activation, mémoire, appels lents, désactivation proposée |
+| ✅ P2 | M | **Lot 4b** : profileur d'extensions (temps de chargement, mémoire réservée, temps de code et d'API, appels les plus lents, arrêts) dans la palette ; appel lent signalé avec désactivation proposée |
 | P2 | L | Étude : hôte Node optionnel pour exécuter une partie des extensions VS Code (API `vscode` partielle), à comparer au coût en légèreté et en sécurité |
 
 ### 20.4 Phase 3 : extensions pour Claude (spécificité Atlas)

@@ -184,6 +184,7 @@ pub fn run() {
             ext_host::extension_diagnose,
             ext_host::extension_host_reply,
             ext_host::extension_host_unload,
+            ext_host::extension_host_profile,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,

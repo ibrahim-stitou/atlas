@@ -383,6 +383,19 @@ pub async fn extension_host_unload(app: AppHandle, extension: String) -> CmdResu
     .await?
 }
 
+/// Profil des extensions appelées depuis le lancement de l'hôte (vide s'il n'est pas lancé).
+#[tauri::command]
+pub async fn extension_host_profile(app: AppHandle) -> CmdResult<Value> {
+    blocking(move || {
+        let host = app.state::<ExtHost>();
+        if host.running.lock().unwrap().is_none() {
+            return Ok(json!([]));
+        }
+        host.request(&app, "profile", json!({}))
+    })
+    .await?
+}
+
 #[cfg(test)]
 mod tests {
     use super::verify_signature;

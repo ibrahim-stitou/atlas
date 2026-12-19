@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { Command } from "./commands";
 import { extensionSettings, extensionSettingValue } from "./extensionSettings";
-import { type AccessEntry, describeAccess, diagnosesLanguage, type ExtensionManifest, languageIdOf, projectRelative, shouldActivate, withAccess } from "./extensionsLogic";
+import { type AccessEntry, describeAccess, describeProfile, type ExtensionProfile, sortProfiles, diagnosesLanguage, type ExtensionManifest, languageIdOf, projectRelative, shouldActivate, withAccess } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notify, notifyError, notifyWarning } from "./notify";
@@ -34,6 +34,37 @@ export function showAccessLog() {
     : [{ id: "none", label: "Aucun accès au réseau, aux programmes ou aux secrets depuis le lancement d'Atlas" }];
   openPick({ placeholder: "Journal des accès des extensions (200 derniers)", items, onAccept: () => {} });
 }
+
+/** Profil des extensions avec code (temps, mémoire, appels lents) ; choisir une extension propose de la désactiver. */
+export async function showProfile() {
+  let list: ExtensionProfile[] = [];
+  try {
+    list = sortProfiles(await invoke<ExtensionProfile[]>("extension_host_profile"));
+  } catch (e) {
+    notifyError(`Profil des extensions : ${String(e)}`);
+    return;
+  }
+  const items = list.length
+    ? list.map((p) => ({ id: p.extension, ...describeProfile(p, names.get(p.extension) ?? p.extension) }))
+    : [{ id: "", label: "Aucune extension avec code appelée depuis le lancement d'Atlas" }];
+  openPick({
+    placeholder: "Profil des extensions avec code (choisir une extension pour la désactiver)",
+    items,
+    onAccept: (id) => {
+      if (id) proposeDisable(id, `${names.get(id) ?? id} : désactiver cette extension ?`);
+    },
+  });
+}
+
+function proposeDisable(extension: string, message: string) {
+  notifyWarning(message, [
+    { label: "Désactiver", run: () => void import("./extensions").then((m) => m.setEnabled(extension, false)) },
+    { label: "Profil", run: () => void showProfile() },
+  ]);
+}
+
+/** Extensions déjà signalées lentes depuis le lancement (une alerte chacune). */
+const warnedSlow = new Set<string>();
 
 /** Arrêts de suite (durée, mémoire, plantage) au-delà desquels l'extension est désactivée. */
 export const MAX_CRASHES = 3;
@@ -183,7 +214,7 @@ export function unloadExtension(extension: string) {
 
 interface HostMessage {
   method: string;
-  params: { extension: string; level?: "info" | "warning" | "error"; message?: string; kind?: AccessEntry["kind"]; target?: string; allowed?: boolean };
+  params: { extension: string; level?: "info" | "warning" | "error"; message?: string; kind?: AccessEntry["kind"]; target?: string; allowed?: boolean; label?: string; codeMs?: number };
 }
 
 void listen<HostMessage>("ext-host://message", ({ payload }) => {
@@ -196,6 +227,15 @@ void listen<HostMessage>("ext-host://message", ({ payload }) => {
   if (payload.method === "access") {
     const { extension, kind, target, allowed } = payload.params;
     if (kind) setAccessLog((log) => withAccess(log, { time: Date.now(), extension, kind, target: target ?? "", allowed: !!allowed }));
+    return;
+  }
+  // Appel lent (plus d'une seconde dans le code de l'extension) : désactivation proposée, une fois.
+  if (payload.method === "slowCall") {
+    const { extension, label, codeMs } = payload.params;
+    if (warnedSlow.has(extension)) return;
+    warnedSlow.add(extension);
+    const seconds = ((codeMs ?? 0) / 1000).toFixed(1).replace(".", ",");
+    proposeDisable(extension, `${names.get(extension) ?? extension} ralentit Atlas : ${label ?? "un appel"} a pris ${seconds} s.`);
     return;
   }
   if (payload.method === "downloading") {

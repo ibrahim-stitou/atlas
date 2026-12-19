@@ -129,7 +129,7 @@ serveur de langage.
 | 2 | Téléchargement à la demande, vérifié ; relance après plantage ; manifeste `main`, `activationEvents`, `permissions` ; écran des droits | Installer l'extension d'exemple sur un Atlas neuf télécharge l'hôte une seule fois |
 | 3 | API `editor`, `workspace`, `diagnostics`, `settings` ; TypeScript (mesure ComponentizeJS ou Javy) | Une extension de vérification (ex. règles d'un framework) qui souligne des problèmes |
 | 4 | `net`, `process`, `secrets`, journal des accès | Une extension qui interroge une API distante autorisée et une autre refusée |
-| 4b | Profileur (temps d'activation, mémoire, appels lents) | Les extensions lentes ou gourmandes sont repérées et leur désactivation proposée |
+| 4b | Profileur (temps d'activation, mémoire, appels lents) | Les extensions lentes ou gourmandes sont repérées et leur désactivation proposée (fait) |
 
 ## Décisions
 
@@ -243,3 +243,19 @@ serveur de langage.
 - Exemples : `hello` (Rust) gagne `hello.git`, `hello.zen` et `hello.secret` ; `hello-ts` gagne
   `hellots.zen`. Sans le droit, l'appel échoue avec « droit … non accordé » et le refus est journalisé.
 - Profileur : lot 4b.
+
+## Lot 4b : état (profileur)
+
+- **Mesures par extension**, tenues par l'hôte depuis son lancement : chargements, temps du dernier
+  chargement (composant compilé ou relu du cache, puis démarrage et `activate`), mémoire réservée
+  (instance chargée et plus haute vue), nombre d'appels, temps cumulé dans le code de l'extension et
+  dans l'API, appels lents (plus d'une seconde de code) et arrêts, et les 5 appels les plus lents.
+- **Palette** : « Extensions : profil (temps, mémoire, appels lents) » liste les extensions avec code
+  appelées, les plus coûteuses en tête (arrêts et appels lents, puis temps de code) ; en choisir une
+  propose de la désactiver.
+- **Appel lent** : au premier appel d'une extension qui dépasse une seconde dans son code, Atlas le
+  signale (« … ralentit Atlas ») avec « Désactiver » et « Profil », une fois par extension et par
+  lancement. Le temps passé à attendre le réseau, un programme ou Atlas n'est pas compté : une requête
+  lente n'est pas la faute de l'extension.
+- La mémoire est relevée par le limiteur de Wasmtime (somme des agrandissements de mémoire de
+  l'instance) : c'est la mémoire réservée par l'extension, sous la limite de 64 Mo par mémoire.

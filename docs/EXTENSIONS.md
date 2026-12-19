@@ -122,7 +122,8 @@ Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du pr
 signaler des problèmes, joindre un domaine en HTTPS, lancer un programme ou garder un secret dans le
 coffre du système, dans la limite des droits accordés (`permissions`). Chaque accès réseau, programme
 ou secret, accordé ou refusé, est noté dans le journal des accès (palette : « Extensions : journal des
-accès »).
+accès »). Le profil (« Extensions : profil ») montre pour chacune la mémoire, les temps et les appels
+les plus lents ; une extension qui bloque plus d'une seconde est signalée, avec sa désactivation proposée.
 Exemples complets en Rust ([`examples/extensions/hello`](../examples/extensions/hello)) et en
 TypeScript ([`examples/extensions/hello-ts`](../examples/extensions/hello-ts), compilé par
 ComponentizeJS : plus gros et plus lent au premier chargement, mis en cache ensuite).

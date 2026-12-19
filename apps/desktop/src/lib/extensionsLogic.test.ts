@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS_LOG_SIZE, activation, describeAccess, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -435,6 +435,18 @@ describe("activation et droits des extensions avec code", () => {
 });
 
 describe("API des extensions avec code", () => {
+  it("profil : mémoire, temps, appel le plus lent, extensions coûteuses en tête", () => {
+    const base = { extension: "acme.a", loaded: true, loads: 1, compileMs: 40, activateMs: 3, memory: 1.5 * (1 << 20), peakMemory: 64 << 20, calls: 1, codeMs: 12, apiMs: 0, stops: 0, slow: 0, slowest: [] };
+    expect(describeProfile(base, "A")).toEqual({ label: "A · 1,5 Mo (max 64,0 Mo) · 1 appel", detail: "démarrage 3 ms (+ composant 40 ms) · code 12 ms · API 0 ms" });
+    const slow = { ...base, extension: "acme.b", loaded: false, calls: 4, codeMs: 5300, apiMs: 380, stops: 1, slow: 2, slowest: [{ label: "hello.loop", codeMs: 5003, apiMs: 0 }] };
+    expect(describeProfile(slow, "B")).toEqual({
+      label: "B · déchargée (max 64,0 Mo) · 4 appels",
+      detail: "démarrage 3 ms (+ composant 40 ms) · code 5,3 s · API 380 ms · le plus lent : hello.loop 5,0 s · 2 appels lents · 1 arrêt",
+    });
+    const busy = { ...base, extension: "acme.c", codeMs: 900 };
+    expect(sortProfiles([base, busy, slow]).map((p) => p.extension)).toEqual(["acme.b", "acme.c", "acme.a"]);
+  });
+
   it("journal des accès : récent en tête, borné, refus signalés", () => {
     const entry = (i: number, allowed = true) => ({ time: i, extension: "acme.x", kind: "net" as const, target: `https://a.b/${i}`, allowed });
     let log = withAccess([], entry(1));

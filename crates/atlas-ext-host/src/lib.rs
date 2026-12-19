@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use anyhow::anyhow;
 use serde_json::{Value, json};
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
+use wasmtime::{Config, Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 wasmtime::component::bindgen!({ world: "extension", path: "wit" });
@@ -37,6 +37,123 @@ const CALL_LIMIT: Duration = Duration::from_secs(5);
 const CALL_TICKS: u64 = 500;
 /// Temps total dans l'API pendant un appel : au-delà, les accès sont refusés (Atlas attend 60 s).
 const API_BUDGET: Duration = Duration::from_secs(40);
+/// Appel lent (code de l'extension seul) : signalé à Atlas, qui propose de désactiver l'extension.
+const SLOW_CALL: Duration = Duration::from_secs(1);
+/// Appels les plus lents gardés par extension.
+const SLOWEST_KEPT: usize = 5;
+
+/// Limites de mémoire, et mémoire réservée par l'extension (le profileur la relève).
+struct Limits {
+    inner: StoreLimits,
+    reserved: usize,
+}
+
+impl ResourceLimiter for Limits {
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        let ok = self.inner.memory_growing(current, desired, maximum)?;
+        if ok {
+            self.reserved += desired.saturating_sub(current);
+        }
+        Ok(ok)
+    }
+
+    fn memory_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.memory_grow_failed(error)
+    }
+
+    fn table_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        self.inner.table_growing(current, desired, maximum)
+    }
+
+    fn table_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.table_grow_failed(error)
+    }
+
+    fn instances(&self) -> usize {
+        self.inner.instances()
+    }
+
+    fn tables(&self) -> usize {
+        self.inner.tables()
+    }
+
+    fn memories(&self) -> usize {
+        self.inner.memories()
+    }
+}
+
+/// Mesures d'une extension depuis le lancement de l'hôte (profileur).
+#[derive(Default)]
+struct Profile {
+    loads: u32,
+    /// Dernier chargement : composant (compilation ou cache), puis démarrage et `activate`.
+    compile: Duration,
+    activate: Duration,
+    /// Mémoire réservée (instance actuelle) et la plus haute vue.
+    memory: usize,
+    peak_memory: usize,
+    calls: u32,
+    /// Temps cumulé dans le code de l'extension, et dans l'API (réseau, programmes, Atlas).
+    code: Duration,
+    api: Duration,
+    /// Arrêts (durée, mémoire, plantage) et appels lents.
+    stops: u32,
+    slow: u32,
+    /// Appels les plus lents (code de l'extension), du plus lent au moins lent.
+    slowest: Vec<(String, Duration, Duration)>,
+}
+
+impl Profile {
+    fn record(&mut self, label: &str, code: Duration, api: Duration) {
+        self.calls += 1;
+        self.code += code;
+        self.api += api;
+        if code >= SLOW_CALL {
+            self.slow += 1;
+        }
+        let at = self.slowest.partition_point(|(_, c, _)| *c >= code);
+        if at < SLOWEST_KEPT {
+            self.slowest.insert(at, (label.to_string(), code, api));
+            self.slowest.truncate(SLOWEST_KEPT);
+        }
+    }
+
+    fn set_memory(&mut self, memory: usize) {
+        self.memory = memory;
+        self.peak_memory = self.peak_memory.max(memory);
+    }
+
+    fn to_json(&self, extension: &str, loaded: bool) -> Value {
+        let ms = |d: Duration| d.as_millis() as u64;
+        json!({
+            "extension": extension,
+            "loaded": loaded,
+            "loads": self.loads,
+            "compileMs": ms(self.compile),
+            "activateMs": ms(self.activate),
+            "memory": if loaded { self.memory } else { 0 },
+            "peakMemory": self.peak_memory,
+            "calls": self.calls,
+            "codeMs": ms(self.code),
+            "apiMs": ms(self.api),
+            "stops": self.stops,
+            "slow": self.slow,
+            "slowest": self.slowest.iter().map(|(label, code, api)| json!({
+                "label": label, "codeMs": ms(*code), "apiMs": ms(*api),
+            })).collect::<Vec<_>>(),
+        })
+    }
+}
 
 /// Message envoyé à Atlas sans qu'il l'ait demandé (notification d'une extension).
 pub type Notify = Arc<dyn Fn(Value) + Send + Sync>;
@@ -77,7 +194,7 @@ struct State {
     /// Début de l'appel en cours, et temps passé depuis dans l'API.
     call_started: Instant,
     api_time: Duration,
-    limits: StoreLimits,
+    limits: Limits,
     wasi: WasiCtx,
     table: ResourceTable,
 }
@@ -351,6 +468,7 @@ pub struct Host {
     /// Composants compilés par chemin, avec la clé de leur contenu.
     compiled: HashMap<PathBuf, (u64, Component)>,
     cache: Option<PathBuf>,
+    profiles: HashMap<String, Profile>,
 }
 
 impl Host {
@@ -377,6 +495,7 @@ impl Host {
             call,
             loaded: HashMap::new(),
             compiled: HashMap::new(),
+            profiles: HashMap::new(),
             cache: None,
         })
     }
@@ -466,7 +585,9 @@ impl Host {
             loaded.store.data_mut().ctx = ctx.clone();
             return Ok(());
         }
+        let started = Instant::now();
         let component = self.component(path)?;
+        let compiled = Instant::now();
         // WASI sans rien : ni fichiers, ni réseau, ni variables d'environnement ; les erreurs de
         // l'extension (panique Rust) vont dans le journal de l'hôte.
         let wasi = WasiCtx::builder().inherit_stderr().build();
@@ -477,10 +598,13 @@ impl Host {
             ctx: ctx.clone(),
             call_started: Instant::now(),
             api_time: Duration::ZERO,
-            limits: StoreLimitsBuilder::new()
-                .memory_size(MEMORY_LIMIT)
-                .trap_on_grow_failure(true)
-                .build(),
+            limits: Limits {
+                inner: StoreLimitsBuilder::new()
+                    .memory_size(MEMORY_LIMIT)
+                    .trap_on_grow_failure(true)
+                    .build(),
+                reserved: 0,
+            },
             wasi,
             table: ResourceTable::new(),
         };
@@ -500,12 +624,24 @@ impl Host {
         });
         store.data_mut().begin_call();
         store.set_epoch_deadline(CALL_TICKS);
+        let profile = self.profiles.entry(extension.to_string()).or_default();
+        profile.loads += 1;
+        profile.compile = compiled - started;
         let bindings = Extension::instantiate(&mut store, &component, &self.linker)
-            .map_err(|e| anyhow!("{extension} ne peut pas démarrer : {}", describe(&e)))?;
-        bindings
-            .call_activate(&mut store)
-            .map_err(|e| anyhow!("{extension} : activation interrompue : {}", describe(&e)))?
-            .map_err(|e| anyhow!("{extension} : activation refusée : {e}"))?;
+            .and_then(|b| b.call_activate(&mut store).map(|r| (b, r)));
+        profile.activate = compiled.elapsed();
+        profile.set_memory(store.data().limits.reserved);
+        let bindings = match bindings {
+            Ok((b, Ok(()))) => b,
+            Ok((_, Err(e))) => return Err(anyhow!("{extension} : activation refusée : {e}")),
+            Err(e) => {
+                profile.stops += 1;
+                return Err(anyhow!(
+                    "{extension} : activation interrompue : {}",
+                    describe(&e)
+                ));
+            }
+        };
         self.loaded.insert(
             extension.to_string(),
             Loaded {
@@ -532,9 +668,24 @@ impl Host {
         loaded.last_used = std::time::Instant::now();
         loaded.store.data_mut().begin_call();
         loaded.store.set_epoch_deadline(CALL_TICKS);
-        match f(&loaded.bindings, &mut loaded.store) {
+        let result = f(&loaded.bindings, &mut loaded.store);
+        let s = loaded.store.data();
+        let api = s.api_time;
+        let code = s.call_started.elapsed().saturating_sub(api);
+        let memory = s.limits.reserved;
+        let profile = self.profiles.entry(extension.to_string()).or_default();
+        profile.record(label, code, api);
+        profile.set_memory(memory);
+        if code >= SLOW_CALL {
+            (self.notify)(json!({
+                "method": "slowCall",
+                "params": { "extension": extension, "label": label, "codeMs": code.as_millis() as u64 },
+            }));
+        }
+        match result {
             Ok(result) => Ok(result),
             Err(e) => {
+                profile.stops += 1;
                 self.loaded.remove(extension);
                 Err(anyhow!("{label} interrompue : {}", describe(&e)))
             }
@@ -611,6 +762,17 @@ impl Host {
     }
 
     /// Traite une requête `{ id, method, params }` ; renvoie la réponse `{ id, result | error }`.
+    /// Mesures de chaque extension appelée depuis le lancement de l'hôte.
+    pub fn profile(&self) -> Value {
+        let mut ids: Vec<&String> = self.profiles.keys().collect();
+        ids.sort();
+        Value::Array(
+            ids.into_iter()
+                .map(|id| self.profiles[id].to_json(id, self.loaded.contains_key(id)))
+                .collect(),
+        )
+    }
+
     pub fn handle(&mut self, request: &Value) -> Value {
         let id = request.get("id").cloned().unwrap_or(Value::Null);
         let p = &request["params"];
@@ -645,6 +807,7 @@ impl Host {
                 )
                 .map(Value::from),
             "unload" => Ok(Value::Bool(self.unload(&s("extension")))),
+            "profile" => Ok(self.profile()),
             "ping" => Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "api": "0.1.0" })),
             other => Err(anyhow!("méthode inconnue : {other}")),
         };
@@ -704,7 +867,10 @@ mod tests {
             },
             call_started: Instant::now(),
             api_time: Duration::ZERO,
-            limits: StoreLimitsBuilder::new().build(),
+            limits: Limits {
+                inner: StoreLimitsBuilder::new().build(),
+                reserved: 0,
+            },
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
         }
@@ -741,6 +907,31 @@ mod tests {
         let e = workspace::Host::read_file(&mut s, "a.txt".into()).unwrap_err();
         assert!(e.contains("aucun projet"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn profil_appels_les_plus_lents() {
+        let mut p = Profile::default();
+        let ms = Duration::from_millis;
+        for (label, code) in [
+            ("a", 5),
+            ("b", 1200),
+            ("c", 30),
+            ("d", 1),
+            ("e", 30),
+            ("f", 900),
+            ("g", 2),
+        ] {
+            p.record(label, ms(code), ms(10));
+        }
+        let labels: Vec<&str> = p.slowest.iter().map(|(l, _, _)| l.as_str()).collect();
+        assert_eq!(labels, ["b", "f", "c", "e", "a"]);
+        assert_eq!((p.calls, p.slow), (7, 1));
+        assert_eq!(p.code, ms(2168));
+        assert_eq!(p.api, ms(70));
+        p.set_memory(10);
+        p.set_memory(4);
+        assert_eq!((p.memory, p.peak_memory), (4, 10));
     }
 
     #[test]
@@ -796,7 +987,14 @@ mod tests {
         assert!(!host.is_loaded("acme.hello"), "déchargée après un arrêt");
         // Rechargée après ces arrêts : l'extension marche de nouveau.
         assert_eq!(run(&mut host, "hello.greet").unwrap(), "\"ok\"");
-        assert_eq!(seen.lock().unwrap().len(), 2);
+        let methods: Vec<Value> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|m| m["method"].clone())
+            .collect();
+        assert_eq!(methods, ["showMessage", "slowCall", "showMessage"]);
+        assert_eq!(seen.lock().unwrap()[1]["params"]["label"], "hello.loop");
         let e = run(&mut host, "hello.unknown").unwrap_err().to_string();
         assert!(e.contains("commande inconnue"), "{e}");
 
@@ -862,8 +1060,25 @@ mod tests {
         assert_eq!(found[0]["range"]["end"]["character"], 9);
         assert_eq!(found[0]["source"], "acme.hello");
 
+        // Profil : chargements, appels, arrêts, mémoire réservée, appel le plus lent.
+        let profile = host.profile();
+        let p = &profile[0];
+        assert_eq!(p["extension"], "acme.hello");
+        assert_eq!(p["loaded"], true);
+        assert_eq!(p["loads"], 3, "{p}");
+        assert_eq!(p["stops"], 2, "{p}");
+        assert_eq!(p["slow"], 1, "{p}");
+        assert!(p["calls"].as_u64().unwrap() >= 8, "{p}");
+        assert!(p["memory"].as_u64().unwrap() > 0, "{p}");
+        assert!(p["peakMemory"].as_u64().unwrap() >= 60 << 20, "{p}");
+        assert_eq!(p["slowest"][0]["label"], "hello.loop");
+        assert!(p["slowest"][0]["codeMs"].as_u64().unwrap() >= 4900, "{p}");
+        assert!(p["slowest"].as_array().unwrap().len() <= SLOWEST_KEPT);
+
         assert!(host.unload_idle(Duration::from_secs(600)).is_empty());
         assert_eq!(host.unload_idle(Duration::ZERO), ["acme.hello"]);
+        assert_eq!(host.profile()[0]["loaded"], false);
+        assert_eq!(host.profile()[0]["memory"], 0);
         assert!(!host.is_loaded("acme.hello"));
     }
 

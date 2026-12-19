@@ -622,6 +622,42 @@ export function describeAccess(e: AccessEntry): string {
   return `${e.allowed ? "" : "refusé · "}${kind} · ${e.target}`;
 }
 
+/** Mesures d'une extension avec code depuis le lancement de l'hôte (profileur). */
+export interface ExtensionProfile {
+  extension: string;
+  loaded: boolean;
+  loads: number;
+  compileMs: number;
+  activateMs: number;
+  memory: number;
+  peakMemory: number;
+  calls: number;
+  codeMs: number;
+  apiMs: number;
+  stops: number;
+  slow: number;
+  slowest: Array<{ label: string; codeMs: number; apiMs: number }>;
+}
+
+const mb = (bytes: number) => `${(bytes / (1 << 20)).toFixed(1).replace(".", ",")} Mo`;
+const duration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace(".", ",")} s` : `${ms} ms`);
+
+/** Ligne du profil (`label` : mémoire et appels ; `detail` : temps, appel le plus lent, arrêts). */
+export function describeProfile(p: ExtensionProfile, name: string): { label: string; detail: string } {
+  const memory = p.loaded ? `${mb(p.memory)} (max ${mb(p.peakMemory)})` : `déchargée (max ${mb(p.peakMemory)})`;
+  const label = `${name} · ${memory} · ${p.calls} appel${p.calls > 1 ? "s" : ""}`;
+  const parts = [`démarrage ${duration(p.activateMs)} (+ composant ${duration(p.compileMs)})`, `code ${duration(p.codeMs)}`, `API ${duration(p.apiMs)}`];
+  const top = p.slowest[0];
+  if (top) parts.push(`le plus lent : ${top.label} ${duration(top.codeMs)}`);
+  if (p.slow) parts.push(`${p.slow} appel${p.slow > 1 ? "s" : ""} lent${p.slow > 1 ? "s" : ""}`);
+  if (p.stops) parts.push(`${p.stops} arrêt${p.stops > 1 ? "s" : ""}`);
+  return { label, detail: parts.join(" · ") };
+}
+
+/** Ordre du profil : les plus coûteuses d'abord (arrêts et appels lents, puis temps de code). */
+export const sortProfiles = (list: ExtensionProfile[]): ExtensionProfile[] =>
+  [...list].sort((a, b) => b.stops + b.slow - (a.stops + a.slow) || b.codeMs - a.codeMs);
+
 /** Droits demandés et pas encore accordés. */
 export const missingPermissions = (requested: string[], granted: string[] | undefined): string[] =>
   granted ? requested.filter((p) => !granted.includes(p)) : requested;
