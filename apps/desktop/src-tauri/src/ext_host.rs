@@ -15,8 +15,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{CmdResult, blocking, err};
 
-/// Au-delà, l'hôte est jugé bloqué (il interrompt lui-même une extension après 5 s).
-const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
+/// Au-delà, l'hôte est jugé bloqué. Il interrompt lui-même une extension après 5 s, mais la première
+/// compilation d'une extension TypeScript (environ 11 Mo) prend quelques secondes, davantage sur une
+/// machine lente.
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
 
 type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Value>>>>;
 
@@ -164,6 +166,12 @@ fn host_binary(app: &AppHandle) -> CmdResult<PathBuf> {
 
 fn spawn(app: &AppHandle) -> CmdResult<Running> {
     let mut cmd = Command::new(host_binary(app)?);
+    // Composants compilés gardés d'un lancement à l'autre ; `ATLAS_EXT_CACHE` déjà défini l'emporte.
+    if std::env::var_os("ATLAS_EXT_CACHE").is_none()
+        && let Ok(dir) = app.path().app_cache_dir()
+    {
+        cmd.env("ATLAS_EXT_CACHE", dir.join("ext-host"));
+    }
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());

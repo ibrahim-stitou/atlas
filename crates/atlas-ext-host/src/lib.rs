@@ -208,6 +208,9 @@ pub struct Host {
     notify: Notify,
     call: Call,
     loaded: HashMap<String, Loaded>,
+    /// Composants compilés par chemin, avec la clé de leur contenu.
+    compiled: HashMap<PathBuf, (u64, Component)>,
+    cache: Option<PathBuf>,
 }
 
 impl Host {
@@ -233,17 +236,97 @@ impl Host {
             notify,
             call,
             loaded: HashMap::new(),
+            compiled: HashMap::new(),
+            cache: None,
         })
     }
 
     /// Charge et active l'extension si ce n'est pas déjà fait.
+    /// Dossier où garder les composants compilés : une extension TypeScript (moteur JavaScript
+    /// embarqué, environ 11 Mo) n'est compilée qu'une fois, au lieu de quelques secondes à chaque
+    /// lancement de l'hôte. Les fichiers inutilisés depuis 30 jours sont retirés.
+    pub fn with_cache(mut self, dir: PathBuf) -> Self {
+        let old = std::time::SystemTime::now() - Duration::from_secs(30 * 24 * 3600);
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let stale = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t < old);
+            if stale && entry.path().extension().is_some_and(|x| x == "cwasm") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+        self.cache = Some(dir);
+        self
+    }
+
+    /// Composant compilé de `path` : déjà en mémoire (rechargement après un arrêt), lu dans le cache,
+    /// ou compilé (puis mis en cache).
+    fn component(&mut self, path: &Path) -> anyhow::Result<Component> {
+        use std::hash::{Hash, Hasher};
+        let bytes =
+            std::fs::read(path).map_err(|e| anyhow!("{} illisible : {e}", path.display()))?;
+        let key = {
+            let mut h = std::hash::DefaultHasher::new();
+            bytes.hash(&mut h);
+            self.engine.precompile_compatibility_hash().hash(&mut h);
+            env!("CARGO_PKG_VERSION").hash(&mut h);
+            h.finish()
+        };
+        if let Some((k, c)) = self.compiled.get(path)
+            && *k == key
+        {
+            return Ok(c.clone());
+        }
+        let file = self
+            .cache
+            .as_ref()
+            .map(|d| d.join(format!("{key:016x}.cwasm")));
+        // SAFETY : fichier écrit par `serialize` de cet hôte, dans le dossier de cache d'Atlas ; la
+        // clé couvre le composant, la version de l'hôte et la compatibilité du moteur. Illisible ou
+        // incompatible : recompilé.
+        let cached = file
+            .as_ref()
+            .filter(|f| f.is_file())
+            .and_then(|f| std::fs::read(f).ok())
+            // Lu en mémoire plutôt que projeté : le fichier n'est pas verrouillé (Windows).
+            .and_then(|data| unsafe { Component::deserialize(&self.engine, data) }.ok());
+        let component = match cached {
+            Some(c) => {
+                if let Some(f) = &file
+                    && let Ok(handle) = std::fs::File::options().write(true).open(f)
+                {
+                    let _ = handle.set_modified(std::time::SystemTime::now());
+                }
+                c
+            }
+            None => {
+                let c = Component::new(&self.engine, &bytes)
+                    .map_err(|e| anyhow!("{} illisible : {e}", path.display()))?;
+                if let (Some(f), Ok(data)) = (&file, c.serialize()) {
+                    let tmp = f.with_extension("tmp");
+                    let written = f
+                        .parent()
+                        .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+                        && std::fs::write(&tmp, data).is_ok();
+                    if written {
+                        let _ = std::fs::rename(&tmp, f);
+                    }
+                }
+                c
+            }
+        };
+        self.compiled
+            .insert(path.to_path_buf(), (key, component.clone()));
+        Ok(component)
+    }
+
     pub fn load(&mut self, extension: &str, path: &Path, ctx: &Context) -> anyhow::Result<()> {
         if let Some(loaded) = self.loaded.get_mut(extension) {
             loaded.store.data_mut().ctx = ctx.clone();
             return Ok(());
         }
-        let component = Component::from_file(&self.engine, path)
-            .map_err(|e| anyhow!("{} illisible : {e}", path.display()))?;
+        let component = self.component(path)?;
         // WASI sans rien : ni fichiers, ni réseau, ni variables d'environnement ; les erreurs de
         // l'extension (panique Rust) vont dans le journal de l'hôte.
         let wasi = WasiCtx::builder().inherit_stderr().build();
@@ -594,5 +677,39 @@ mod tests {
         assert!(host.unload_idle(Duration::from_secs(600)).is_empty());
         assert_eq!(host.unload_idle(Duration::ZERO), ["acme.hello"]);
         assert!(!host.is_loaded("acme.hello"));
+    }
+
+    #[test]
+    fn cache_des_composants_compiles() {
+        let Some(path) = example() else {
+            eprintln!("ATLAS_TEST_EXTENSION absent : test sauté");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("atlas-ext-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ctx = Context::default();
+        let cached = || -> Vec<PathBuf> {
+            std::fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .collect()
+        };
+        let (host1, _) = host();
+        let mut host1 = host1.with_cache(dir.clone());
+        host1.load("acme.hello", &path, &ctx).unwrap();
+        let files = cached();
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(files[0].extension().is_some_and(|x| x == "cwasm"));
+        // Autre lancement : lu dans le cache ; illisible : recompilé.
+        let (host2, _) = host();
+        let mut host2 = host2.with_cache(dir.clone());
+        host2.load("acme.hello", &path, &ctx).unwrap();
+        std::fs::write(&files[0], b"abime").unwrap();
+        let (host3, _) = host();
+        let mut host3 = host3.with_cache(dir.clone());
+        host3.load("acme.hello", &path, &ctx).unwrap();
+        assert!(std::fs::read(&files[0]).unwrap().len() > 100, "réécrit");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

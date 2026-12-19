@@ -1,0 +1,15 @@
+{
+  "name": "atlas-extension-hello-ts",
+  "private": true,
+  "type": "module",
+  "description": "Extension Atlas d'exemple, en TypeScript, compilée en composant WebAssembly.",
+  "scripts": {
+    "types": "jco guest-types ../../../crates/atlas-ext-host/wit --world-name extension -o types",
+    "build": "npm run types && tsc && jco componentize dist/extension.js --wit ../../../crates/atlas-ext-host/wit --world-name extension --disable http fetch-event -o hello-ts.wasm"
+  },
+  "devDependencies": {
+    "@bytecodealliance/componentize-js": "0.25.1",
+    "@bytecodealliance/jco": "1.44.0",
+    "typescript": "7.1.2"
+  }
+}

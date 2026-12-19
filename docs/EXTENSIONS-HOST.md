@@ -117,8 +117,8 @@ serveur de langage.
 
 1. **Rust** : `wit-bindgen`, cible `wasm32-wasip2`, le plus petit et le plus rapide. Premier langage pris
    en charge, avec le modèle `create-atlas-extension` (phase 5).
-2. **TypeScript** : ComponentizeJS (moteur JavaScript embarqué dans chaque extension) ou Javy (moteur
-   partagé). À mesurer au lot 3 avant de choisir.
+2. **TypeScript** : ComponentizeJS, retenu au lot 3b (voir ci-dessous). Javy produit des modules WASI
+   préview 1, sans imports WIT : il faudrait une couche d'adaptation pour l'API `atlas:api`.
 3. Go (TinyGo) et Python (componentize-py) suivent sans travail d'Atlas, grâce aux composants.
 
 ## Découpage
@@ -189,4 +189,31 @@ serveur de langage.
   la vue Problèmes et le soulignement de l'éditeur, avec l'extension comme source.
 - Les droits sont vérifiés par l'hôte à chaque appel (projet ouvert et droits accordés transmis par
   Atlas), et non par l'extension.
-- TypeScript (mesure ComponentizeJS ou Javy) : lot 3b.
+- TypeScript : lot 3b.
+
+## Lot 3b : état (TypeScript)
+
+- **ComponentizeJS** compile un module JavaScript (sortie de `tsc`) en composant à partir du même
+  `atlas.wit` ; `jco guest-types` donne les types TypeScript de l'API. Exemple :
+  [`examples/extensions/hello-ts`](../examples/extensions/hello-ts). Rien ne change dans Atlas ni
+  dans l'hôte pour l'API : une extension TypeScript est un composant comme un autre.
+- **Mesures** (Windows x64, hôte compilé en release, exemple identique en Rust et en TypeScript) :
+
+  | | Rust | TypeScript |
+  | --- | --- | --- |
+  | Taille du composant | 72 Ko | 11,4 Mo |
+  | Premier chargement (compilation) | 33 à 73 ms | 2,9 à 4,1 s |
+  | Lancement suivant de l'hôte (cache disque) | 4 ms | 101 ms |
+  | Rechargement après un arrêt (cache mémoire) | 1 ms | 11 à 22 ms |
+  | Code compilé en cache | 268 Ko | 38,7 Mo |
+  | Appel d'une commande | < 1 ms | 1 ms |
+  | Analyse de 4 000 lignes | 18 ms | 140 ms |
+
+- **Cache des composants compilés** : l'hôte garde le code machine de chaque composant en mémoire
+  (rechargement immédiat après un arrêt) et sur disque, dans `<cache d'Atlas>/ext-host/`
+  (`ATLAS_EXT_CACHE`), sous une clé qui couvre le contenu du composant, la version de l'hôte et la
+  compatibilité du moteur. Un fichier de cache illisible est recompilé ; inutilisé depuis 30 jours, il
+  est retiré. Le cache est relu comme du code de confiance (`Component::deserialize`) : il vit dans le
+  dossier de l'utilisateur, au même niveau de confiance qu'Atlas.
+- Les 64 Mo de mémoire suffisent au moteur JavaScript embarqué ; la boucle sans fin est interrompue
+  à 5 s comme en Rust.

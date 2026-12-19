@@ -52,6 +52,10 @@ fn main() -> anyhow::Result<()> {
         }
     };
     let mut host = atlas_ext_host::Host::new(Arc::new(write.clone()), Arc::new(call))?;
+    // Composants compilés gardés d'un lancement à l'autre (dossier de cache d'Atlas).
+    if let Some(dir) = std::env::var_os("ATLAS_EXT_CACHE") {
+        host = host.with_cache(dir.into());
+    }
     let (tx, rx) = mpsc::channel::<String>();
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {

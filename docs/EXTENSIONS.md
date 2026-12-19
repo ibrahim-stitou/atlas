@@ -120,7 +120,9 @@ Une extension peut exécuter du code : un composant WebAssembly qui implémente 
 de mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
 Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du projet, lire ses paramètres
 et signaler des problèmes, dans la limite des droits accordés (`permissions`).
-Exemple complet en Rust : [`examples/extensions/hello`](../examples/extensions/hello).
+Exemples complets en Rust ([`examples/extensions/hello`](../examples/extensions/hello)) et en
+TypeScript ([`examples/extensions/hello-ts`](../examples/extensions/hello-ts), compilé par
+ComponentizeJS : plus gros et plus lent au premier chargement, mis en cache ensuite).
 
 ```sh
 rustup target add wasm32-wasip2

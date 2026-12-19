@@ -1,0 +1,25 @@
+{
+  "publisher": "acme",
+  "name": "hello-ts",
+  "displayName": "Bonjour TypeScript (exemple WebAssembly)",
+  "version": "0.1.0",
+  "description": "Extension d'exemple écrite en TypeScript : commandes, analyse des fichiers et paramètre.",
+  "engines": { "atlas": ">=0.5.0" },
+  "main": "hello-ts.wasm",
+  "permissions": ["workspace:read", "workspace:write"],
+  "activationEvents": ["onLanguage:markdown", "onLanguage:plaintext"],
+  "contributes": {
+    "commands": [
+      { "command": "hellots.greet", "title": "Bonjour TS : saluer" },
+      { "command": "hellots.upper", "title": "Bonjour TS : sélection en majuscules" },
+      { "command": "hellots.loop", "title": "Bonjour TS : boucle sans fin (interrompue après 5 s)" }
+    ],
+    "diagnostics": ["markdown", "plaintext"],
+    "configuration": {
+      "title": "Bonjour TypeScript",
+      "properties": {
+        "hellots.marker": { "type": "string", "default": "TODO", "description": "Mot signalé par l'analyse de l'extension." }
+      }
+    }
+  }
+}
