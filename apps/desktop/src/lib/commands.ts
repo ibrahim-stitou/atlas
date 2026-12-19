@@ -85,6 +85,7 @@ import { composeShell, pickTask, rerunTask, showAllProblems } from "./tasks";
 import { currentGroup, groups, groupTitle, loadProfiles, openProfile, setSearchOpen } from "./terminals";
 import { DEFAULTS, settings, updateSetting } from "./settings";
 import { isDark, setPreviewTheme } from "./theme";
+import { extensionIconThemes } from "./iconThemes";
 import { allThemes, ICON_THEMES, type IconThemeId, SYSTEM_THEME } from "./themes";
 import {
   claudeVisible,
@@ -185,7 +186,10 @@ function pickIconTheme() {
   openPick({
     placeholder: "Thème d'icônes",
     current: settings["workbench.iconTheme"],
-    items: ICON_THEMES.map((t) => ({ id: t.id, label: t.name, detail: t.description })),
+    items: [
+      ...ICON_THEMES.map((t) => ({ id: t.id, label: t.name, detail: t.description })),
+      ...extensionIconThemes().map((t) => ({ id: t.id, label: t.label, detail: t.extension })),
+    ],
     onAccept: (id) => void updateSetting("workbench.iconTheme", id as IconThemeId),
   });
 }

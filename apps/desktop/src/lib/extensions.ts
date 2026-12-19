@@ -11,6 +11,7 @@ import { setExtensionServers } from "./lsp";
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
+import { setExtensionIconThemes } from "./iconThemes";
 import { setGrammars } from "./textmate";
 import { type ColorTheme, setExtensionThemes, THEMES } from "./themes";
 import { openPick } from "./ui";
@@ -86,6 +87,10 @@ export async function loadExtensions() {
   const themes = await Promise.all(active.flatMap((e) => e.themes.map((t) => loadTheme(e, t))));
   setExtensionThemes(themes.filter((t): t is ColorTheme => !!t));
   const languages = await Promise.all(active.flatMap((e) => e.languages.map(async (l) => ({ ...l, data: l.configuration ? await readLanguageData(e.dir, l.configuration) : undefined }))));
+  setExtensionIconThemes(
+    active.flatMap((e) => e.iconThemes.map((t) => ({ ...t, dir: e.dir, extension: e.displayName }))),
+    Object.fromEntries(languages.flatMap((l) => l.extensions.map((ext) => [ext, l.id]))),
+  );
   setGrammars(active.flatMap((e) => e.grammars.map((g) => ({ scopeName: g.scopeName, file: join(e.dir, g.path), injectTo: g.injectTo }))));
   setExtensionLanguages(languages);
   setExtensionSnippets(
@@ -100,6 +105,7 @@ export function contributions(e: ExtensionManifest): string {
   const out: string[] = [];
   const count = (n: number, one: string, many: string) => n && out.push(`${n} ${n > 1 ? many : one}`);
   count(e.themes.length, "thème", "thèmes");
+  count(e.iconThemes.length, "thème d'icônes", "thèmes d'icônes");
   count(e.snippets.length, "fichier de snippets", "fichiers de snippets");
   count(e.languages.length, "langage", "langages");
   count(e.servers.length, "serveur de langage", "serveurs de langage");

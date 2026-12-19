@@ -55,7 +55,7 @@ Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Ta
 ## Paquet `.vsix` (VS Code)
 
 Atlas lit `extension/package.json` et reprend `contributes.themes`, `contributes.snippets` et
-`contributes.languages` et `contributes.grammars` (grammaires JSON ; les anciennes au format plist sont
+`contributes.languages`, `contributes.grammars` et `contributes.iconThemes` (grammaires JSON ; les anciennes au format plist sont
 signalées). Le reste (commandes, code JavaScript…) est signalé comme « pas encore pris en charge » à
 l'installation.
 
@@ -64,6 +64,12 @@ qu'à l'ouverture d'un fichier qui en a besoin. Une ligne de plus de 10 000 cara
 Les grammaires de base que VS Code fournit lui-même (HTML, CSS, SCSS, JavaScript, TypeScript, JSON, SQL,
 XML, PHP, YAML, shell, Python, Java) sont chargées quand une grammaire d'extension les inclut : le HTML,
 le CSS et le JavaScript d'un fichier Blade sont ainsi colorés.
+
+Les thèmes d'icônes (Material Icon Theme, par exemple) se choisissent avec **Préférences : thème d'icônes**
+ou le bouton de l'extension dans la vue Extensions. Atlas lit les icônes SVG (`iconPath`) : nom de fichier,
+extensions (la plus longue d'abord), langage, dossiers ouverts ou fermés, variante `light` pour les thèmes
+clairs. Les icônes de police (`fontCharacter`, comme Seti) ne sont pas encore prises en charge : les icônes
+d'Atlas les remplacent, comme pour tout fichier que le thème ne couvre pas.
 
 ## Code
 

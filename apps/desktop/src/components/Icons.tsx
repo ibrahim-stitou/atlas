@@ -21,6 +21,7 @@ import Settings from "lucide-solid/icons/settings";
 import SquareTerminal from "lucide-solid/icons/square-terminal";
 import Code from "lucide-solid/icons/code-xml";
 import { fileBadge, fileIcon, type FileIconKind } from "../lib/fileIcons";
+import { extensionIcon } from "../lib/iconThemes";
 import { settings } from "../lib/settings";
 import type { IconThemeId } from "../lib/themes";
 
@@ -69,11 +70,20 @@ const BY_KIND: Record<FileIconKind, typeof File> = {
   file: File,
 };
 
+/** Image d'un thème d'icônes d'extension, à la taille des icônes intégrées. */
+function ThemeImage(props: { src: string; size?: number }) {
+  return <img class="file-icon" src={props.src} width={props.size ?? 15} height={props.size ?? 15} alt="" draggable={false} />;
+}
+
 export function FileIcon(props: { name: string; size?: number; iconTheme?: IconThemeId }) {
   const spec = () => fileIcon(props.name);
-  const mode = () => props.iconTheme ?? settings["workbench.iconTheme"];
+  const chosen = () => props.iconTheme ?? settings["workbench.iconTheme"];
+  const image = () => extensionIcon(chosen(), props.name);
+  // Thème d'extension : icônes intégrées en couleurs pour ce qu'il ne couvre pas, et pendant sa lecture.
+  const mode = () => (chosen().startsWith("ext:") ? "colored" : chosen());
   return (
     <Switch>
+      <Match when={image()}>{(src) => <ThemeImage src={src()} size={props.size} />}</Match>
       <Match when={mode() === "badges"}>
         <span class="file-badge" style={{ "--badge": spec().color }}>
           {fileBadge(props.name)}
@@ -92,17 +102,26 @@ export function FileIcon(props: { name: string; size?: number; iconTheme?: IconT
   );
 }
 
-export function FolderIcon(props: { open: boolean; size?: number; iconTheme?: IconThemeId }) {
-  const mode = () => props.iconTheme ?? settings["workbench.iconTheme"];
+export function FolderIcon(props: { open: boolean; name?: string; size?: number; iconTheme?: IconThemeId }) {
+  const chosen = () => props.iconTheme ?? settings["workbench.iconTheme"];
+  const image = () => extensionIcon(chosen(), props.name ?? "", { dir: true, open: props.open });
+  const mode = () => (chosen().startsWith("ext:") ? "colored" : chosen());
   return (
     <Show when={mode() !== "none"}>
-      <Dynamic
-        component={props.open ? FolderOpen : Folder}
-        class="file-icon"
-        size={props.size ?? 15}
-        color={mode() === "colored" || mode() === "badges" ? "#c09553" : "currentColor"}
-        stroke-width={1.75}
-      />
+      <Show
+        when={image()}
+        fallback={
+          <Dynamic
+            component={props.open ? FolderOpen : Folder}
+            class="file-icon"
+            size={props.size ?? 15}
+            color={mode() === "colored" || mode() === "badges" ? "#c09553" : "currentColor"}
+            stroke-width={1.75}
+          />
+        }
+      >
+        {(src) => <ThemeImage src={src()} size={props.size} />}
+      </Show>
     </Show>
   );
 }
@@ -111,3 +130,4 @@ export { default as Play } from "lucide-solid/icons/play";
 export { default as Square } from "lucide-solid/icons/square";
 export { default as RefreshCw } from "lucide-solid/icons/refresh-cw";
 export { default as Pin } from "lucide-solid/icons/pin";
+export { default as Shapes } from "lucide-solid/icons/shapes";

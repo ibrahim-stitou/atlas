@@ -26,6 +26,12 @@ export interface LanguageContribution {
   /** Configuration de langage VS Code (commentaires, paires de caractères), chemin dans le paquet. */
   configuration?: string;
 }
+/** Thème d'icônes de fichiers au format VS Code ; `id` : `ext:<extension>/<thème>`. */
+export interface IconThemeContribution {
+  id: string;
+  label: string;
+  path: string;
+}
 /** Grammaire TextMate au format JSON ; `injectTo` : portées dans lesquelles elle s'injecte. */
 export interface GrammarContribution {
   language?: string;
@@ -57,6 +63,7 @@ export interface ExtensionManifest {
   languages: LanguageContribution[];
   servers: ServerContribution[];
   grammars: GrammarContribution[];
+  iconThemes: IconThemeContribution[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
   unsupported: string[];
 }
@@ -90,7 +97,6 @@ const VSCODE_UNSUPPORTED: Record<string, string> = {
   menus: "menus",
   keybindings: "raccourcis",
   configuration: "paramètres",
-  iconThemes: "thèmes d'icônes",
   productIconThemes: "thèmes d'icônes",
 };
 
@@ -140,6 +146,13 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     servers.push({ name, commands, args: strings(s.args), languages: map, install: str(s.install, `fourni par l'extension ${id}`) });
   }
 
+  const iconThemes: IconThemeContribution[] = [];
+  for (const t of arr(c.iconThemes)) {
+    const path = safeRelative(t?.path);
+    const label = str(t?.label) || str(t?.id);
+    if (path && label) iconThemes.push({ id: `ext:${id}/${slug(str(t.id) || label)}`, label, path });
+  }
+
   const grammars: GrammarContribution[] = [];
   for (const g of arr(c.grammars)) {
     const path = safeRelative(g?.path);
@@ -173,6 +186,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     languages,
     servers,
     grammars,
+    iconThemes,
     unsupported: [...new Set(unsupported)],
   };
 }
@@ -425,4 +439,105 @@ export function languageData(config: unknown): LanguageData {
     .filter((o: unknown): o is string => typeof o === "string" && o.length === 1);
   if (opens.length) data.closeBrackets = { brackets: [...new Set(opens)] };
   return data;
+}
+
+/** `rel` lu depuis le fichier `from` (chemins du paquet) ; `null` s'il sort du paquet. */
+export function resolveRelative(from: string, rel: string): string | null {
+  const out = from.split("/").slice(0, -1);
+  for (const part of rel.replace(/\\/g, "/").split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(part);
+  }
+  return out.length ? out.join("/") : null;
+}
+
+interface IconMap {
+  file?: string;
+  folder?: string;
+  folderExpanded?: string;
+  fileExtensions: Record<string, string>;
+  fileNames: Record<string, string>;
+  folderNames: Record<string, string>;
+  folderNamesExpanded: Record<string, string>;
+  languageIds: Record<string, string>;
+}
+/** Thème d'icônes lu : définitions (identifiant → image SVG dans le paquet) et correspondances. */
+export interface IconTheme {
+  icons: Record<string, string>;
+  base: IconMap;
+  light?: IconMap;
+}
+
+const lowerKeys = (v: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (typeof x === "string") out[k.toLowerCase()] = x;
+  return out;
+};
+const iconMap = (m: any): IconMap => ({
+  file: str(m?.file) || undefined,
+  folder: str(m?.folder) || undefined,
+  folderExpanded: str(m?.folderExpanded) || undefined,
+  fileExtensions: lowerKeys(m?.fileExtensions),
+  fileNames: lowerKeys(m?.fileNames),
+  folderNames: lowerKeys(m?.folderNames),
+  folderNamesExpanded: lowerKeys(m?.folderNamesExpanded),
+  languageIds: lowerKeys(m?.languageIds),
+});
+
+/** Lit le thème d'icônes `raw`, situé à `path` dans le paquet. Seules les images SVG sont retenues. */
+export function parseIconTheme(raw: unknown, path: string): IconTheme {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const icons: Record<string, string> = {};
+  for (const [id, def] of Object.entries(r.iconDefinitions ?? {})) {
+    const p = str((def as any)?.iconPath);
+    const at = p && /\.svg$/i.test(p) ? resolveRelative(path, p) : null;
+    if (at) icons[id] = at;
+  }
+  return { icons, base: iconMap(r), light: r.light ? iconMap(r.light) : undefined };
+}
+
+/** Identifiants de langage VS Code des extensions de fichier courantes (certains thèmes s'en servent). */
+const LANGUAGE_IDS: Record<string, string> = {
+  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescriptreact", js: "javascript", mjs: "javascript", cjs: "javascript",
+  jsx: "javascriptreact", json: "json", jsonc: "jsonc", md: "markdown", py: "python", java: "java", php: "php", html: "html", htm: "html",
+  css: "css", scss: "scss", sass: "sass", less: "less", rs: "rust", go: "go", c: "c", h: "c", cpp: "cpp", cc: "cpp", cxx: "cpp", hpp: "cpp",
+  cs: "csharp", rb: "ruby", sh: "shellscript", bash: "shellscript", ps1: "powershell", yml: "yaml", yaml: "yaml", xml: "xml", sql: "sql",
+  kt: "kotlin", kts: "kotlin", swift: "swift", dart: "dart", vue: "vue", lua: "lua", r: "r", bat: "bat", cmd: "bat", ini: "ini",
+  toml: "toml", txt: "plaintext", groovy: "groovy", gradle: "groovy", scala: "scala", properties: "properties", svelte: "svelte",
+  dockerfile: "dockerfile", makefile: "makefile",
+};
+
+/**
+ * Image (chemin dans le paquet) d'un fichier ou dossier `name` : nom exact, puis extensions de la plus longue
+ * à la plus courte, puis langage, puis icône par défaut. `languages` : extensions des langages des extensions.
+ */
+export function iconFor(theme: IconTheme, name: string, o: { dir?: boolean; open?: boolean; light?: boolean; languages?: Record<string, string> } = {}): string | undefined {
+  const maps = o.light && theme.light ? [theme.light, theme.base] : [theme.base];
+  const lower = name.toLowerCase();
+  const pick = (f: (m: IconMap) => string | undefined) => {
+    for (const m of maps) {
+      const id = f(m);
+      if (id && theme.icons[id]) return theme.icons[id];
+    }
+    return undefined;
+  };
+  if (o.dir)
+    return o.open
+      ? pick((m) => m.folderNamesExpanded[lower]) ?? pick((m) => m.folderExpanded) ?? pick((m) => m.folderNames[lower]) ?? pick((m) => m.folder)
+      : pick((m) => m.folderNames[lower]) ?? pick((m) => m.folder);
+  const named = pick((m) => m.fileNames[lower]);
+  if (named) return named;
+  const parts = lower.split(".");
+  for (let i = 1; i < parts.length; i++) {
+    const ext = parts.slice(i).join(".");
+    const hit = pick((m) => m.fileExtensions[ext]);
+    if (hit) return hit;
+  }
+  const ext = parts.length > 1 ? parts[parts.length - 1] : lower;
+  const dotted = Object.keys(o.languages ?? {}).find((e) => e.includes(".") && lower.endsWith("." + e));
+  const language = (dotted && o.languages?.[dotted]) || o.languages?.[ext] || LANGUAGE_IDS[ext];
+  return (language && pick((m) => m.languageIds[language.toLowerCase()])) || pick((m) => m.file);
 }

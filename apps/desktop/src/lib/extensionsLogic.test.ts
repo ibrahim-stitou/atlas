@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -193,5 +193,56 @@ describe("langages des extensions", () => {
       closeBrackets: { brackets: ["{", "'"] },
     });
     expect(languageData(null)).toEqual({});
+  });
+});
+
+describe("thèmes d'icônes", () => {
+  const theme = parseIconTheme(
+    {
+      iconDefinitions: {
+        file: { iconPath: "./../icons/file.svg" },
+        folder: { iconPath: "../icons/folder.svg" },
+        folderOpen: { iconPath: "../icons/folder-open.svg" },
+        src: { iconPath: "../icons/folder-src.svg" },
+        ts: { iconPath: "../icons/typescript.svg" },
+        spec: { iconPath: "../icons/test-ts.svg" },
+        docker: { iconPath: "../icons/docker.svg" },
+        blade: { iconPath: "../icons/blade.svg" },
+        light: { iconPath: "../icons/file-light.svg" },
+        font: { fontCharacter: "\\E001" },
+        evil: { iconPath: "../../../evil.svg" },
+      },
+      file: "file",
+      folder: "folder",
+      folderExpanded: "folderOpen",
+      folderNames: { SRC: "src" },
+      fileExtensions: { "spec.ts": "spec", md: "font" },
+      fileNames: { dockerfile: "docker" },
+      languageIds: { typescript: "ts", blade: "blade" },
+      light: { file: "light" },
+    },
+    "dist/material-icons.json",
+  );
+
+  it("résout les images SVG dans le paquet seulement", () => {
+    expect(theme.icons.file).toBe("icons/file.svg");
+    expect(theme.icons.font).toBeUndefined();
+    expect(theme.icons.evil).toBeUndefined();
+    expect(resolveRelative("a/b.json", "../../x.svg")).toBeNull();
+  });
+
+  it("choisit nom exact, extension la plus longue, langage, puis défaut", () => {
+    expect(iconFor(theme, "Dockerfile")).toBe("icons/docker.svg");
+    expect(iconFor(theme, "app.spec.ts")).toBe("icons/test-ts.svg");
+    expect(iconFor(theme, "main.ts")).toBe("icons/typescript.svg");
+    expect(iconFor(theme, "welcome.blade.php", { languages: { "blade.php": "blade" } })).toBe("icons/blade.svg");
+    expect(iconFor(theme, "README.md")).toBe("icons/file.svg");
+    expect(iconFor(theme, "notes.txt", { light: true })).toBe("icons/file-light.svg");
+  });
+
+  it("distingue les dossiers ouverts et nommés", () => {
+    expect(iconFor(theme, "src", { dir: true })).toBe("icons/folder-src.svg");
+    expect(iconFor(theme, "lib", { dir: true })).toBe("icons/folder.svg");
+    expect(iconFor(theme, "lib", { dir: true, open: true })).toBe("icons/folder-open.svg");
   });
 });

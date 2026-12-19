@@ -20,7 +20,7 @@ import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
 import { openPick, sidebarView, sidebarVisible } from "../lib/ui";
 import { workspace } from "../lib/workspace";
-import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Trash2 } from "./Icons";
+import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, Trash2 } from "./Icons";
 
 const ICON = { size: 14, "stroke-width": 1.75 };
 
@@ -78,6 +78,15 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
             onClick={() => pickTheme(e())}
           >
             <Palette {...ICON} />
+          </button>
+        </Show>
+        <Show when={e().enabled && !e().blocked && e().iconThemes.length}>
+          <button
+            classList={{ active: e().iconThemes.some((t) => t.id === settings["workbench.iconTheme"]) }}
+            title={tx("Appliquer le thème d'icônes {nom}", { nom: e().iconThemes[0].label })}
+            onClick={() => void updateSetting("workbench.iconTheme", e().iconThemes[0].id as `ext:${string}`)}
+          >
+            <Shapes {...ICON} />
           </button>
         </Show>
         <button

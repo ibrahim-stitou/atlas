@@ -270,7 +270,7 @@ export function sanitize(raw: unknown): Settings {
   preferred("workbench.preferredDarkTheme", true);
   preferred("workbench.preferredLightTheme", false);
   if (out["workbench.language"] !== "fr" && out["workbench.language"] !== "en") out["workbench.language"] = DEFAULTS["workbench.language"];
-  if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"])) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
+  if (!ICON_THEMES.some((t) => t.id === out["workbench.iconTheme"]) && !/^ext:[^/]+\/./.test(String(out["workbench.iconTheme"]))) out["workbench.iconTheme"] = DEFAULTS["workbench.iconTheme"];
   if (!["default", "acceptEdits", "plan"].includes(out["claude.permissionMode"])) out["claude.permissionMode"] = "default";
   if (!["", "low", "medium", "high", "xhigh", "max"].includes(out["claude.effort"])) out["claude.effort"] = "";
   // Passé tel quel à --model : lettres, chiffres, points, tirets et crochets seulement.

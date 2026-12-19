@@ -355,7 +355,7 @@ function Node(props: { entry: Entry; depth: number; parent: string; prefix?: str
           <span class="tree-icon">
             <Show when={props.entry.isDir}>{open() ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</Show>
           </span>
-          {props.entry.isDir ? <FolderIcon open={open()} /> : <FileIcon name={props.entry.name} />}
+          {props.entry.isDir ? <FolderIcon open={open()} name={props.entry.name} /> : <FileIcon name={props.entry.name} />}
           <span class="tree-name">
             <Show when={props.prefix}>
               <span class="tree-prefix">{props.prefix}</span>

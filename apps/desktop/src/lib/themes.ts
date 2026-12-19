@@ -178,4 +178,5 @@ export const ICON_THEMES = [
   { id: "none", name: "Aucune", description: "Noms seuls, pour une interface épurée." },
 ] as const;
 
-export type IconThemeId = (typeof ICON_THEMES)[number]["id"];
+/** Thème d'icônes intégré, ou thème d'une extension (`ext:<extension>/<thème>`). */
+export type IconThemeId = (typeof ICON_THEMES)[number]["id"] | `ext:${string}`;
