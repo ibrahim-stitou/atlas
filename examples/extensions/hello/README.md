@@ -3,6 +3,9 @@
 Composant WebAssembly qui implémente l'API [`atlas:api`](../../../crates/atlas-ext-host/wit/atlas.wit).
 - `hello.greet` affiche un message ;
 - `hello.upper` met la sélection en majuscules (droits `workspace:read` et `workspace:write`) ;
+- `hello.git` lance `git --version` à la racine du projet (droit `process:git`) ;
+- `hello.zen` lit `https://api.github.com/zen` (droit `net:api.github.com`) ;
+- `hello.secret` incrémente un compteur gardé dans le coffre du système (droit `secrets`) ;
 - l'analyse signale les `TODO` des fichiers Markdown et texte (`contributes.diagnostics`) ; le mot
   cherché se change avec le paramètre `hello.marker` ;
 - `hello.loop` et `hello.memory` montrent que l'hôte interrompt une extension qui boucle (5 s) ou qui

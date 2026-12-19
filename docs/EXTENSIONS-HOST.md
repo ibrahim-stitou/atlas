@@ -128,7 +128,8 @@ serveur de langage.
 | 1 | `atlas-ext-host` minimal : charge un composant, limites mémoire et CPU, JSON-RPC ; API `commands` + `window` ; extension Rust d'exemple « Bonjour » | Une commande de la palette exécutée par une extension WebAssembly ; une extension en boucle infinie interrompue sans gel |
 | 2 | Téléchargement à la demande, vérifié ; relance après plantage ; manifeste `main`, `activationEvents`, `permissions` ; écran des droits | Installer l'extension d'exemple sur un Atlas neuf télécharge l'hôte une seule fois |
 | 3 | API `editor`, `workspace`, `diagnostics`, `settings` ; TypeScript (mesure ComponentizeJS ou Javy) | Une extension de vérification (ex. règles d'un framework) qui souligne des problèmes |
-| 4 | `net`, `process`, `secrets`, journal des accès ; profileur (temps d'activation, mémoire, appels lents) | Une extension qui interroge une API distante autorisée et une autre refusée |
+| 4 | `net`, `process`, `secrets`, journal des accès | Une extension qui interroge une API distante autorisée et une autre refusée |
+| 4b | Profileur (temps d'activation, mémoire, appels lents) | Les extensions lentes ou gourmandes sont repérées et leur désactivation proposée |
 
 ## Décisions
 
@@ -217,3 +218,28 @@ serveur de langage.
   dossier de l'utilisateur, au même niveau de confiance qu'Atlas.
 - Les 64 Mo de mémoire suffisent au moteur JavaScript embarqué ; la boucle sans fin est interrompue
   à 5 s comme en Rust.
+
+## Lot 4 : état (réseau, programmes, secrets)
+
+- **`net.fetch`** (droit `net:<domaine>`, sous-domaines compris : `net:github.com` couvre
+  `api.github.com`, pas `evilgithub.com`) : HTTPS seulement, adresses avec identifiants refusées,
+  redirections non suivies (une redirection vers un autre domaine échapperait au droit), 30 s et 10 Mo
+  au plus. L'hôte passe par `curl` (présent sous Windows 10+, macOS et Linux) plutôt que d'embarquer une
+  pile TLS : l'hôte ne grossit pas, et les certificats du système sont ceux de `curl`.
+- **`process.run`** (droit `process:<nom>`, nom exact) : programme cherché dans le `PATH`, lancé sans
+  shell avec ses arguments tels quels, dans un dossier du projet (racine par défaut), sans fenêtre ;
+  arrêté après 30 s, sortie limitée à 1 Mo. Seul un nom simple est accepté (pas de chemin).
+- **`secrets`** (droit `secrets`) : `get`, `set`, `delete`, dans le coffre du système (Gestionnaire
+  d'identification Windows, trousseau macOS, Secret Service sous Linux), comme les identifiants de
+  Claude. Chaque extension a les siens (`<extension>/<clé>` dans le service « Atlas extensions ») et
+  ne voit pas ceux des autres.
+- **Temps d'appel** : les 5 s d'un appel ne comptent que le code de l'extension. Le temps passé dans
+  l'API (réseau, programme, question à Atlas) est décompté de l'échéance ; au-delà de 40 s d'API dans
+  un même appel, les accès suivants sont refusés, pour rester sous l'attente d'Atlas (60 s).
+- **Journal des accès** : chaque accès réseau, programme ou secret, accordé ou refusé, est signalé à
+  Atlas (`access` : extension, type, cible). Atlas garde les 200 derniers depuis son lancement, visibles
+  dans la palette (« Extensions : journal des accès »). Les valeurs des secrets n'y figurent pas, seulement
+  la clé et l'action.
+- Exemples : `hello` (Rust) gagne `hello.git`, `hello.zen` et `hello.secret` ; `hello-ts` gagne
+  `hellots.zen`. Sans le droit, l'appel échoue avec « droit … non accordé » et le refus est journalisé.
+- Profileur : lot 4b.

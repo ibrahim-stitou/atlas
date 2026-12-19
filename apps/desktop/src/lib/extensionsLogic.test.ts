@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activation, diagnosesLanguage, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { ACCESS_LOG_SIZE, activation, describeAccess, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -435,6 +435,23 @@ describe("activation et droits des extensions avec code", () => {
 });
 
 describe("API des extensions avec code", () => {
+  it("journal des accès : récent en tête, borné, refus signalés", () => {
+    const entry = (i: number, allowed = true) => ({ time: i, extension: "acme.x", kind: "net" as const, target: `https://a.b/${i}`, allowed });
+    let log = withAccess([], entry(1));
+    log = withAccess(log, entry(2, false));
+    expect(log.map((e) => e.time)).toEqual([2, 1]);
+    expect(describeAccess(log[0])).toBe("refusé · réseau · https://a.b/2");
+    expect(describeAccess({ ...entry(3), kind: "process", target: "git --version" })).toBe("programme · git --version");
+    for (let i = 0; i < ACCESS_LOG_SIZE + 5; i++) log = withAccess(log, entry(10 + i));
+    expect(log).toHaveLength(ACCESS_LOG_SIZE);
+    expect(log[0].time).toBe(10 + ACCESS_LOG_SIZE + 4);
+  });
+
+  it("droits réseau, programme et secrets reconnus dans le manifeste", () => {
+    const m = parseManifest("acme.x", "atlas", { main: "x.wasm", permissions: ["net:api.github.com", "process:g++", "process:git", "secrets", "net:localhost", "process:../x"] });
+    expect(m.permissions).toEqual(["net:api.github.com", "process:g++", "process:git", "secrets"]);
+  });
+
   it("lit les langages analysés, seulement avec du code", () => {
     const m = parseManifest("a.b", "atlas", { main: "x.wasm", contributes: { diagnostics: ["markdown", "markdown", "*", "pas bon", 3] } });
     expect(m.diagnostics).toEqual(["markdown", "*"]);

@@ -1,6 +1,7 @@
 // Extension Atlas d'exemple, en TypeScript : les mêmes commandes et la même analyse que l'exemple
 // Rust (`../hello`). Compilée en composant WebAssembly par ComponentizeJS (`npm run build`).
 import { replaceSelection, selection } from "atlas:api/editor@0.1.0";
+import { fetch } from "atlas:api/net@0.1.0";
 import { get } from "atlas:api/settings@0.1.0";
 import type { Diagnostic } from "atlas:api/types@0.1.0";
 import { showMessage } from "atlas:api/window@0.1.0";
@@ -19,6 +20,13 @@ export function runCommand(command: string, _args: string): string {
       if (text === undefined) throw "aucune sélection";
       replaceSelection(text.toUpperCase());
       return JSON.stringify([...text].length);
+    }
+    // Droit `net:api.github.com` : HTTPS seulement, vers les domaines accordés.
+    case "hellots.zen": {
+      const r = fetch({ method: "GET", url: "https://api.github.com/zen", headers: [["user-agent", "atlas-extension-hello-ts"]] });
+      const text = new TextDecoder().decode(r.body);
+      showMessage("info", `${r.status} : ${text}`);
+      return JSON.stringify(r.status);
     }
     // Boucle sans fin : l'hôte l'interrompt après 5 s.
     case "hellots.loop":

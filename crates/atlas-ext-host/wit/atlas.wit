@@ -1,7 +1,8 @@
 // API des extensions Atlas avec code. Chaque accès aux fichiers du projet est soumis à un droit
 // déclaré dans le manifeste (`permissions`) et accordé par l'utilisateur : `workspace:read` pour lire
 // (fichiers, fichier affiché, sélection), `workspace:write` pour modifier. Les chemins sont relatifs à
-// la racine du projet et ne peuvent pas en sortir.
+// la racine du projet et ne peuvent pas en sortir. Réseau, programmes et secrets ont leurs propres
+// droits ; chaque accès, accordé ou refusé, est noté dans le journal des accès d'Atlas.
 package atlas:api@0.1.0;
 
 interface types {
@@ -41,6 +42,45 @@ interface workspace {
   write-file: func(path: string, text: string) -> result<_, string>;
 }
 
+interface net {
+  record request {
+    method: string,
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: option<list<u8>>,
+  }
+
+  record response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+
+  /// HTTPS seulement, vers un domaine accordé (`net:<domaine>`, sous-domaines compris). Les
+  /// redirections ne sont pas suivies. 30 s et 10 Mo au plus.
+  fetch: func(request: request) -> result<response, string>;
+}
+
+interface process {
+  record output {
+    /// Absent si le programme a été arrêté (durée dépassée).
+    code: option<s32>,
+    stdout: string,
+    stderr: string,
+  }
+
+  /// Programme accordé (`process:<nom>`), cherché dans le PATH et lancé sans shell, dans `cwd`
+  /// (relatif au projet ; racine par défaut). 30 s et 1 Mo de sortie au plus.
+  run: func(program: string, args: list<string>, cwd: option<string>) -> result<output, string>;
+}
+
+/// Droit `secrets` : rangés dans le coffre du système (Windows, macOS, Linux), propres à l'extension.
+interface secrets {
+  get: func(key: string) -> result<option<string>, string>;
+  set: func(key: string, value: string) -> result<_, string>;
+  delete: func(key: string) -> result<_, string>;
+}
+
 interface settings {
   /// Valeur (JSON) d'un paramètre déclaré par l'extension (`contributes.configuration`).
   get: func(key: string) -> option<string>;
@@ -52,6 +92,9 @@ world extension {
   import editor;
   import workspace;
   import settings;
+  import net;
+  import process;
+  import secrets;
 
   /// Appelé une fois, au premier usage de l'extension.
   export activate: func() -> result<_, string>;

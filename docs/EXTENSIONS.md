@@ -118,8 +118,11 @@ Une extension peut exécuter du code : un composant WebAssembly qui implémente 
 [`atlas:api`](../crates/atlas-ext-host/wit/atlas.wit). Il tourne hors d'Atlas, dans le processus
 `atlas-ext-host`, sans accès direct aux fichiers, au réseau ni aux variables d'environnement, avec 64 Mo
 de mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
-Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du projet, lire ses paramètres
-et signaler des problèmes, dans la limite des droits accordés (`permissions`).
+Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du projet, lire ses paramètres,
+signaler des problèmes, joindre un domaine en HTTPS, lancer un programme ou garder un secret dans le
+coffre du système, dans la limite des droits accordés (`permissions`). Chaque accès réseau, programme
+ou secret, accordé ou refusé, est noté dans le journal des accès (palette : « Extensions : journal des
+accès »).
 Exemples complets en Rust ([`examples/extensions/hello`](../examples/extensions/hello)) et en
 TypeScript ([`examples/extensions/hello-ts`](../examples/extensions/hello-ts), compilé par
 ComponentizeJS : plus gros et plus lent au premier chargement, mis en cache ensuite).

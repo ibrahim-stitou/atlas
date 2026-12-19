@@ -532,6 +532,7 @@ export const commands: Command[] = [
   { id: "git.clone", title: "Git : cloner un dépôt…", run: () => void cloneRepository() },
   { id: "extensions.install", title: "Extensions : installer depuis un fichier (.atlasx, .vsix)…", run: () => void import("./extensions").then((m) => m.installFromFile()) },
   { id: "extensions.manage", title: "Extensions : gérer les extensions installées…", run: () => void import("./extensions").then((m) => m.manageExtensions()) },
+  { id: "extensions.accessLog", title: "Extensions : journal des accès (réseau, programmes, secrets)", run: () => void import("./extensionHost").then((m) => m.showAccessLog()) },
   { id: "spring.new", title: "Java : nouveau projet Spring Boot…", run: () => void import("./spring").then((m) => m.newSpringProject()) },
   { id: "git.refresh", title: "Git : actualiser", run: refreshGit },
   { id: "git.pull", title: "Git : récupérer (pull)", run: () => void sync("pull") },

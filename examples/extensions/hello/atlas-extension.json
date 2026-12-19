@@ -2,7 +2,7 @@
   "publisher": "acme",
   "name": "hello",
   "displayName": "Bonjour (exemple WebAssembly)",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, et limites de l'hôte.",
   "engines": {
     "atlas": ">=0.5.0"
@@ -17,6 +17,18 @@
       {
         "command": "hello.upper",
         "title": "Bonjour : sélection en majuscules"
+      },
+      {
+        "command": "hello.git",
+        "title": "Bonjour : version de Git (programme)"
+      },
+      {
+        "command": "hello.zen",
+        "title": "Bonjour : maxime de GitHub (réseau)"
+      },
+      {
+        "command": "hello.secret",
+        "title": "Bonjour : compteur dans le coffre (secret)"
       },
       {
         "command": "hello.loop",
@@ -44,7 +56,10 @@
   },
   "permissions": [
     "workspace:read",
-    "workspace:write"
+    "workspace:write",
+    "process:git",
+    "net:api.github.com",
+    "secrets"
   ],
   "activationEvents": [
     "onLanguage:markdown",

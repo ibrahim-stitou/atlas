@@ -7,15 +7,33 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { Command } from "./commands";
 import { extensionSettings, extensionSettingValue } from "./extensionSettings";
-import { diagnosesLanguage, type ExtensionManifest, languageIdOf, projectRelative, shouldActivate } from "./extensionsLogic";
+import { type AccessEntry, describeAccess, diagnosesLanguage, type ExtensionManifest, languageIdOf, projectRelative, shouldActivate, withAccess } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notify, notifyError, notifyWarning } from "./notify";
 import { settings } from "./settings";
+import { openPick } from "./ui";
 import { activePath, editorHooks, fileText, reloadCleanTabs, withView, workspace } from "./workspace";
 
 const [extensionCommands, setCommands] = createSignal<Command[]>([]);
 export { extensionCommands };
+
+/** Accès au réseau, aux programmes et aux secrets depuis le lancement d'Atlas, du plus récent au plus ancien. */
+const [accessLog, setAccessLog] = createSignal<AccessEntry[]>([]);
+export { accessLog };
+
+/** Journal des accès dans la palette (lecture seule). */
+export function showAccessLog() {
+  const log = accessLog();
+  const items = log.length
+    ? log.map((e, i) => ({
+        id: String(i),
+        label: `${names.get(e.extension) ?? e.extension} · ${describeAccess(e)}`,
+        detail: new Date(e.time).toLocaleTimeString(),
+      }))
+    : [{ id: "none", label: "Aucun accès au réseau, aux programmes ou aux secrets depuis le lancement d'Atlas" }];
+  openPick({ placeholder: "Journal des accès des extensions (200 derniers)", items, onAccept: () => {} });
+}
 
 /** Arrêts de suite (durée, mémoire, plantage) au-delà desquels l'extension est désactivée. */
 export const MAX_CRASHES = 3;
@@ -165,13 +183,19 @@ export function unloadExtension(extension: string) {
 
 interface HostMessage {
   method: string;
-  params: { extension: string; level?: "info" | "warning" | "error"; message?: string };
+  params: { extension: string; level?: "info" | "warning" | "error"; message?: string; kind?: AccessEntry["kind"]; target?: string; allowed?: boolean };
 }
 
 void listen<HostMessage>("ext-host://message", ({ payload }) => {
   // Fichier du projet écrit par une extension : les onglets non modifiés sont relus.
   if (payload.method === "fileWritten") {
     void reloadCleanTabs();
+    return;
+  }
+  // Accès au réseau, à un programme ou aux secrets : noté, accordé ou refusé.
+  if (payload.method === "access") {
+    const { extension, kind, target, allowed } = payload.params;
+    if (kind) setAccessLog((log) => withAccess(log, { time: Date.now(), extension, kind, target: target ?? "", allowed: !!allowed }));
     return;
   }
   if (payload.method === "downloading") {

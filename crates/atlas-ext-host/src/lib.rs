@@ -5,11 +5,17 @@
 //! fichiers, réseau ni variables d'environnement). Une extension qui dépasse ses limites ou plante est
 //! déchargée ; l'hôte et Atlas continuent. L'hôte tourne dans son propre processus (`main.rs`) et
 //! dialogue avec Atlas en JSON, une ligne par message.
+//!
+//! Le système n'est accessible que par l'API, droit par droit (`system.rs`) : fichiers du projet,
+//! réseau, programmes, secrets. Chaque accès réseau, programme ou secret est signalé à Atlas
+//! (`access`), accordé ou refusé.
+
+mod system;
 
 use std::collections::HashMap;
 use std::path::{Component as PathPart, Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use serde_json::{Value, json};
@@ -19,14 +25,18 @@ use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 wasmtime::component::bindgen!({ world: "extension", path: "wit" });
 
-use atlas::api::{editor, settings, types, window, workspace};
+use atlas::api::{editor, net, process, secrets, settings, types, window, workspace};
 
 /// Mémoire maximale d'une extension.
 pub const MEMORY_LIMIT: usize = 64 << 20;
 /// Pas de l'horloge qui interrompt les appels trop longs.
 const TICK: Duration = Duration::from_millis(10);
-/// Durée maximale d'un appel (activation, commande), en pas de `TICK`.
+/// Durée maximale d'un appel (activation, commande) dans le code de l'extension ; le temps passé
+/// dans l'API (réseau, programmes, questions à Atlas) n'est pas compté.
+const CALL_LIMIT: Duration = Duration::from_secs(5);
 const CALL_TICKS: u64 = 500;
+/// Temps total dans l'API pendant un appel : au-delà, les accès sont refusés (Atlas attend 60 s).
+const API_BUDGET: Duration = Duration::from_secs(40);
 
 /// Message envoyé à Atlas sans qu'il l'ait demandé (notification d'une extension).
 pub type Notify = Arc<dyn Fn(Value) + Send + Sync>;
@@ -64,6 +74,9 @@ struct State {
     notify: Notify,
     call: Call,
     ctx: Context,
+    /// Début de l'appel en cours, et temps passé depuis dans l'API.
+    call_started: Instant,
+    api_time: Duration,
     limits: StoreLimits,
     wasi: WasiCtx,
     table: ResourceTable,
@@ -119,14 +132,141 @@ impl State {
         }
     }
 
-    fn ask(&self, method: &str, params: Value) -> Result<Value, String> {
+    fn ask(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let mut params = params;
         params["extension"] = json!(self.extension);
-        (self.call)(method, params)
+        let started = Instant::now();
+        let result = (self.call)(method, params);
+        self.api_time += started.elapsed();
+        result
+    }
+}
+
+impl State {
+    fn begin_call(&mut self) {
+        self.call_started = Instant::now();
+        self.api_time = Duration::ZERO;
+    }
+
+    /// Accès au système : droit vérifié par `allowed`, signalé à Atlas, temps décompté.
+    fn access<T>(
+        &mut self,
+        kind: &str,
+        target: &str,
+        allowed: bool,
+        permission: &str,
+        f: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
+        (self.notify)(json!({
+            "method": "access",
+            "params": { "extension": self.extension, "kind": kind, "target": target, "allowed": allowed },
+        }));
+        if !allowed {
+            return Err(format!("droit « {permission} » non accordé"));
+        }
+        if self.api_time > API_BUDGET {
+            return Err("trop de temps passé dans l'API pendant cet appel".into());
+        }
+        let started = Instant::now();
+        let result = f(self);
+        self.api_time += started.elapsed();
+        result
+    }
+
+    fn has(&self, permission: &str) -> bool {
+        self.ctx.permissions.iter().any(|p| p == permission)
     }
 }
 
 impl types::Host for State {}
+
+impl net::Host for State {
+    fn fetch(&mut self, request: net::Request) -> Result<net::Response, String> {
+        let host = system::https_host(&request.url)?;
+        let allowed = system::domain_allowed(&self.ctx.permissions, &host);
+        self.access("net", &request.url, allowed, &format!("net:{host}"), |_| {
+            let r = system::fetch(
+                &request.method,
+                &request.url,
+                &request.headers,
+                request.body,
+            )?;
+            Ok(net::Response {
+                status: r.status,
+                headers: r.headers,
+                body: r.body,
+            })
+        })
+    }
+}
+
+impl process::Host for State {
+    fn run(
+        &mut self,
+        program: String,
+        args: Vec<String>,
+        cwd: Option<String>,
+    ) -> Result<process::Output, String> {
+        if !system::valid_program(&program) {
+            return Err(format!("programme refusé (nom simple attendu) : {program}"));
+        }
+        let permission = format!("process:{program}");
+        let allowed = self.has(&permission);
+        let target = std::iter::once(program.as_str())
+            .chain(args.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(" ");
+        self.access("process", &target, allowed, &permission, |s| {
+            let dir = match cwd.as_deref() {
+                Some(rel) => s.project_path(rel)?,
+                None => s.ctx.root.clone().ok_or("aucun projet ouvert")?,
+            };
+            s.check_inside(&dir)?;
+            let out = system::run_program(&program, &args, &dir)?;
+            Ok(process::Output {
+                code: out.code,
+                stdout: String::from_utf8_lossy(&out.stdout).into(),
+                stderr: String::from_utf8_lossy(&out.stderr).into(),
+            })
+        })
+    }
+}
+
+impl State {
+    fn secret<T>(
+        &mut self,
+        action: &str,
+        key: &str,
+        f: impl FnOnce(&str, &str) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if !system::valid_secret_key(key) {
+            return Err(format!("nom de secret refusé : {key}"));
+        }
+        let allowed = self.has("secrets");
+        let extension = self.extension.clone();
+        self.access(
+            "secrets",
+            &format!("{action} {key}"),
+            allowed,
+            "secrets",
+            |_| f(&extension, key),
+        )
+    }
+}
+
+impl secrets::Host for State {
+    fn get(&mut self, key: String) -> Result<Option<String>, String> {
+        self.secret("lecture", &key, system::secret_get)
+    }
+
+    fn set(&mut self, key: String, value: String) -> Result<(), String> {
+        self.secret("écriture", &key, |e, k| system::secret_set(e, k, &value))
+    }
+
+    fn delete(&mut self, key: String) -> Result<(), String> {
+        self.secret("suppression", &key, system::secret_delete)
+    }
+}
 
 impl editor::Host for State {
     fn active_file(&mut self) -> Result<Option<String>, String> {
@@ -335,6 +475,8 @@ impl Host {
             notify: self.notify.clone(),
             call: self.call.clone(),
             ctx: ctx.clone(),
+            call_started: Instant::now(),
+            api_time: Duration::ZERO,
             limits: StoreLimitsBuilder::new()
                 .memory_size(MEMORY_LIMIT)
                 .trap_on_grow_failure(true)
@@ -344,7 +486,19 @@ impl Host {
         };
         let mut store = Store::new(&self.engine, state);
         store.limiter(|s| &mut s.limits);
-        store.epoch_deadline_trap();
+        // Arrivé à échéance : l'appel est interrompu si le code de l'extension a dépassé
+        // `CALL_LIMIT`, sinon l'échéance est repoussée de ce qui lui reste.
+        store.epoch_deadline_callback(|ctx| {
+            let s = ctx.data();
+            let used = s.call_started.elapsed().saturating_sub(s.api_time);
+            match CALL_LIMIT.checked_sub(used) {
+                Some(left) if !left.is_zero() => Ok(wasmtime::UpdateDeadline::Continue(
+                    (left.as_millis() / TICK.as_millis()).max(1) as u64,
+                )),
+                _ => Err(wasmtime::Trap::Interrupt.into()),
+            }
+        });
+        store.data_mut().begin_call();
         store.set_epoch_deadline(CALL_TICKS);
         let bindings = Extension::instantiate(&mut store, &component, &self.linker)
             .map_err(|e| anyhow!("{extension} ne peut pas démarrer : {}", describe(&e)))?;
@@ -376,6 +530,7 @@ impl Host {
         self.load(extension, path, ctx)?;
         let loaded = self.loaded.get_mut(extension).expect("chargée juste avant");
         loaded.last_used = std::time::Instant::now();
+        loaded.store.data_mut().begin_call();
         loaded.store.set_epoch_deadline(CALL_TICKS);
         match f(&loaded.bindings, &mut loaded.store) {
             Ok(result) => Ok(result),
@@ -547,6 +702,8 @@ mod tests {
                 root: root.map(Into::into),
                 permissions: permissions.iter().map(|p| p.to_string()).collect(),
             },
+            call_started: Instant::now(),
+            api_time: Duration::ZERO,
             limits: StoreLimitsBuilder::new().build(),
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
@@ -656,6 +813,37 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("non accordé"), "{e}");
+        // Programme, réseau, secret : refusés sans droit (et notés dans le journal).
+        for (command, permission) in [
+            ("hello.git", "process:git"),
+            ("hello.zen", "net:api.github.com"),
+            ("hello.secret", "secrets"),
+        ] {
+            let e = run(&mut host, command).unwrap_err().to_string();
+            assert!(e.contains(&format!("« {permission} » non accordé")), "{e}");
+        }
+        let refused: Vec<Value> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m["method"] == "access")
+            .cloned()
+            .collect();
+        assert_eq!(refused.len(), 3);
+        assert_eq!(refused[0]["params"]["target"], "git --version");
+        assert_eq!(refused[0]["params"]["allowed"], false);
+        assert_eq!(refused[1]["params"]["kind"], "net");
+        // Accordé : `git` lancé à la racine du projet (présent là où ces tests tournent).
+        let git = Context {
+            root: Some(std::env::temp_dir()),
+            permissions: vec!["process:git".into()],
+        };
+        assert_eq!(
+            host.run_command("acme.hello", &path, &git, "hello.git", "null")
+                .unwrap(),
+            "0"
+        );
+
         // Analyse : le marqueur vient du paramètre `hello.marker`.
         let found = host
             .diagnose(

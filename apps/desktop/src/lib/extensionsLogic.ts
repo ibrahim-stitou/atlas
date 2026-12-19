@@ -571,7 +571,7 @@ export function parseIconTheme(raw: unknown, path: string): IconTheme {
   return { icons, base: iconMap(r), light: r.light ? iconMap(r.light) : undefined };
 }
 
-const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.-]+|secrets)$/;
+const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets)$/;
 
 /** `onStartupFinished` (ou `*`), `onLanguage:<id>`, `workspaceContains:<nom>` ; `onCommand` est implicite. */
 export function parseActivationEvents(raw: unknown): ActivationEvent[] {
@@ -599,6 +599,27 @@ export function describePermission(p: string): string {
   if (p.startsWith("net:")) return `joindre ${p.slice(4)}`;
   if (p.startsWith("process:")) return `lancer le programme ${p.slice(8)}`;
   return p;
+}
+
+/** Accès d'une extension au réseau, à un programme ou à ses secrets, accordé ou refusé. */
+export interface AccessEntry {
+  time: number;
+  extension: string;
+  kind: "net" | "process" | "secrets";
+  target: string;
+  allowed: boolean;
+}
+
+/** Taille du journal des accès (les plus anciens sortent). */
+export const ACCESS_LOG_SIZE = 200;
+
+/** Journal avec `entry` en tête, borné à `ACCESS_LOG_SIZE`. */
+export const withAccess = (log: AccessEntry[], entry: AccessEntry): AccessEntry[] => [entry, ...log].slice(0, ACCESS_LOG_SIZE);
+
+/** Ligne du journal : « refusé · réseau · https://… ». */
+export function describeAccess(e: AccessEntry): string {
+  const kind = { net: "réseau", process: "programme", secrets: "secret" }[e.kind] ?? e.kind;
+  return `${e.allowed ? "" : "refusé · "}${kind} · ${e.target}`;
 }
 
 /** Droits demandés et pas encore accordés. */

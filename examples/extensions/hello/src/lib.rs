@@ -6,7 +6,7 @@ wit_bindgen::generate!({ world: "extension", path: "../../../crates/atlas-ext-ho
 
 use atlas::api::types::Level;
 use atlas::api::window::show_message;
-use atlas::api::{editor, settings};
+use atlas::api::{editor, net, process, secrets, settings};
 
 struct Hello;
 
@@ -26,6 +26,31 @@ impl Guest for Hello {
                 let text = editor::selection()?.ok_or("aucune sélection")?;
                 editor::replace_selection(&text.to_uppercase())?;
                 Ok(format!("{}", text.chars().count()))
+            }
+            // Droit `process:git` : programme lancé sans shell, à la racine du projet.
+            "hello.git" => {
+                let out = process::run("git", &["--version".to_string()], None)?;
+                show_message(Level::Info, out.stdout.trim());
+                Ok(format!("{}", out.code.unwrap_or(-1)))
+            }
+            // Droit `net:api.github.com` : HTTPS seulement, vers les domaines accordés.
+            "hello.zen" => {
+                let r = net::fetch(&net::Request {
+                    method: "GET".into(),
+                    url: "https://api.github.com/zen".into(),
+                    headers: vec![("user-agent".into(), "atlas-extension-hello".into())],
+                    body: None,
+                })?;
+                let text = String::from_utf8_lossy(&r.body).to_string();
+                show_message(Level::Info, &format!("{} : {text}", r.status));
+                Ok(format!("{}", r.status))
+            }
+            // Droit `secrets` : coffre du système. Compte les appels d'une session à l'autre.
+            "hello.secret" => {
+                let n = secrets::get("count")?.and_then(|v| v.parse::<u32>().ok()).unwrap_or(0) + 1;
+                secrets::set("count", &n.to_string())?;
+                show_message(Level::Info, &format!("Secret relu et réécrit : {n}"));
+                Ok(format!("{n}"))
             }
             // Boucle sans fin : l'hôte l'interrompt après 5 s, Atlas reste fluide.
             "hello.loop" => {

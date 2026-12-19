@@ -5,6 +5,7 @@ composant WebAssembly par [ComponentizeJS](https://github.com/bytecodealliance/C
 
 - `hellots.greet` affiche un message ;
 - `hellots.upper` met la sélection en majuscules (droits `workspace:read` et `workspace:write`) ;
+- `hellots.zen` lit `https://api.github.com/zen` par l'API `net` (droit `net:api.github.com`) ;
 - l'analyse signale les `TODO` des fichiers Markdown et texte ; le mot cherché se change avec le
   paramètre `hellots.marker` ;
 - `hellots.loop` montre que l'hôte interrompt une extension qui boucle (5 s).
@@ -25,7 +26,8 @@ Installer ensuite `hello-ts.atlasx` depuis la vue Extensions (« Installer depui
 - Le module exporte `activate`, `runCommand` et `diagnose`. Une exception levée (`throw "message"`)
   devient l'erreur renvoyée à Atlas.
 - Les colonnes des problèmes sont en unités UTF-16, comme les index des chaînes JavaScript.
-- Pas de `fetch`, de fichiers ni de Node : seulement l'API d'Atlas, dans la limite des droits accordés.
+- Pas de `fetch` du navigateur, de fichiers ni de Node : seulement l'API d'Atlas (`atlas:api/net` pour
+  le réseau), dans la limite des droits accordés.
 
 ## Taille et démarrage
 
