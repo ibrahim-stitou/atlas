@@ -5,9 +5,13 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
 
 ## Installer, gérer
 
-- **Extensions : installer depuis un fichier (.atlasx, .vsix)…** (palette de commandes) : paquet Atlas, ou
-  extension VS Code téléchargée par exemple depuis [Open VSX](https://open-vsx.org).
-- **Extensions : gérer les extensions installées…** : activer, désactiver, désinstaller.
+- **Vue Extensions** (`Ctrl+Shift+X`, icône pièce de puzzle) : extensions installées (activer, désactiver,
+  désinstaller, appliquer ou choisir un de leurs thèmes avec aperçu), filtre, et installation depuis un fichier.
+- **Recommandées pour ce projet** : les identifiants de `recommendations` dans `.atlas/extensions.json` ou
+  `.vscode/extensions.json` du projet. Celles qui ne sont pas installées s'affichent avec leur fiche
+  [Open VSX](https://open-vsx.org) et s'installent en un clic (dernière version, téléchargée depuis open-vsx.org).
+- Palette de commandes : **Extensions : installer depuis un fichier (.atlasx, .vsix)…** et
+  **Extensions : gérer les extensions installées…**.
 - Les extensions sont extraites dans `<données d'Atlas>/extensions/<éditeur.nom>/` (Windows :
   `%LOCALAPPDATA%\io.github.ibrahimstitou.atlas\extensions`). Les extensions désactivées sont listées dans
   le paramètre `extensions.disabled`.

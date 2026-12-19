@@ -281,3 +281,18 @@ export function atlasTheme(raw: Record<string, any>, contribution: Pick<ThemeCon
 /** Le fichier de thème est-il au format Atlas plutôt que VS Code ? */
 export const isAtlasTheme = (raw: unknown): raw is Record<string, any> =>
   !!raw && typeof raw === "object" && ("syntax" in raw || "ui" in raw) && !("tokenColors" in raw);
+
+// ── Recommandations du projet ───────────────────────────────────────────────
+
+/** Identifiants `éditeur.nom` de `recommendations` (`.atlas/extensions.json`, `.vscode/extensions.json`). */
+export function parseRecommendations(raw: unknown): string[] {
+  const list = raw && typeof raw === "object" ? (raw as Record<string, unknown>).recommendations : undefined;
+  return [...new Set(strings(list).map((id) => id.trim().toLowerCase()))].filter((id) => /^[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(id) && !id.includes(".."));
+}
+
+/** Extension correspondant à un filtre de la vue (nom, identifiant, description, éditeur). */
+export function matchesFilter(e: Pick<ExtensionManifest, "id" | "displayName" | "description" | "publisher">, filter: string): boolean {
+  const q = filter.trim().toLowerCase();
+  if (!q) return true;
+  return [e.id, e.displayName, e.description, e.publisher].some((s) => s.toLowerCase().includes(q));
+}

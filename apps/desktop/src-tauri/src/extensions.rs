@@ -214,6 +214,66 @@ pub async fn extension_uninstall(id: String) -> CmdResult<()> {
     blocking(move || uninstall(&root, &id)).await?
 }
 
+// ── Open VSX ────────────────────────────────────────────────────────────────
+
+const OPEN_VSX: &str = "https://open-vsx.org";
+
+/// `éditeur.nom` découpé, si l'identifiant est sûr à mettre dans une URL.
+fn open_vsx_parts(id: &str) -> Result<(&str, &str), String> {
+    let (publisher, name) = id
+        .split_once('.')
+        .ok_or_else(|| format!("identifiant invalide : {id}"))?;
+    let ok = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+    };
+    if ok(publisher) && ok(name) {
+        Ok((publisher, name))
+    } else {
+        Err(format!("identifiant invalide : {id}"))
+    }
+}
+
+fn open_vsx_metadata(id: &str) -> Result<serde_json::Value, String> {
+    let (publisher, name) = open_vsx_parts(id)?;
+    let url = format!("{OPEN_VSX}/api/{publisher}/{name}");
+    let out = crate::spring::curl_site(&["--max-time", "30", &url], "open-vsx.org")?;
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("réponse d'Open VSX illisible : {e}"))
+}
+
+/// Fiche d'une extension sur Open VSX (nom affiché, description, version), JSON brut.
+#[tauri::command]
+pub async fn extension_open_vsx_info(id: String) -> CmdResult<String> {
+    blocking(move || open_vsx_metadata(&id).map(|v| v.to_string())).await?
+}
+
+/// Télécharge la dernière version de `id` sur Open VSX et l'installe.
+#[tauri::command]
+pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
+    let root = root()?;
+    blocking(move || {
+        let meta = open_vsx_metadata(&id)?;
+        let url = meta["files"]["download"]
+            .as_str()
+            .filter(|u| u.starts_with(&format!("{OPEN_VSX}/")))
+            .ok_or_else(|| format!("{id} : pas de paquet téléchargeable sur Open VSX"))?
+            .to_string();
+        let limit = MAX_SIZE.to_string();
+        let out = crate::spring::curl_site(
+            &["--max-time", "300", "--max-filesize", &limit, &url],
+            "open-vsx.org",
+        )?;
+        let installed = install(&out.stdout, &root)?;
+        if installed != id.to_lowercase() {
+            let _ = uninstall(&root, &installed);
+            return Err(format!("Open VSX a renvoyé {installed} au lieu de {id}"));
+        }
+        Ok(installed)
+    })
+    .await?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,6 +367,10 @@ mod tests {
         assert!(!root.join("a.x").exists());
         assert!(install(&package(&[("readme.md", "")]), &root).is_err());
         assert!(uninstall(&root, "../x").is_err());
+        assert!(open_vsx_parts("a.b").is_ok());
+        assert!(open_vsx_parts("a/../b.c").is_err());
+        assert!(open_vsx_parts("a.b?x=1").is_err());
+        assert!(open_vsx_parts("nodot").is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

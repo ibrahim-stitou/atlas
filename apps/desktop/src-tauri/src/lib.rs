@@ -174,6 +174,8 @@ pub fn run() {
             extensions::extensions_list,
             extensions::extension_install,
             extensions::extension_uninstall,
+            extensions::extension_open_vsx_info,
+            extensions::extension_install_open_vsx,
             lsp::java_debug_install,
             lsp::lsp_start,
             lsp::lsp_send,

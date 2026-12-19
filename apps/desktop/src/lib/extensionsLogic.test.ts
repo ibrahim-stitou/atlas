@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasTheme, isAtlasTheme, mergeVsThemes, parseManifest, safeRelative, satisfies, scopeColor, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, isAtlasTheme, matchesFilter, mergeVsThemes, parseManifest, parseRecommendations, safeRelative, satisfies, scopeColor, vsThemeToAtlas } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -125,5 +125,20 @@ describe("thèmes VS Code", () => {
     expect(t.ui.fg).toBe(THEMES[0].ui.fg);
     expect("nope" in t.ui).toBe(false);
     expect(t.syntax.keyword).toBe("#ff0000");
+  });
+});
+
+describe("recommandations et filtre", () => {
+  it("lit les recommandations d'un projet", () => {
+    expect(parseRecommendations({ recommendations: ["Dracula-Theme.theme-dracula", "bad", "../x.y", 3, "a.b", "a.b"] })).toEqual(["dracula-theme.theme-dracula", "a.b"]);
+    expect(parseRecommendations(null)).toEqual([]);
+  });
+
+  it("filtre sur le nom, l'identifiant, l'éditeur et la description", () => {
+    const e = { id: "demo.ocean", displayName: "Océan", description: "Thème bleu", publisher: "demo" };
+    expect(matchesFilter(e, "")).toBe(true);
+    expect(matchesFilter(e, "BLEU")).toBe(true);
+    expect(matchesFilter(e, "ocean")).toBe(true);
+    expect(matchesFilter(e, "dracula")).toBe(false);
   });
 });

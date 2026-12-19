@@ -1114,3 +1114,29 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .run-widget.active .run-config { color: var(--fg-strong); }
 .statusbar .run-widget { padding: 0 2px; }
 .statusbar .run-widget button { height: 18px; }
+
+/* Vue Extensions */
+.extensions-view { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.ext-section { margin: 8px 8px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--fg); opacity: 0.8; }
+.ext-count { margin-left: 4px; padding: 0 5px; border-radius: 8px; background: var(--bg-hover); font-weight: 500; }
+.ext-list { list-style: none; margin: 0; padding: 0; }
+.ext-item { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.ext-item:hover { background: var(--bg-hover); }
+.ext-item.disabled .ext-icon, .ext-item.disabled .ext-body { opacity: 0.55; }
+.ext-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--bg-alt); color: var(--accent); }
+.ext-body { flex: 1; min-width: 0; }
+.ext-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.ext-name { font-weight: 600; color: var(--fg-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-version { margin-right: 6px; }
+.ext-badge { margin-right: 6px; white-space: nowrap; font-size: 10px; padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; opacity: 0.8; }
+.ext-description { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-meta, .ext-unsupported { font-size: 11px; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-state { color: var(--warn); }
+.ext-unsupported { color: var(--warn); }
+.ext-actions { display: flex; align-items: flex-start; gap: 2px; flex-shrink: 0; }
+.ext-actions button { display: flex; align-items: center; gap: 4px; padding: 3px; background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; opacity: 0.7; }
+.ext-actions button:hover:not(:disabled) { background: var(--bg-alt); opacity: 1; }
+.ext-actions button.active { color: var(--accent); opacity: 1; }
+.ext-actions button:disabled { cursor: default; opacity: 0.4; }
+.ext-actions .ext-install { padding: 2px 8px; background: var(--accent); color: #fff; opacity: 1; font-size: 12px; }
+.ext-actions .ext-install:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }

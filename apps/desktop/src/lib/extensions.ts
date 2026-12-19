@@ -4,11 +4,11 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { atlasTheme, type ExtensionManifest, isAtlasTheme, mergeVsThemes, type PackageKind, parseManifest, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas } from "./extensionsLogic";
+import { atlasTheme, type ExtensionManifest, isAtlasTheme, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
-import { notify, notifyError, notifyWarning } from "./notify";
+import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { parseJsonc, settings, updateSetting } from "./settings";
 import { setExtensionSnippets } from "./snippets";
 import { type ColorTheme, setExtensionThemes, THEMES } from "./themes";
@@ -98,10 +98,90 @@ function choose(placeholder: string, items: Array<{ id: string; label: string; d
   return new Promise((resolve) => openPick({ placeholder, items, onAccept: resolve, onCancel: () => resolve(null) }));
 }
 
-async function setEnabled(id: string, enabled: boolean) {
+export async function setEnabled(id: string, enabled: boolean) {
   const rest = settings["extensions.disabled"].filter((x) => x !== id);
   await updateSetting("extensions.disabled", enabled ? rest : [...rest, id]);
   await loadExtensions();
+}
+
+/** Extension en cours d'installation ou de désinstallation (identifiant), pour la vue. */
+const [busy, setBusy] = createSignal<string | null>(null);
+export { busy };
+
+export async function uninstallExtension(ext: InstalledExtension) {
+  setBusy(ext.id);
+  try {
+    await invoke("extension_uninstall", { id: ext.id });
+    await updateSetting("extensions.disabled", settings["extensions.disabled"].filter((x) => x !== ext.id));
+    await loadExtensions();
+    notify(`${ext.displayName} désinstallée.`);
+  } catch (e) {
+    notifyError(`Extension ${ext.displayName} : ${e}`);
+  } finally {
+    setBusy(null);
+  }
+}
+
+// ── Recommandations du projet et Open VSX ──────────────────────────────────
+
+export interface Recommendation {
+  id: string;
+  /** Fiche Open VSX, une fois lue (null : introuvable ou hors ligne). */
+  info?: { displayName: string; description: string; version: string } | null;
+}
+
+const [recommendations, setRecommendations] = createSignal<Recommendation[]>([]);
+export { recommendations };
+const infoCache = new Map<string, Promise<Recommendation["info"]>>();
+
+function openVsxInfo(id: string): Promise<Recommendation["info"]> {
+  let p = infoCache.get(id);
+  if (!p) {
+    p = invoke<string>("extension_open_vsx_info", { id }).then(
+      (text) => {
+        const m = JSON.parse(text);
+        return { displayName: String(m.displayName || m.name || id), description: String(m.description ?? ""), version: String(m.version ?? "") };
+      },
+      () => null,
+    );
+    infoCache.set(id, p);
+  }
+  return p;
+}
+
+/** Recommandations de `.atlas/extensions.json` puis `.vscode/extensions.json` du projet `root`. */
+export async function loadRecommendations(root: string | null) {
+  if (!root) return setRecommendations([]);
+  const ids: string[] = [];
+  for (const dir of [".atlas", ".vscode"]) {
+    const text = await fs.readFile(join(join(root, dir), "extensions.json")).catch(() => null);
+    if (!text) continue;
+    try {
+      ids.push(...parseRecommendations(parseJsonc(text)));
+    } catch {
+      /* fichier mal formé : ignoré */
+    }
+  }
+  const unique = [...new Set(ids)];
+  setRecommendations(unique.map((id) => ({ id })));
+  // Fiches Open VSX des extensions non installées, lues en arrière-plan.
+  for (const id of unique) {
+    if (installed().some((e) => e.id === id)) continue;
+    void openVsxInfo(id).then((info) => setRecommendations((list) => list.map((r) => (r.id === id ? { ...r, info } : r))));
+  }
+}
+
+/** Télécharge et installe la dernière version de `id` depuis Open VSX. */
+export async function installFromOpenVsx(id: string) {
+  setBusy(id);
+  try {
+    await invoke<string>("extension_install_open_vsx", { id });
+    await afterInstall(id);
+  } catch (e) {
+    notifyError(`Installation de ${id} impossible : ${e}`);
+  } finally {
+    setBusy(null);
+  }
 }
 
 /** Installe un paquet `.atlasx` ou `.vsix` choisi sur le disque. */
@@ -113,32 +193,36 @@ export async function installFromFile() {
   if (typeof file !== "string") return;
   try {
     const id = await invoke<string>("extension_install", { path: file });
-    // Les serveurs de langage lancent un programme : l'utilisateur les autorise explicitement.
-    await loadExtensions();
-    const ext = installed().find((e) => e.id === id);
-    if (!ext) return;
-    if (ext.servers.length && ext.enabled) {
-      const programs = [...new Set(ext.servers.flatMap((s) => s.commands))].join(", ");
-      const answer = await choose(`${ext.displayName} lance ces programmes comme serveurs de langage : ${programs}`, [
-        { id: "allow", label: "Autoriser et activer", detail: "les programmes doivent être installés sur votre machine" },
-        { id: "deny", label: "Installer sans l'activer" },
-      ]);
-      if (answer !== "allow") await setEnabled(id, false);
-    }
-    const final = installed().find((e) => e.id === id) ?? ext;
-    const parts = [`${final.displayName} ${final.version} installée : ${contributions(final)}.`];
-    if (final.unsupported.length) parts.push(`Pas encore pris en charge : ${final.unsupported.join(", ")}.`);
-    if (final.blocked) parts.push(`Non chargée : ${final.blocked}.`);
-    if (!final.enabled) parts.push("Désactivée.");
-    (final.blocked || final.unsupported.length ? notifyWarning : notify)(parts.join(" "));
-    if (final.enabled && !final.blocked && final.themes.length) {
-      notify(`Thème disponible : ${final.themes.map((t) => t.label).join(", ")}.`, {
-        actions: [{ label: "Choisir le thème", run: () => void updateSetting("workbench.colorTheme", final.themes[0].id) }],
-      });
-    }
+    await afterInstall(id);
   } catch (e) {
     notifyError(`Installation impossible : ${e}`);
   }
+}
+
+/** Après une installation : autorisation des serveurs de langage, puis résumé. */
+async function afterInstall(id: string) {
+  await loadExtensions();
+  const ext = installed().find((e) => e.id === id);
+  if (!ext) return;
+  // Les serveurs de langage lancent un programme : l'utilisateur les autorise explicitement.
+  if (ext.servers.length && ext.enabled) {
+    const programs = [...new Set(ext.servers.flatMap((s) => s.commands))].join(", ");
+    const answer = await choose(`${ext.displayName} lance ces programmes comme serveurs de langage : ${programs}`, [
+      { id: "allow", label: "Autoriser et activer", detail: "les programmes doivent être installés sur votre machine" },
+      { id: "deny", label: "Installer sans l'activer" },
+    ]);
+    if (answer !== "allow") await setEnabled(id, false);
+  }
+  const final = installed().find((e) => e.id === id) ?? ext;
+  const parts = [`${final.displayName} ${final.version} installée : ${contributions(final)}.`];
+  if (final.unsupported.length) parts.push(`Pas encore pris en charge : ${final.unsupported.join(", ")}.`);
+  if (final.blocked) parts.push(`Non chargée : ${final.blocked}.`);
+  if (!final.enabled) parts.push("Désactivée.");
+  const actions =
+    final.enabled && !final.blocked && final.themes.length
+      ? [{ label: "Choisir le thème", run: () => void updateSetting("workbench.colorTheme", final.themes[0].id) }]
+      : undefined;
+  (final.blocked || final.unsupported.length ? notifyWarning : notifyInfo)(parts.join(" "), actions);
 }
 
 /** Liste des extensions installées, puis actions sur celle choisie. */
@@ -163,17 +247,10 @@ export async function manageExtensions() {
     ext.enabled ? { id: "disable", label: "Désactiver" } : { id: "enable", label: "Activer" },
     { id: "uninstall", label: "Désinstaller" },
   ]);
-  try {
-    if (action === "enable" || action === "disable") {
-      await setEnabled(ext.id, action === "enable");
-      notify(`${ext.displayName} ${action === "enable" ? "activée" : "désactivée"}.`);
-    } else if (action === "uninstall") {
-      await invoke("extension_uninstall", { id: ext.id });
-      await updateSetting("extensions.disabled", settings["extensions.disabled"].filter((x) => x !== ext.id));
-      await loadExtensions();
-      notify(`${ext.displayName} désinstallée.`);
-    }
-  } catch (e) {
-    notifyError(`Extension ${ext.displayName} : ${e}`);
+  if (action === "enable" || action === "disable") {
+    await setEnabled(ext.id, action === "enable");
+    notify(`${ext.displayName} ${action === "enable" ? "activée" : "désactivée"}.`);
+  } else if (action === "uninstall") {
+    await uninstallExtension(ext);
   }
 }

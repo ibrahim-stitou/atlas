@@ -109,6 +109,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 ### 🎨 Une interface soignée
 - Thèmes intégrés (Sombre, Clair, Contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized) et thèmes d'icônes
 - Palette de commandes, panneaux redimensionnables, zoom et notifications
+- Vue **Extensions** (`Ctrl+Shift+X`) : installez des paquets `.atlasx` ou des extensions VS Code `.vsix` (thèmes, snippets, langages), et en un clic les extensions recommandées par le projet, depuis Open VSX
 - Interface en **français** et en **anglais**, modifiable sans redémarrer
 
 <div align="center">

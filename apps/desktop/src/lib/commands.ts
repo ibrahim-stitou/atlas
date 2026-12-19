@@ -468,6 +468,7 @@ export const commands: Command[] = [
   { id: "tasks.test", title: "Tâches : lancer les tests", run: () => void pickTask("test") },
   { id: "tasks.rerun", title: "Tâches : relancer la dernière tâche", run: rerunTask },
   { id: "view.tests", title: "Affichage : tests", run: () => showSidebar("tests") },
+  { id: "view.extensions", title: "Affichage : extensions", keys: "Ctrl+Maj+X", matches: (e) => key(e, "x", true), run: () => showSidebar("extensions") },
   { id: "debug.openLaunch", title: "Débogage : ouvrir ou créer launch.json", run: () => void openLaunchJson() },
   {
     id: "debug.selectConfig",

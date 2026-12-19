@@ -9,8 +9,13 @@ const INITIALIZR: &str = "https://start.spring.io";
 
 /// `curl` avec ses arguments, sans fenêtre de console sous Windows.
 fn curl(args: &[&str]) -> Result<std::process::Output, String> {
+    curl_site(args, "start.spring.io")
+}
+
+/// Lance `curl` (échec sur une réponse HTTP d'erreur) ; `site` sert aux messages d'erreur.
+pub(crate) fn curl_site(args: &[&str], site: &str) -> Result<std::process::Output, String> {
     let program = atlas_lsp::install::find_tool("curl")
-        .ok_or("« curl » est introuvable pour joindre start.spring.io")?;
+        .ok_or(format!("« curl » est introuvable pour joindre {site}"))?;
     let mut cmd = Command::new(program);
     cmd.args(["-fsSL", "--retry", "2", "--max-time", "120"])
         .args(args);
@@ -22,7 +27,7 @@ fn curl(args: &[&str]) -> Result<std::process::Output, String> {
     let out = cmd.output().map_err(err)?;
     if !out.status.success() {
         return Err(format!(
-            "start.spring.io injoignable : {}",
+            "{site} injoignable : {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }

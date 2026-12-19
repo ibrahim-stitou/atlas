@@ -24,6 +24,7 @@ import { ReferencesView } from "./components/ReferencesView";
 import { HierarchyView } from "./components/HierarchyView";
 import { OutlineView } from "./components/OutlineView";
 import { TestsView } from "./components/TestsView";
+import { ExtensionsView } from "./components/ExtensionsView";
 import { hierarchy } from "./lib/hierarchy";
 import { DebugView } from "./components/DebugView";
 import { StatusBar } from "./components/StatusBar";
@@ -139,6 +140,9 @@ export function App() {
             </div>
             <div class="sidebar-view" classList={{ hidden: sidebarView() !== "tests" }}>
               <TestsView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "extensions" }}>
+              <ExtensionsView />
             </div>
             <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
               <Show when={hierarchy()} fallback={<ReferencesView />}>
