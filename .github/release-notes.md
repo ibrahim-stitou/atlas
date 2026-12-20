@@ -6,6 +6,21 @@ Téléchargez l'installeur de votre système ci-dessous.
 
 Une fois installé, Atlas se met à jour tout seul : il télécharge les nouvelles versions en arrière-plan et propose « Redémarrer pour mettre à jour ».
 
+## Nouveautés de la 0.5.0 : extensions et place de marché
+
+### Extensions
+- **Vue Extensions** (Ctrl+Maj+X) : paquets `.atlasx` et extensions VS Code `.vsix` (thèmes de couleurs et d'icônes, snippets, langages, grammaires TextMate, paramètres), activées partout ou par projet.
+- **Open VSX** : recherche, installation en un clic, recommandations du projet (`.vscode/extensions.json`), et mises à jour des extensions qui en viennent.
+- **Extensions avec code** dans un bac à sable **WebAssembly** isolé, écrites en Rust ou en TypeScript : commandes, vues, paramètres, fonctions de langage. Le réseau, les programmes, les secrets et le terminal ne leur sont ouverts qu'avec votre accord, et chaque accès est journalisé.
+
+### Extensions pour Claude
+- Une extension peut ajouter à Claude Code des **commandes, agents, compétences, serveurs MCP et hooks**, des **mentions @**, des **vérifications** lancées sur le lot de modifications de Claude, et ses propres **actions** au-dessus des fonctions.
+- Les serveurs MCP et compétences de la communauté ont leur section, « Pour Claude Code ».
+
+### Catalogue Atlas
+- Catalogue public [atlas-extensions](https://github.com/ibrahim-stitou/atlas-extensions) : chaque paquet est **signé** par son éditeur et sa somme SHA-256 vérifiée ; une extension retirée du catalogue est désactivée.
+- **Fiche détaillée** : README, captures, droits demandés, versions et compatibilité, et les points d'attention relevés par l'**analyse automatique** des paquets.
+
 ## Nouveautés de la 0.4.0 : Atlas parle Java
 
 ### Java, Spring Boot et Jakarta EE

@@ -109,8 +109,14 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 ### 🎨 Polished Interface
 - Built-in themes (Dark, Light, High Contrast, GitHub, Dracula, Nord, Monokai, Solarized) and icon themes
 - Command palette, resizable panels, zoom, and notifications
-- **Extensions** view (`Ctrl+Shift+X`): install `.atlasx` packages or VS Code `.vsix` extensions (color and icon themes, snippets, languages, TextMate grammars), and extensions from Open VSX in one click: search them, or pick the project's recommendations
 - UI available in **English** and **French**, switchable without restarting
+
+### 🧩 Extensions & Marketplace
+- **Extensions** view (`Ctrl+Shift+X`): install `.atlasx` packages or VS Code `.vsix` extensions (color and icon themes, snippets, languages, TextMate grammars, settings), enable or disable them globally or per project
+- **Open VSX** in one click: search it, install the project's recommendations, and get updates for what you installed from it
+- **Atlas catalog** from the public Git index [atlas-extensions](https://github.com/ibrahim-stitou/atlas-extensions): every package **signed** by its publisher (minisign, key pinned on first install), SHA-256 checked, blocklist that disables withdrawn extensions; detail page with README, screenshots, requested permissions, versions and compatibility, and the points flagged by the **automatic analysis** of each package (unexpected binaries, broad permissions, known vulnerable dependencies)
+- **Extensions with code** in an isolated **WebAssembly** sandbox (Rust or TypeScript, versioned `atlas:api`): commands, views, settings, language features; network, programs, secrets and terminal only with your consent, with an access log and a profiler
+- **Extensions for Claude**: an extension can bring a Claude Code plugin (commands, agents, skills, MCP servers, hooks), `@` context providers, checks run on Claude's change set, custom code lens actions, and MCP tools allowed without asking; community MCP servers and skills have their own section
 
 <div align="center">
 <img src="docs/assets/screenshot-welcome.png" alt="Atlas welcome screen" width="900" />
@@ -169,7 +175,8 @@ cargo test --workspace      # run Rust core tests
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | setup, commands, where things go, unit and end-to-end tests, CI, conventions, troubleshooting |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | overview, map of the Rust and UI code, data, child processes, Claude Code integration, security |
 | [docs/RELEASING.md](docs/RELEASING.md) | publishing a release, release workflow, secrets, automatic updates, signing |
-| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | extension package format (`.atlasx`), VS Code `.vsix` import |
+| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | extension package format (`.atlasx`), VS Code `.vsix` import, Open VSX, catalog, signing, extensions for Claude |
+| [docs/EXTENSIONS-HOST.md](docs/EXTENSIONS-HOST.md) | extensions with code: WebAssembly host, `atlas:api`, permissions, Rust and TypeScript |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | major project milestones |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | detailed backlog, priorities, and progress |
 
@@ -180,8 +187,8 @@ The technical documentation is written in French.
 Bump the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`, then push a tag:
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 GitHub Actions builds Windows, macOS, and Linux, signs the updates, and publishes the release in
@@ -200,6 +207,7 @@ crates/atlas-claude/   Claude Code CLI driver, sessions, credentials, MCP
 crates/atlas-term/     integrated terminal (native pseudo-terminal)
 crates/atlas-lsp/      language server catalog and installation (including Eclipse JDT LS and java-debug)
 crates/atlas-git/      Git and GitHub (git and gh CLIs)
+crates/atlas-ext-host/ isolated WebAssembly host for extensions with code (wasmtime)
 docs/                  technical documentation, roadmap, backlog
 .github/workflows/     CI (ci.yml) and release (release.yml)
 ```

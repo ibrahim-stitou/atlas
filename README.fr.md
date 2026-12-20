@@ -109,8 +109,14 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 ### 🎨 Une interface soignée
 - Thèmes intégrés (Sombre, Clair, Contraste élevé, GitHub, Dracula, Nord, Monokai, Solarized) et thèmes d'icônes
 - Palette de commandes, panneaux redimensionnables, zoom et notifications
-- Vue **Extensions** (`Ctrl+Shift+X`) : installez des paquets `.atlasx` ou des extensions VS Code `.vsix` (thèmes de couleurs et d'icônes, snippets, langages, grammaires TextMate), et en un clic celles d'Open VSX : recherchez-les, ou prenez celles que recommande le projet
 - Interface en **français** et en **anglais**, modifiable sans redémarrer
+
+### 🧩 Extensions et place de marché
+- Vue **Extensions** (`Ctrl+Shift+X`) : installez des paquets `.atlasx` ou des extensions VS Code `.vsix` (thèmes de couleurs et d'icônes, snippets, langages, grammaires TextMate, paramètres), activez-les ou désactivez-les partout ou par projet
+- **Open VSX** en un clic : recherche, recommandations du projet, et mises à jour de ce que vous en avez installé
+- **Catalogue Atlas** tiré de l'index Git public [atlas-extensions](https://github.com/ibrahim-stitou/atlas-extensions) : chaque paquet **signé** par son éditeur (minisign, clé retenue à la première installation), somme SHA-256 vérifiée, liste de blocage qui désactive les extensions retirées ; fiche avec README, captures, droits demandés, versions et compatibilité, et les points relevés par l'**analyse automatique** de chaque paquet (binaires inattendus, droits étendus, dépendances vulnérables connues)
+- **Extensions avec code** dans un bac à sable **WebAssembly** isolé (Rust ou TypeScript, API versionnée `atlas:api`) : commandes, vues, paramètres, fonctions de langage ; réseau, programmes, secrets et terminal seulement avec votre accord, avec un journal des accès et un profileur
+- **Extensions pour Claude** : une extension peut apporter un plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks), des mentions `@`, des vérifications du lot de modifications de Claude, des actions de code lens, et des outils MCP accordés sans demande ; les serveurs MCP et compétences de la communauté ont leur section
 
 <div align="center">
 <img src="docs/assets/screenshot-welcome.png" alt="Écran d'accueil d'Atlas" width="900" />
@@ -169,7 +175,8 @@ cargo test --workspace      # tests du cœur Rust
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | installation, commandes, où mettre quoi, tests unitaires et de bout en bout, CI, conventions, dépannage |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | vue d'ensemble, carte du code Rust et de l'interface, données, processus enfants, intégration de Claude Code, sécurité |
 | [docs/RELEASING.md](docs/RELEASING.md) | publier une version, workflow de release, secrets, mises à jour automatiques, signature |
-| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | format des paquets d'extension (`.atlasx`), import des `.vsix` de VS Code |
+| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | format des paquets d'extension (`.atlasx`), import des `.vsix` de VS Code, Open VSX, catalogue, signature, extensions pour Claude |
+| [docs/EXTENSIONS-HOST.md](docs/EXTENSIONS-HOST.md) | extensions avec code : hôte WebAssembly, `atlas:api`, droits, Rust et TypeScript |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | grandes étapes du projet |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | backlog détaillé, priorités et état d'avancement |
 
@@ -178,8 +185,8 @@ cargo test --workspace      # tests du cœur Rust
 Montez la version dans `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`, puis poussez un tag :
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans
@@ -198,6 +205,7 @@ crates/atlas-claude/   pilotage du CLI Claude Code, sessions, identifiants, MCP
 crates/atlas-term/     terminal intégré (pseudo-terminal natif)
 crates/atlas-lsp/      catalogue et installation des serveurs de langage (dont Eclipse JDT LS et java-debug)
 crates/atlas-git/      Git et GitHub (CLI git et gh)
+crates/atlas-ext-host/ hôte WebAssembly isolé des extensions avec code (wasmtime)
 docs/                  documentation technique, feuille de route, backlog
 .github/workflows/     CI (ci.yml) et publication (release.yml)
 ```

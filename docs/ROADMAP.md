@@ -17,12 +17,12 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 | Terminal intégré | ✅ | ✅ | — |
 | Git : statut, diff, indexation, commit, branches | ✅ | ✅ (création de branche via terminal) | B |
 | Intelligence de code (LSP) : complétion, diagnostics, définition, renommage | ✅ | ✅ | C |
-| Formatage, panneau Problèmes, plan du fichier | ✅ | ❌ | D |
-| Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ❌ | D |
-| IA intégrée | Copilot / AI Assistant | ✅ Claude Code (base) | E |
-| Débogueur (DAP) | ✅ | ❌ | F |
-| Extensions | ✅ | ❌ | F |
-| Installeurs signés, mise à jour automatique | ✅ | ❌ | F |
+| Formatage, panneau Problèmes, plan du fichier | ✅ | ✅ | D |
+| Remplacer dans tous les fichiers, éditeur scindé, aperçu Markdown | ✅ | ✅ | D |
+| IA intégrée | Copilot / AI Assistant | ✅ Claude Code, en profondeur | E |
+| Débogueur (DAP) | ✅ | ✅ Python, PHP, Node, Rust, Java | F |
+| Extensions | ✅ | ✅ déclaratives, WebAssembly, pour Claude ; Open VSX et catalogue signé | F, Ext. |
+| Installeurs signés, mise à jour automatique | ✅ | ✅ | F |
 
 ## Phase 0 — Fondations ✅
 - [x] Monorepo pnpm + Cargo, fenêtre Tauri, éditeur CodeMirror 6 avec onglets
@@ -88,9 +88,16 @@ en profondeur** (sessions Claude Code partagées avec le terminal).
 ## Lot F — Plateforme
 - [x] Débogueur (Debug Adapter Protocol) : Python via debugpy — points d'arrêt dans la marge (F9),
       F5 / F10 / F11 / Maj+F11 / Maj+F5, pile d'appels, variables dépliables, console d'évaluation
-- [ ] Autres adaptateurs : PHP (Xdebug), Node (js-debug), Rust (CodeLLDB) ; launch.json
-- [ ] Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM (wasmtime + WIT)
-- [ ] Installeurs signés et mise à jour automatique (tauri-plugin-updater)
+- [x] Autres adaptateurs : PHP (Xdebug), Node (js-debug), Rust (CodeLLDB), Java ; launch.json
+- [x] Extensions déclaratives (thèmes, grammaires, snippets, LSP), puis hôte WASM (wasmtime + WIT)
+- [x] Installeurs signés et mise à jour automatique (tauri-plugin-updater)
       — releases publiées dans le dépôt public `ibrahim-stitou/atlas-releases`
+
+## Extensions et place de marché (0.5.0) ✅
+- [x] Phase 1 : extensions déclaratives (`.atlasx`, `.vsix`), Open VSX, thèmes d'icônes, paramètres, activation par projet
+- [x] Phase 2 : extensions avec code dans un hôte WebAssembly isolé, API versionnée `atlas:api`, droits et journal des accès
+- [x] Phase 3 : extensions pour Claude (plugins Claude Code, mentions @, vérifications, actions, outils MCP)
+- [x] Phase 4 : catalogue Git signé `atlas-extensions`, fiche détaillée, mises à jour, analyse automatique
+- [ ] Phase 5 : kit de développement, profils partageables, paramètres d'entreprise
 
 La suite (UX, suggestions de code, Claude en ligne, parité avec les grands IDE) : [BACKLOG](BACKLOG.md).

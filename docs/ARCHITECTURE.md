@@ -15,7 +15,9 @@
 │  ├─ atlas-term    terminaux intégrés (portable-pty, ConPTY sous Win)  │
 │  ├─ atlas-lsp     installation des serveurs de langage                │
 │  ├─ atlas-git     Git (CLI `git`) et GitHub (CLI `gh`)                │
-│  └─ dap.rs        relais des adaptateurs de débogage (DAP)            │
+│  ├─ dap.rs        relais des adaptateurs de débogage (DAP)            │
+│  └─ extensions    paquets, Open VSX, catalogue signé (ext_index.rs)   │
+│       └─ atlas-ext-host  processus isolé des extensions WebAssembly   │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -49,6 +51,7 @@ Atlas les lance, leur parle sur stdin/stdout et les arrête quand on n'en a plus
 | `crates/atlas-term` | pseudo-terminal natif (`portable-pty`, ConPTY sous Windows) | |
 | `crates/atlas-git` | appels au CLI `git` (`ops`, `log`, `blame`) et `gh` (`github`), analyse de leur sortie | |
 | `crates/atlas-lsp` | catalogue et installation des serveurs de langage (`install`) | |
+| `crates/atlas-ext-host` | hôte des extensions avec code : composants WebAssembly (wasmtime) isolés, API `atlas:api`, droits | processus à part, téléchargé |
 
 ### Côté interface (`apps/desktop/src`)
 
@@ -161,12 +164,19 @@ il ignore toute ligne inconnue, et il ne lit jamais les métadonnées de compte.
 
 ## Extensions
 
-Deux niveaux :
+Trois niveaux, détaillés dans [EXTENSIONS.md](EXTENSIONS.md) et [EXTENSIONS-HOST.md](EXTENSIONS-HOST.md) :
 
-1. **Déclaratives** (`atlas-extension.toml`) : thèmes, grammaires, snippets, configuration LSP
-   et formateurs. Aucun code exécuté.
-2. **WASM** (wasmtime, composant WIT) : commandes, panneaux, fournisseurs. Elles sont isolées,
-   n'ont que les capacités déclarées (fs en lecture du workspace, réseau…) et une mémoire plafonnée.
+1. **Déclaratives** (`atlas-extension.json`, ou `package.json` d'un `.vsix`) : thèmes de couleurs et
+   d'icônes, grammaires TextMate, snippets, langages, paramètres. Aucun code exécuté.
+2. **WebAssembly** (wasmtime, composants WIT, API versionnée `atlas:api`) : commandes, vues,
+   paramètres, fonctions de langage. Exécutées dans le processus `atlas-ext-host`, isolées, avec
+   les seuls droits accordés par l'utilisateur (projet, réseau par domaine, programmes, secrets,
+   terminal), une mémoire et un temps plafonnés, et un journal des accès.
+3. **Pour Claude** : plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks),
+   mentions `@`, vérifications du lot de modifications, actions de code lens.
+
+Sources : fichier local, Open VSX, et le catalogue Git `atlas-extensions` (paquets signés avec
+minisign, sommes SHA-256, liste de blocage, analyse automatique en CI).
 
 ## Marque
 
