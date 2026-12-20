@@ -209,6 +209,22 @@ panneau) : règles d'architecture, sécurité, licences, marqueurs oubliés…
 
 Exemple : « Marqueurs laissés » de [`examples/extensions/hello`](../examples/extensions/hello).
 
+### Outils accordés sans demande (`contributes.claude.allowedTools`)
+
+Par défaut, Claude demande avant chaque appel à un outil MCP du plugin. L'extension peut nommer ceux
+qui sont sans risque (lecture, recherche) pour qu'Atlas les accepte sans demander :
+
+```json
+"claude": { "plugin": "claude", "allowedTools": ["docs__search", "metriques"] }
+```
+
+- `serveur__outil` vise un outil, `serveur` tous les outils de ce serveur MCP du plugin. Seuls les
+  outils du plugin de l'extension sont couverts (`mcp__plugin_<plugin>_<serveur>__<outil>` dans
+  Claude Code), jamais `Bash`, `Edit` ni les outils d'un autre plugin. 20 entrées au plus.
+- Chaque entrée est un droit (`claude-tool:docs__search`) montré à l'installation ; en ajouter une
+  dans une mise à jour redemande le consentement, et le retirer dans la vue Extensions le révoque.
+- Cela ne vaut que dans le panneau Claude d'Atlas, qui répond aux demandes d'autorisation.
+
 ### Actions Claude (`contributes.claudeActions`)
 
 Au-dessus des fonctions, méthodes et classes, le code lens propose « Expliquer · Écrire les tests ».
@@ -234,6 +250,7 @@ dans les projets qui ont un `vitest.config.*`).
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src/lib/claudeTools.ts` | Outils MCP des plugins d'extensions accordés sans demande |
 | `apps/desktop/src/lib/claudeActions.ts` | Actions Claude des extensions : registre, langage et framework du fichier, code lens |
 | `apps/desktop/src/lib/agentChecks.ts` | Vérifications des extensions sur le lot de Claude : registre, passage, résultats |
 | `apps/desktop/src/lib/contextProviders.ts` | Fournisseurs de contexte des extensions : registre, appel du composant, délai |

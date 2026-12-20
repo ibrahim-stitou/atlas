@@ -3,6 +3,7 @@
 // - Atlas héberge le serveur MCP « atlas » (`mcp_message`) : éditeur, sélection, diagnostics ;
 // - les fichiers modifiés par Claude gardent leur contenu d'origine, pour revue et annulation par bloc ;
 // - contexte et coût de la session pour la barre d'état.
+import { toolAllowedBy } from "./claudeTools";
 import { createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { claude, fs, type StreamMessage } from "./ipc";
@@ -224,6 +225,8 @@ async function onPermission(id: string, req: any) {
   if (tool === "AskUserQuestion") {
     return respond(id, { behavior: "deny", message: "Atlas n'affiche pas ce formulaire : posez plutôt la question dans votre réponse." });
   }
+  // Outil MCP du plugin d'une extension, accordé sans demande à son installation.
+  if (!path && toolAllowedBy(tool)) return respond(id, { behavior: "allow", updatedInput: input });
   if (path && autoAccept()) {
     await snapshot(path);
     return respond(id, { behavior: "allow", updatedInput: input });

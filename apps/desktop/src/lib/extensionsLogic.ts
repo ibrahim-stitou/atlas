@@ -494,6 +494,8 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const permissions = asked.filter((p) => PERMISSION.test(p));
   if (asked.length > permissions.length) unsupported.push("droits inconnus");
   if (claudePlugin) permissions.push("claude");
+  // Outils MCP du plugin que Claude appelle sans demander : un droit chacun, redemandé s'il change.
+  if (claudePlugin) for (const t of strings(c.claude?.allowedTools).filter((t) => CLAUDE_TOOL.test(t)).slice(0, 20)) permissions.push(`claude-tool:${t}`);
 
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
@@ -840,6 +842,22 @@ export function parseIconTheme(raw: unknown, path: string): IconTheme {
 }
 
 const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets|terminal|claude)$/;
+/** `serveur` (tous ses outils) ou `serveur__outil`, d'un serveur MCP du plugin de l'extension. */
+const CLAUDE_TOOL = /^[A-Za-z0-9-]+(_[A-Za-z0-9-]+)*(__[A-Za-z0-9-]+(_[A-Za-z0-9-]+)*)?$/;
+
+/** Nom d'un outil MCP de plugin dans Claude Code : `mcp__plugin_<plugin>_<serveur>__<outil>`. */
+const mcpName = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCase();
+
+/** L'outil `tool` est-il, d'après les droits `claude-tool:…` accordés, appelable sans demander ? */
+export function pluginToolAllowed(tool: string, plugin: string, entries: readonly string[]): boolean {
+  const name = tool.toLowerCase();
+  const prefix = `mcp__plugin_${mcpName(plugin)}_`;
+  if (!name.startsWith(prefix)) return false;
+  return entries.some((e) => {
+    const entry = e.toLowerCase();
+    return entry.includes("__") ? name === prefix + entry : name.startsWith(`${prefix}${entry}__`);
+  });
+}
 
 /** `onStartupFinished` (ou `*`), `onLanguage:<id>`, `workspaceContains:<nom>` ; `onCommand` est implicite. */
 export function parseActivationEvents(raw: unknown): ActivationEvent[] {
@@ -861,6 +879,11 @@ export function parseActivationEvents(raw: unknown): ActivationEvent[] {
 
 /** Libellé d'un droit, pour la demande d'autorisation. */
 export function describePermission(p: string): string {
+  if (p.startsWith("claude-tool:")) {
+    const t = p.slice("claude-tool:".length);
+    const [server, tool] = t.split("__");
+    return tool ? `laisser Claude appeler sans demander l'outil « ${tool} » du serveur MCP « ${server} »` : `laisser Claude appeler sans demander les outils du serveur MCP « ${server} »`;
+  }
   if (p === "workspace:read") return "lire les fichiers du projet";
   if (p === "workspace:write") return "modifier les fichiers du projet";
   if (p === "secrets") return "conserver des secrets (jetons)";
@@ -1259,7 +1282,8 @@ export function consentMessage(
   plugin?: ClaudePluginInventory,
 ): { message: string; warning: boolean } {
   const out = [`${ext.displayName} ${ext.version}`, ""];
-  const others = ext.permissions.filter((p) => p !== "claude");
+  const others = ext.permissions.filter((p) => p !== "claude" && !p.startsWith("claude-tool:"));
+  const tools = ext.permissions.filter((p) => p.startsWith("claude-tool:"));
   if (ext.main) {
     if (others.length) out.push("Exécute du code isolé (WebAssembly) et demande à :", ...others.map((p) => `• ${describePermission(p)}`));
     else out.push("Exécute du code isolé (WebAssembly), sans accès à vos fichiers, au réseau ni aux programmes.");
@@ -1269,6 +1293,7 @@ export function consentMessage(
   if (plugin) {
     const lines = claudePluginLines(plugin);
     out.push(`Ajoute à Claude Code (plugin « ${plugin.name} », à la prochaine conversation) :`, ...(lines.length ? lines : ["• aucun élément reconnu"]));
+    if (tools.length) out.push("Et demande à :", ...tools.map((p) => `• ${describePermission(p)}`));
     if (warning) out.push("", "Ses serveurs MCP locaux, hooks et programmes s'exécutent sur votre machine, avec vos droits, hors du bac à sable des extensions.");
     out.push("");
   }

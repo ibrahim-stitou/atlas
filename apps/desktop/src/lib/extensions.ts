@@ -6,6 +6,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
 import { type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
+import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -117,6 +118,16 @@ export async function loadExtensions() {
   const { commands } = await import("./commands");
   setExtensionCommands(active, new Set(commands.map((c) => c.id)));
   setClaudePluginDirs(active.flatMap((e) => (e.claudePlugin ? [join(e.dir, e.claudePlugin)] : [])));
+  // Outils MCP accordés sans demande : le nom du plugin, lu dans son manifeste, les préfixe.
+  const withTools = active.filter((e) => e.claudePlugin && e.permissions.some((p) => p.startsWith("claude-tool:")));
+  const tools = await Promise.all(
+    withTools.map(async (e) => {
+      const plugin = await claudePluginOf(e).catch(() => null);
+      const entries = e.permissions.filter((p) => p.startsWith("claude-tool:")).map((p) => p.slice("claude-tool:".length));
+      return plugin ? [{ plugin: plugin.name, extensionName: e.displayName, entries }] : [];
+    }),
+  );
+  setPluginTools(tools.flat());
   await setClaudeActions(
     active.flatMap((e) => e.claudeActions.map((a) => ({ ...a, extensionName: e.displayName }))),
     Object.fromEntries(active.flatMap((e) => e.languages.flatMap((l) => l.extensions.map((x) => [x.replace(/^\./, "").toLowerCase(), l.id])))),

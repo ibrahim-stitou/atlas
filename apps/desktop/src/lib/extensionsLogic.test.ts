@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -680,5 +680,30 @@ describe("actions Claude des extensions", () => {
       "Relis la fonction somme (src/a.ts:3-5, typescript) :\nCODE\nFin.",
     );
     expect(fillClaudePrompt("Relis {name} {inconnu}", { ...c, endLine: 3 }, undefined, "CODE")).toBe("Relis somme {inconnu}\n\nCODE");
+  });
+});
+
+describe("outils Claude accordés par une extension", () => {
+  it("ajoute un droit par outil valide, seulement avec un plugin", () => {
+    const m = parseManifest("acme.revue", "atlas", { contributes: { claude: { plugin: "claude", allowedTools: ["docs", "docs__search", "mcp__x__y", "a b", "*"] } } });
+    expect(m.permissions).toEqual(["claude", "claude-tool:docs", "claude-tool:docs__search"]);
+    const sans = parseManifest("acme.revue", "atlas", { contributes: { claude: { allowedTools: ["docs"] } } });
+    expect(sans.permissions).toEqual([]);
+  });
+  it("décrit le droit et l'affiche dans la demande de consentement", () => {
+    expect(describePermission("claude-tool:docs")).toContain("serveur MCP « docs »");
+    expect(describePermission("claude-tool:docs__search")).toContain("l'outil « search »");
+    const m = parseManifest("acme.revue", "atlas", { contributes: { claude: { plugin: "claude", allowedTools: ["docs__search"] } } });
+    const { message } = consentMessage(m, { name: "revue", description: "", commands: [], agents: [], skills: [], hooks: [], programs: [], mcpServers: [{ name: "docs", target: "node docs.js" }], dir: "x" } as never);
+    expect(message).toContain("l'outil « search »");
+  });
+  it("ne couvre que les outils du plugin et du serveur nommés", () => {
+    expect(pluginToolAllowed("mcp__plugin_revue_docs__search", "revue", ["docs"])).toBe(true);
+    expect(pluginToolAllowed("mcp__plugin_revue_docs__search", "revue", ["docs__search"])).toBe(true);
+    expect(pluginToolAllowed("mcp__plugin_revue_docs__delete", "revue", ["docs__search"])).toBe(false);
+    expect(pluginToolAllowed("mcp__plugin_revue_docs-admin__x", "revue", ["docs"])).toBe(false);
+    expect(pluginToolAllowed("mcp__plugin_autre_docs__search", "revue", ["docs"])).toBe(false);
+    expect(pluginToolAllowed("mcp__docs__search", "revue", ["docs"])).toBe(false);
+    expect(pluginToolAllowed("Bash", "revue", ["docs"])).toBe(false);
   });
 });
