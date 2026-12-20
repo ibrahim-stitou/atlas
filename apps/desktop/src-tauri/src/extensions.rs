@@ -44,6 +44,30 @@ pub struct Installed {
     pub kind: Kind,
     /// Manifeste brut : l'interface le valide et le normalise.
     pub manifest: String,
+    /// Provenance retenue par Atlas (`open-vsx`), pour chercher les mises à jour.
+    pub source: Option<String>,
+}
+
+/// Provenance des extensions installées depuis un registre : `{ id: source }`.
+const SOURCES: &str = ".sources.json";
+
+fn read_sources(root: &Path) -> std::collections::BTreeMap<String, String> {
+    std::fs::read(root.join(SOURCES))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Retient (ou oublie, avec `None`) la provenance de `id`.
+pub(crate) fn set_source(root: &Path, id: &str, source: Option<&str>) {
+    let mut all = read_sources(root);
+    let changed = match source {
+        Some(s) => all.insert(id.to_string(), s.to_string()).as_deref() != Some(s),
+        None => all.remove(id).is_some(),
+    };
+    if changed && let Ok(text) = serde_json::to_vec_pretty(&all) {
+        let _ = std::fs::write(root.join(SOURCES), text);
+    }
 }
 
 pub(crate) fn root() -> CmdResult<PathBuf> {
@@ -147,6 +171,8 @@ pub fn install(bytes: &[u8], root: &Path) -> Result<String, String> {
         std::fs::remove_dir_all(&dest).map_err(err)?;
     }
     std::fs::rename(&staging, &dest).map_err(err)?;
+    // Une installation depuis un fichier ou l'index remplace une éventuelle version d'Open VSX.
+    set_source(root, &id, None);
     Ok(id)
 }
 
@@ -191,6 +217,7 @@ pub fn list(root: &Path) -> Vec<Installed> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
     };
+    let sources = read_sources(root);
     let mut out: Vec<Installed> = entries
         .flatten()
         .filter(|e| e.path().is_dir() && !e.file_name().to_string_lossy().starts_with('.'))
@@ -201,8 +228,10 @@ pub fn list(root: &Path) -> Vec<Installed> {
                     .ok()
                     .map(|text| (kind, text))
             })?;
+            let id = e.file_name().to_string_lossy().into_owned();
             Some(Installed {
-                id: e.file_name().to_string_lossy().into_owned(),
+                source: sources.get(&id).cloned(),
+                id,
                 dir: dir.to_string_lossy().into_owned(),
                 kind,
                 manifest,
@@ -246,6 +275,7 @@ pub async fn extension_uninstall(id: String) -> CmdResult<()> {
     let root = root()?;
     blocking(move || {
         uninstall(&root, &id)?;
+        set_source(&root, &id, None);
         crate::ext_index::forget_unused_pin(&root, &id);
         Ok(())
     })
@@ -336,6 +366,7 @@ pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
             let _ = uninstall(&root, &installed);
             return Err(format!("Open VSX a renvoyé {installed} au lieu de {id}"));
         }
+        set_source(&root, &installed, Some("open-vsx"));
         Ok(installed)
     })
     .await?
@@ -412,6 +443,20 @@ mod tests {
 
         uninstall(&root, "acme.night").unwrap();
         assert!(list(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn provenance_retenue() {
+        let root = temp("sources");
+        std::fs::create_dir_all(&root).unwrap();
+        set_source(&root, "a.b", Some("open-vsx"));
+        assert_eq!(
+            read_sources(&root).get("a.b").map(String::as_str),
+            Some("open-vsx")
+        );
+        set_source(&root, "a.b", None);
+        assert!(read_sources(&root).is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }
 

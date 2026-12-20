@@ -341,6 +341,7 @@ export const en: Record<string, string> = {
   "Télécharger {version} depuis le catalogue Atlas (somme SHA-256 vérifiée)": "Download {version} from the Atlas catalog (SHA-256 checksum verified)",
   "Catalogue Atlas": "Atlas catalog",
   "À jour": "Up to date",
+  "Télécharger {version} depuis Open VSX": "Download {version} from Open VSX",
   "Lien copié : {lien}": "Link copied: {lien}",
   "Code source": "Source code",
   "Fiche indisponible : {erreur}": "Details unavailable: {erreur}",

@@ -1142,6 +1142,14 @@ export function parseExtensionIndex(raw: unknown): IndexExtension[] {
   return out;
 }
 
+/** Extensions installées depuis Open VSX dont `latest` (dernière version publiée, par id) est plus récente. */
+export function openVsxPending<T extends { id: string; version: string; source?: string }>(list: T[], latest: Record<string, string | null | undefined>): Array<{ ext: T; version: string }> {
+  return list.flatMap((ext) => {
+    const version = latest[ext.id];
+    return ext.source === "open-vsx" && version && VERSION.test(version) && compareVersions(version, ext.version) > 0 ? [{ ext, version }] : [];
+  });
+}
+
 /** Fiche détaillée d'une extension du catalogue (`details/<id>.json` de l'index). */
 export interface IndexDetails {
   readme: string;

@@ -15,6 +15,8 @@ import {
   indexUpdates,
   installFromIndex,
   loadExtensionIndex,
+  loadOpenVsxUpdates,
+  openVsxUpdates,
   loadExtensions,
   loadRecommendations,
   recommendations,
@@ -243,7 +245,7 @@ export function ExtensionsView() {
           <button title={tx("Installer depuis un fichier (.atlasx, .vsix)…")} onClick={() => void installFromFile()}>
             <PackagePlus {...ICON} />
           </button>
-          <button title={tx("Relire les extensions")} onClick={() => void Promise.all([loadExtensions().then(() => loadRecommendations(workspace())), loadExtensionIndex(true)])}>
+          <button title={tx("Relire les extensions")} onClick={() => void Promise.all([loadExtensions().then(() => Promise.all([loadRecommendations(workspace()), loadOpenVsxUpdates(true)])), loadExtensionIndex(true)])}>
             <RefreshCw {...ICON} />
           </button>
         </div>
@@ -270,9 +272,9 @@ export function ExtensionsView() {
         </ul>
       </Show>
 
-      <Show when={indexUpdates().length}>
+      <Show when={indexUpdates().length + openVsxUpdates().length}>
         <h3 class="ext-section">
-          {tx("Mises à jour")} <span class="ext-count">{indexUpdates().length}</span>
+          {tx("Mises à jour")} <span class="ext-count">{indexUpdates().length + openVsxUpdates().length}</span>
         </h3>
         <ul class="ext-list">
           <For each={indexUpdates()}>
@@ -287,6 +289,20 @@ export function ExtensionsView() {
                 installTitle={tx("Télécharger {version} depuis le catalogue Atlas (somme SHA-256 vérifiée)", { version: u.version })}
                 onInstall={() => void installFromIndex(u.ext.id, u.version)}
                 onOpen={() => setSelected(u.entry)}
+              />
+            )}
+          </For>
+          <For each={openVsxUpdates()}>
+            {(u) => (
+              <RemoteItem
+                id={u.ext.id}
+                name={u.ext.displayName}
+                description={u.ext.description}
+                version={u.version}
+                meta={tx("installée : {version}", { version: u.ext.version })}
+                label={tx("Mettre à jour")}
+                installTitle={tx("Télécharger {version} depuis Open VSX", { version: u.version })}
+                onInstall={() => void installFromOpenVsx(u.ext.id)}
               />
             )}
           </For>

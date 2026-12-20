@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -766,5 +766,19 @@ describe("fiche détaillée du catalogue", () => {
     const d = parseIndexDetails({ readme: "# R", permissions: ["workspace:read", "root:all", 3], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png", "http://x/b.png", "javascript:x"] });
     expect(d).toEqual({ readme: "# R", permissions: ["workspace:read", "claude"], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png"] });
     expect(parseIndexDetails(null)).toMatchObject({ readme: "", permissions: [], main: false });
+  });
+});
+
+describe("mises à jour depuis Open VSX", () => {
+  it("ne propose que les extensions venues d'Open VSX, pour une version plus récente et valide", () => {
+    const list = [
+      { id: "a.vsx", version: "1.2.0", source: "open-vsx" },
+      { id: "b.vsx", version: "2.0.0", source: "open-vsx" },
+      { id: "c.local", version: "1.0.0" },
+      { id: "d.vsx", version: "1.0.0", source: "open-vsx" },
+    ];
+    const pending = openVsxPending(list, { "a.vsx": "1.10.0", "b.vsx": "2.0.0", "c.local": "9.0.0", "d.vsx": "pas une version" });
+    expect(pending.map((u) => [u.ext.id, u.version])).toEqual([["a.vsx", "1.10.0"]]);
+    expect(openVsxPending(list, {})).toEqual([]);
   });
 });

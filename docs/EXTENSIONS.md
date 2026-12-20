@@ -14,6 +14,10 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   sur Open VSX (30 résultats par page, triés par pertinence, avec l'éditeur, ✓ s'il est vérifié, et le nombre de
   téléchargements). Un résultat s'installe en un clic ; seules ses parties prises en charge (thèmes, snippets,
   langages, grammaires) sont actives, le reste est signalé à l'installation.
+- **Mises à jour Open VSX** : Atlas retient la provenance des extensions installées depuis Open VSX
+  (`.sources.json` du dossier des extensions) et y cherche leur dernière version au démarrage et à chaque
+  « Relire ». Une version plus récente apparaît dans « Mises à jour ». Une extension installée depuis un
+  fichier ou le catalogue Atlas n'est jamais remplacée par celle d'Open VSX du même identifiant.
 - **Catalogue Atlas** : les extensions Atlas de l'index Git
   [`atlas-extensions`](https://github.com/ibrahim-stitou/atlas-extensions) (un fichier par extension,
   ajouté par pull request et vérifié en CI). La vue l'affiche sous les extensions installées, filtré par le

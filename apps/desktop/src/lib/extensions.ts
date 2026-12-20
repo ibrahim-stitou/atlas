@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { openVsxPending, type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -29,6 +29,8 @@ export interface InstalledExtension extends ExtensionManifest {
   activation: Activation;
   /** Raison pour laquelle l'extension n'est pas chargée (version d'Atlas trop ancienne). */
   blocked?: string;
+  /** `open-vsx` : installée depuis Open VSX, ses mises à jour y sont cherchées. */
+  source?: string;
 }
 
 const [installed, setInstalled] = createSignal<InstalledExtension[]>([]);
@@ -69,7 +71,7 @@ async function loadTheme(ext: InstalledExtension, t: ThemeContribution): Promise
 
 /** Relit les extensions installées et remplace leurs contributions. */
 export async function loadExtensions() {
-  let list: Array<{ id: string; dir: string; kind: PackageKind; manifest: string }>;
+  let list: Array<{ id: string; dir: string; kind: PackageKind; manifest: string; source?: string | null }>;
   try {
     list = await invoke("extensions_list");
   } catch (e) {
@@ -97,9 +99,10 @@ export async function loadExtensions() {
         ? "droits non accordés"
         : undefined;
     const state = activation(item.id, settings["extensions.disabled"], project);
-    return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked };
+    return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked, source: item.source ?? undefined };
   });
   setInstalled(all);
+  void loadOpenVsxUpdates();
   // L'index (et sa liste de blocage) se lit en arrière-plan, sans retarder le démarrage.
   void loadExtensionIndex();
   const active = all.filter((e) => e.enabled && !e.blocked);
@@ -321,6 +324,22 @@ export async function loadRecommendations(root: string | null) {
     void openVsxInfo(id).then((info) => setRecommendations((list) => list.map((r) => (r.id === id ? { ...r, info } : r))));
   }
 }
+
+// Dernière version publiée sur Open VSX des extensions qui en viennent.
+const [openVsxLatest, setOpenVsxLatest] = createSignal<Record<string, string | null>>({});
+
+/** Cherche sur Open VSX les nouvelles versions des extensions qui en viennent (une fois par session, sauf `force`). */
+export async function loadOpenVsxUpdates(force = false) {
+  const ids = installed()
+    .filter((e) => e.source === "open-vsx")
+    .map((e) => e.id);
+  if (force) for (const id of ids) infoCache.delete(id);
+  const found = await Promise.all(ids.map(async (id) => [id, (await openVsxInfo(id))?.version ?? null] as const));
+  setOpenVsxLatest(Object.fromEntries(found));
+}
+
+/** Extensions d'Open VSX dont une version plus récente y est publiée. */
+export const openVsxUpdates = () => openVsxPending(installed(), openVsxLatest());
 
 /** Télécharge et installe la dernière version de `id` depuis Open VSX. */
 export async function installFromOpenVsx(id: string) {
