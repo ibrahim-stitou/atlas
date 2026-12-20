@@ -19,8 +19,17 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   ajouté par pull request et vérifié en CI). La vue l'affiche sous les extensions installées, filtré par le
   champ du haut ; une extension s'installe en un clic, dans sa version la plus récente compatible avec
   Atlas. Atlas relit l'index, télécharge le paquet en HTTPS et le refuse si sa somme SHA-256 diffère de
-  l'index, ou si son manifeste n'annonce pas l'identifiant et la version attendus. Les droits sont
-  ensuite demandés comme pour un paquet installé à la main.
+  l'index, si sa **signature** ne vient pas de la clé de l'éditeur, ou si son manifeste n'annonce pas
+  l'identifiant et la version attendus. Les droits sont ensuite demandés comme pour un paquet installé
+  à la main.
+- **Signature des paquets** : chaque éditeur publie sa clé publique minisign dans l'index
+  (`publishers/<éditeur>.json`) et signe chaque paquet. Atlas retient la clé vue à la première
+  installation : si l'index en annonce une autre ensuite, il refuse le paquet (la clé est oubliée
+  quand la dernière extension de cet éditeur est désinstallée).
+- **Liste de blocage** : `blocklist.json` de l'index retire une extension, ou certaines versions, avec
+  une raison. Atlas ne les propose plus, refuse de les installer et désactive une extension installée
+  qui y figure, en prévenant l'utilisateur. La dernière copie lue de l'index sert hors ligne, pour que
+  la liste de blocage s'applique toujours.
 - **Mises à jour** : une extension installée dont l'index propose une version plus récente et compatible
   apparaît en tête de la vue, avec « Mettre à jour ». En développement, `ATLAS_EXT_INDEX` désigne un
   autre index (URL HTTPS, ou fichier local dont les paquets peuvent alors être des chemins locaux).

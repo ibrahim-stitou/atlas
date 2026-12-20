@@ -367,7 +367,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | ✅ P1 | M | **Index Git d'abord** : dépôt public `atlas-extensions` (un fichier JSON par extension : source, versions, sommes SHA-256), contributions par pull request et vérification automatique en CI ; aucun serveur à héberger. *Fait : catalogue et mises à jour dans la vue Extensions, paquet vérifié (SHA-256, identifiant, version) à l'installation* |
 | P1 | M | Vue Extensions dans l'IDE : recherche, catégories, fiche (README, captures, droits demandés, versions, compatibilité), installation en un clic, mises à jour automatiques signées |
 | P1 | M | **Open VSX** (registre ouvert d'Eclipse) comme source des thèmes, grammaires et snippets VS Code compatibles. *Fait : recherche dans la vue Extensions et installation en un clic ; reste : mises à jour, fiche détaillée* |
-| P1 | M | Signature des paquets (clé de l'éditeur) et vérification à l'installation ; liste de blocage des extensions malveillantes, retirées à distance |
+| ✅ P1 | M | Signature des paquets (clé de l'éditeur) et vérification à l'installation ; liste de blocage des extensions malveillantes, retirées à distance (minisign, clé retenue à la première installation, `blocklist.json` appliquée même hors ligne) |
 | P2 | L | Service de place de marché hébergé : comptes éditeurs, statistiques de téléchargement, notes et avis, éditeurs vérifiés |
 | P2 | M | Analyse automatique des paquets publiés (droits excessifs, binaires inattendus, dépendances connues comme vulnérables) |
 | P2 | S | Partage des modules MCP et des compétences de la communauté Claude Code dans la même vue |

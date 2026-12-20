@@ -1123,7 +1123,7 @@ export function parseExtensionIndex(raw: unknown): IndexExtension[] {
     const id = str(e?.id).toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/.test(id) || seen.has(id)) continue;
     const versions = arr(e.versions)
-      .filter((v) => VERSION.test(str(v?.version)) && str(v?.url) !== "" && /^[0-9a-f]{64}$/i.test(str(v?.sha256)))
+      .filter((v) => VERSION.test(str(v?.version)) && str(v?.url) !== "" && /^[0-9a-f]{64}$/i.test(str(v?.sha256)) && str(v?.signature) !== "")
       .map((v) => ({ version: str(v.version), engine: str(v.engine) || undefined }))
       .sort((a, b) => compareVersions(b.version, a.version));
     if (!versions.length) continue;
@@ -1140,6 +1140,27 @@ export function parseExtensionIndex(raw: unknown): IndexExtension[] {
     });
   }
   return out;
+}
+
+/** Extension (ou versions) retirée de l'index. */
+export interface BlockedExtension {
+  id: string;
+  /** Versions visées ; toutes s'il manque. */
+  versions?: string[];
+  reason: string;
+}
+
+/** Liste de blocage de l'index. */
+export function parseBlocklist(raw: unknown): BlockedExtension[] {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  return arr(r.blocklist)
+    .filter((b) => str(b?.id) !== "")
+    .map((b) => ({ id: str(b.id).toLowerCase(), versions: Array.isArray(b.versions) ? strings(b.versions) : undefined, reason: str(b.reason) || "retirée" }));
+}
+
+/** Raison du blocage de `id` `version`, s'il y en a un. */
+export function blockReason(list: readonly BlockedExtension[], id: string, version: string): string | undefined {
+  return list.find((b) => b.id === id.toLowerCase() && (!b.versions || b.versions.includes(version)))?.reason;
 }
 
 /** Version la plus récente compatible avec Atlas `app`. */

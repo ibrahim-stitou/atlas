@@ -244,7 +244,12 @@ pub async fn extension_install(path: PathBuf) -> CmdResult<String> {
 #[tauri::command]
 pub async fn extension_uninstall(id: String) -> CmdResult<()> {
     let root = root()?;
-    blocking(move || uninstall(&root, &id)).await?
+    blocking(move || {
+        uninstall(&root, &id)?;
+        crate::ext_index::forget_unused_pin(&root, &id);
+        Ok(())
+    })
+    .await?
 }
 
 // ── Open VSX ────────────────────────────────────────────────────────────────

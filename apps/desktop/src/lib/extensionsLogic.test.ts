@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -719,14 +719,15 @@ describe("index Git des extensions", () => {
         categories: ["Exemples"],
         repository: "javascript:alert(1)",
         versions: [
-          { version: "0.3.0", url: "https://x/0.3.0.atlasx", sha256: sha, engine: ">=0.3.0" },
-          { version: "0.10.0", url: "https://x/0.10.0.atlasx", sha256: sha, engine: ">=0.9.0" },
-          { version: "0.4.0", url: "https://x/0.4.0.atlasx", sha256: sha, engine: ">=0.4.0" },
+          { version: "0.3.0", url: "https://x/0.3.0.atlasx", sha256: sha, signature: "s", engine: ">=0.3.0" },
+          { version: "0.10.0", url: "https://x/0.10.0.atlasx", sha256: sha, signature: "s", engine: ">=0.9.0" },
+          { version: "0.4.0", url: "https://x/0.4.0.atlasx", sha256: sha, signature: "s", engine: ">=0.4.0" },
           { version: "0.5.0", url: "https://x/0.5.0.atlasx", sha256: "court" },
+          { version: "0.6.0", url: "https://x/0.6.0.atlasx", sha256: sha },
         ],
       },
-      { id: "acme.hello", versions: [{ version: "9.0.0", url: "https://x", sha256: sha }] },
-      { id: "../evil", versions: [{ version: "1.0.0", url: "https://x", sha256: sha }] },
+      { id: "acme.hello", versions: [{ version: "9.0.0", url: "https://x", sha256: sha, signature: "s" }] },
+      { id: "../evil", versions: [{ version: "1.0.0", url: "https://x", sha256: sha, signature: "s" }] },
       { id: "acme.vide", versions: [] },
     ],
   };
@@ -745,5 +746,17 @@ describe("index Git des extensions", () => {
     expect(indexUpdate(e, "0.3.0", "0.4.2")?.version).toBe("0.4.0");
     expect(indexUpdate(e, "0.4.0", "0.4.2")).toBeUndefined();
     expect(indexUpdate(e, "0.3.0", "0.9.0")?.version).toBe("0.10.0");
+  });
+});
+
+describe("liste de blocage de l'index", () => {
+  const list = parseBlocklist({ blocklist: [{ id: "Acme.Bad", reason: "vole les jetons" }, { id: "acme.old", versions: ["1.0.0"], reason: "faille" }, { id: "" }, { reason: "x" }] });
+  it("bloque toutes les versions, ou celles nommées", () => {
+    expect(list.map((b) => b.id)).toEqual(["acme.bad", "acme.old"]);
+    expect(blockReason(list, "acme.bad", "9.9.9")).toBe("vole les jetons");
+    expect(blockReason(list, "acme.old", "1.0.0")).toBe("faille");
+    expect(blockReason(list, "acme.old", "1.0.1")).toBeUndefined();
+    expect(blockReason(list, "acme.autre", "1.0.0")).toBeUndefined();
+    expect(parseBlocklist(null)).toEqual([]);
   });
 });

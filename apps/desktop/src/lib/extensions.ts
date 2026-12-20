@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -88,7 +88,10 @@ export async function loadExtensions() {
     }
     const manifest = parseManifest(item.id, item.kind, raw);
     const granted = settings["extensions.granted"][item.id];
-    const blocked = !satisfies(version, manifest.engine)
+    const withdrawn = blockReason(blocklist(), item.id, manifest.version);
+    const blocked = withdrawn
+      ? `retirée du catalogue : ${withdrawn}`
+      : !satisfies(version, manifest.engine)
       ? `demande Atlas ${manifest.engine}`
       : (manifest.main || manifest.claudePlugin) && (!granted || missingPermissions(manifest.permissions, granted).length)
         ? "droits non accordés"
@@ -97,6 +100,8 @@ export async function loadExtensions() {
     return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked };
   });
   setInstalled(all);
+  // L'index (et sa liste de blocage) se lit en arrière-plan, sans retarder le démarrage.
+  void loadExtensionIndex();
   const active = all.filter((e) => e.enabled && !e.blocked);
 
   const themes = await Promise.all(active.flatMap((e) => e.themes.map((t) => loadTheme(e, t))));
@@ -333,6 +338,7 @@ export async function installFromOpenVsx(id: string) {
 // ── Index Git des extensions Atlas ─────────────────────────────────────────
 
 const [extensionIndex, setExtensionIndex] = createSignal<IndexExtension[]>([]);
+const [blocklist, setBlocklist] = createSignal<BlockedExtension[]>([]);
 const [indexError, setIndexError] = createSignal<string | null>(null);
 const [appVersion, setAppVersion] = createSignal("0.0.0");
 export { appVersion, extensionIndex, indexError };
@@ -344,8 +350,22 @@ export function loadExtensionIndex(force = false): Promise<void> {
     indexLoaded = (async () => {
       setAppVersion(await getVersion().catch(() => "0.0.0"));
       try {
-        setExtensionIndex(parseExtensionIndex(JSON.parse(await invoke<string>("extension_index"))));
+        const raw = JSON.parse(await invoke<string>("extension_index"));
+        // Liste de blocage : ses versions ne sont pas proposées ; une extension active qui y figure
+        // est arrêtée, et l'utilisateur prévenu.
+        const list = parseBlocklist(raw);
+        setExtensionIndex(
+          parseExtensionIndex(raw)
+            .map((e) => ({ ...e, versions: e.versions.filter((v) => !blockReason(list, e.id, v.version)) }))
+            .filter((e) => e.versions.length),
+        );
         setIndexError(null);
+        const hit = installed().filter((e) => e.enabled && !e.blocked && blockReason(list, e.id, e.version));
+        setBlocklist(list);
+        if (hit.length) {
+          for (const e of hit) notifyError(`${e.displayName} a été retirée du catalogue Atlas (${blockReason(list, e.id, e.version)}) : elle est désactivée.`);
+          await loadExtensions();
+        }
       } catch (e) {
         setIndexError(String(e));
       }
