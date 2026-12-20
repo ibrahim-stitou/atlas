@@ -3,6 +3,7 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import {
   busy,
+  claudePluginOf,
   contributions,
   type InstalledExtension,
   installed,
@@ -21,7 +22,8 @@ import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
 import { openPick, sidebarView, sidebarVisible } from "../lib/ui";
 import { workspace } from "../lib/workspace";
-import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, Trash2 } from "./Icons";
+import { notifyError } from "../lib/notify";
+import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, Sparkles, Trash2 } from "./Icons";
 
 const ICON = { size: 14, "stroke-width": 1.75 };
 
@@ -39,6 +41,24 @@ function pickTheme(e: InstalledExtension) {
     },
     onCancel: () => setPreviewTheme(null),
   });
+}
+
+/** Ce que le plugin Claude Code de l'extension ajoute : commandes, agents, compétences, MCP, hooks. */
+async function showClaudePlugin(e: InstalledExtension) {
+  try {
+    const p = await claudePluginOf(e);
+    const items = [
+      ...p.commands.map((c) => ({ id: `c:${c}`, label: `/${p.name}:${c}`, detail: tx("commande") })),
+      ...p.agents.map((a) => ({ id: `a:${a}`, label: a, detail: tx("agent") })),
+      ...p.skills.map((s) => ({ id: `s:${s}`, label: s, detail: tx("compétence") })),
+      ...p.mcpServers.map((s) => ({ id: `m:${s.name}`, label: s.name, detail: tx("serveur MCP · {cible}", { cible: s.target }) })),
+      ...p.hooks.map((h) => ({ id: `h:${h}`, label: h, detail: tx("hook") })),
+      ...p.programs.map((x) => ({ id: `p:${x}`, label: x, detail: tx("programme") })),
+    ];
+    openPick({ placeholder: tx("Plugin Claude Code « {nom} » (prochaine conversation)", { nom: p.name }), items, onAccept: () => {} });
+  } catch (err) {
+    notifyError(tx("Plugin Claude Code illisible : {erreur}", { erreur: String(err) }));
+  }
 }
 
 function ExtensionItem(props: { ext: InstalledExtension }) {
@@ -91,6 +111,11 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
             onClick={() => void updateSetting("workbench.iconTheme", e().iconThemes[0].id as `ext:${string}`)}
           >
             <Shapes {...ICON} />
+          </button>
+        </Show>
+        <Show when={e().claudePlugin}>
+          <button title={tx("Contenu du plugin Claude Code")} onClick={() => void showClaudePlugin(e())}>
+            <Sparkles {...ICON} />
           </button>
         </Show>
         <button

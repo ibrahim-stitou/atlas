@@ -18,6 +18,8 @@ pub enum ClaudeError {
     InvalidModel,
     #[error("niveau d'effort invalide (low, medium, high, xhigh ou max)")]
     InvalidEffort,
+    #[error("dossier de plugin invalide : chemin absolu attendu ({MAX_PLUGIN_DIRS} au plus)")]
+    InvalidPluginDir,
     #[error("le processus Claude n'accepte plus de messages")]
     Closed,
     #[error("seuls les messages de contrôle peuvent être envoyés ainsi")]
@@ -64,7 +66,14 @@ pub struct ClaudeOptions {
     /// Effort de réflexion (`--effort`) ; absent = celui de Claude Code.
     #[serde(default)]
     pub effort: Option<String>,
+    /// Plugins Claude Code apportés par les extensions d'Atlas (`--plugin-dir`, pour cette
+    /// session seulement) : chemins absolus de dossiers.
+    #[serde(default)]
+    pub plugin_dirs: Vec<PathBuf>,
 }
+
+/// Nombre maximal de plugins d'extensions passés à une session.
+pub const MAX_PLUGIN_DIRS: usize = 64;
 
 /// Niveaux acceptés par `claude --effort`.
 pub const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
@@ -178,6 +187,16 @@ pub fn build_args(opts: &ClaudeOptions) -> Result<Vec<String>, ClaudeError> {
             return Err(ClaudeError::InvalidEffort);
         }
         args.extend(["--effort".into(), effort.to_string()]);
+    }
+    if opts.plugin_dirs.len() > MAX_PLUGIN_DIRS {
+        return Err(ClaudeError::InvalidPluginDir);
+    }
+    for dir in &opts.plugin_dirs {
+        let text = dir.to_str().ok_or(ClaudeError::InvalidPluginDir)?;
+        if !dir.is_absolute() || text.starts_with('-') || text.contains('\n') {
+            return Err(ClaudeError::InvalidPluginDir);
+        }
+        args.extend(["--plugin-dir".into(), text.to_string()]);
     }
     Ok(args)
 }
@@ -435,6 +454,7 @@ mod tests {
             permission_mode: PermissionMode::AcceptEdits,
             model: None,
             effort: None,
+            plugin_dirs: Vec::new(),
         };
         let args = build_args(&opts).unwrap().join(" ");
         assert!(args.contains("--input-format stream-json"));
@@ -443,6 +463,37 @@ mod tests {
         assert!(args.contains("--permission-prompt-tool stdio"));
         assert!(args.contains("--allowedTools mcp__atlas"));
         assert!(args.ends_with("--resume 1518b389-d60a-4916-beed-d78d3ec45276"));
+    }
+
+    #[test]
+    fn passes_extension_plugins() {
+        let dir = std::env::temp_dir().join("atlas ext").join("claude");
+        let opts = ClaudeOptions {
+            plugin_dirs: vec![dir.clone(), dir.join("b")],
+            ..Default::default()
+        };
+        let args = build_args(&opts).unwrap();
+        let at = args.iter().position(|a| a == "--plugin-dir").unwrap();
+        assert_eq!(args[at + 1], dir.to_str().unwrap());
+        assert_eq!(args.iter().filter(|a| *a == "--plugin-dir").count(), 2);
+        for bad in ["relatif/claude", "-x"] {
+            let opts = ClaudeOptions {
+                plugin_dirs: vec![bad.into()],
+                ..Default::default()
+            };
+            assert!(matches!(
+                build_args(&opts),
+                Err(ClaudeError::InvalidPluginDir)
+            ));
+        }
+        let many = ClaudeOptions {
+            plugin_dirs: vec![dir; MAX_PLUGIN_DIRS + 1],
+            ..Default::default()
+        };
+        assert!(matches!(
+            build_args(&many),
+            Err(ClaudeError::InvalidPluginDir)
+        ));
     }
 
     #[test]

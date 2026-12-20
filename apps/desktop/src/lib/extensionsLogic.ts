@@ -170,6 +170,8 @@ export interface ExtensionManifest {
   languageFeatures: LanguageFeatures;
   /** Vues en arbre remplies par le composant (`contributes.views`, format VS Code). */
   views: ViewContribution[];
+  /** Plugin Claude Code du paquet (`contributes.claude.plugin`) : dossier relatif. */
+  claudePlugin?: string;
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
   permissions: string[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
@@ -300,8 +302,12 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const diagnostics = main ? languageList(c.diagnostics) : [];
   const languageFeatures = parseLanguageFeatures(main ? c.languageFeatures : undefined);
   const views = main ? parseViews(c.views) : [];
-  const permissions = main ? strings(m.permissions).filter((p) => PERMISSION.test(p)) : [];
-  if (main && strings(m.permissions).length > permissions.length) unsupported.push("droits inconnus");
+  // Plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks) : droit `claude` implicite.
+  const claudePlugin = kind === "atlas" ? safeRelative(c.claude?.plugin)?.replace(/\/+$/, "") || undefined : undefined;
+  const asked = main || claudePlugin ? strings(m.permissions) : [];
+  const permissions = asked.filter((p) => PERMISSION.test(p));
+  if (asked.length > permissions.length) unsupported.push("droits inconnus");
+  if (claudePlugin) permissions.push("claude");
 
   if (kind === "vsix") {
     for (const [key, label] of Object.entries(VSCODE_UNSUPPORTED)) if (arr(c[key]).length || (c[key] && !Array.isArray(c[key]) && Object.keys(c[key]).length)) unsupported.push(label);
@@ -330,6 +336,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     diagnostics,
     languageFeatures,
     views,
+    claudePlugin,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],
   };
@@ -643,7 +650,7 @@ export function parseIconTheme(raw: unknown, path: string): IconTheme {
   return { icons, base: iconMap(r), light: r.light ? iconMap(r.light) : undefined };
 }
 
-const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets|terminal)$/;
+const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets|terminal|claude)$/;
 
 /** `onStartupFinished` (ou `*`), `onLanguage:<id>`, `workspaceContains:<nom>` ; `onCommand` est implicite. */
 export function parseActivationEvents(raw: unknown): ActivationEvent[] {
@@ -669,6 +676,7 @@ export function describePermission(p: string): string {
   if (p === "workspace:write") return "modifier les fichiers du projet";
   if (p === "secrets") return "conserver des secrets (jetons)";
   if (p === "terminal") return "lancer des commandes dans un terminal";
+  if (p === "claude") return "ajouter des commandes, agents, compétences, serveurs MCP ou hooks à Claude Code";
   if (p.startsWith("net:")) return `joindre ${p.slice(4)}`;
   if (p.startsWith("process:")) return `lancer le programme ${p.slice(8)}`;
   return p;
@@ -1019,4 +1027,62 @@ export function projectRelative(root: string | null | undefined, path: string): 
   if (!same(p.slice(0, r.length), r) || p[r.length] !== "/") return null;
   const rel = p.slice(r.length + 1);
   return rel && !rel.split("/").includes("..") ? rel : null;
+}
+
+/** Contenu d'un plugin Claude Code d'extension (`extension_claude_plugin`). */
+export interface ClaudePluginInventory {
+  name: string;
+  description: string;
+  commands: string[];
+  agents: string[];
+  skills: string[];
+  mcpServers: { name: string; target: string }[];
+  hooks: string[];
+  /** Exécutables (`bin/`), serveurs de langage, moniteurs. */
+  programs: string[];
+  dir: string;
+}
+
+/** Ce que le plugin ajoute à Claude Code, une ligne par catégorie. */
+export function claudePluginLines(p: ClaudePluginInventory): string[] {
+  const list = (items: string[], max = 8) => (items.length > max ? `${items.slice(0, max).join(", ")}…` : items.join(", "));
+  const line = (items: string[], one: string, many: string) => (items.length ? [`• ${items.length > 1 ? many : one} : ${list(items)}`] : []);
+  return [
+    ...line(p.commands.map((c) => `/${p.name}:${c}`), "commande", "commandes"),
+    ...line(p.agents, "agent", "agents"),
+    ...line(p.skills, "compétence", "compétences"),
+    ...line(p.mcpServers.map((s) => `${s.name} (${s.target})`), "serveur MCP", "serveurs MCP"),
+    ...line(p.hooks, "hook", "hooks"),
+    ...line(p.programs, "programme", "programmes"),
+  ];
+}
+
+/** Le plugin lance-t-il des programmes sur la machine (serveurs MCP en local, hooks) ? */
+export const claudePluginRunsPrograms = (p: ClaudePluginInventory): boolean =>
+  p.hooks.length > 0 || p.programs.length > 0 || p.mcpServers.some((s) => !/^https?:\/\//.test(s.target));
+
+/**
+ * Texte de l'accord demandé avant de charger une extension avec code ou avec un plugin Claude Code.
+ * `warning` : le plugin lance des programmes sur la machine, hors du bac à sable.
+ */
+export function consentMessage(
+  ext: Pick<ExtensionManifest, "displayName" | "version" | "main" | "permissions">,
+  plugin?: ClaudePluginInventory,
+): { message: string; warning: boolean } {
+  const out = [`${ext.displayName} ${ext.version}`, ""];
+  const others = ext.permissions.filter((p) => p !== "claude");
+  if (ext.main) {
+    if (others.length) out.push("Exécute du code isolé (WebAssembly) et demande à :", ...others.map((p) => `• ${describePermission(p)}`));
+    else out.push("Exécute du code isolé (WebAssembly), sans accès à vos fichiers, au réseau ni aux programmes.");
+    out.push("");
+  }
+  const warning = !!plugin && claudePluginRunsPrograms(plugin);
+  if (plugin) {
+    const lines = claudePluginLines(plugin);
+    out.push(`Ajoute à Claude Code (plugin « ${plugin.name} », à la prochaine conversation) :`, ...(lines.length ? lines : ["• aucun élément reconnu"]));
+    if (warning) out.push("", "Ses serveurs MCP locaux, hooks et programmes s'exécutent sur votre machine, avec vos droits, hors du bac à sable des extensions.");
+    out.push("");
+  }
+  out.push("Droits révocables dans Paramètres › Extensions.");
+  return { message: out.join("\n"), warning };
 }

@@ -1,5 +1,6 @@
 use tauri::Manager;
 mod claude;
+mod claude_plugin;
 mod dap;
 mod ext_host;
 mod extensions;
@@ -179,6 +180,7 @@ pub fn run() {
             spring::spring_properties,
             extensions::extensions_list,
             extensions::extension_install,
+            claude_plugin::extension_claude_plugin,
             extensions::extension_uninstall,
             extensions::extension_open_vsx_info,
             extensions::extension_install_open_vsx,

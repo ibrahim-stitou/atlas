@@ -27,6 +27,10 @@ pub async fn claude_start(
     state: State<'_, ClaudeState>,
     options: ClaudeOptions,
 ) -> CmdResult<()> {
+    // Plugins d'extensions : seulement ceux des extensions installées.
+    for dir in &options.plugin_dirs {
+        crate::claude_plugin::check_plugin_dir(dir)?;
+    }
     let mut slot = state.0.lock().await;
     if let Some(previous) = slot.take() {
         previous.stop().await;

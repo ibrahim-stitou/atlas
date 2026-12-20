@@ -23,6 +23,8 @@ export interface ClaudeOptions {
   permissionMode: PermissionMode;
   model?: string;
   effort?: string;
+  /** Plugins Claude Code des extensions (`--plugin-dir`). */
+  pluginDirs?: string[];
 }
 
 export type ClaudeEvent =

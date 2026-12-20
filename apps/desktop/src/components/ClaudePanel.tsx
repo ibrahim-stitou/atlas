@@ -44,6 +44,7 @@ import {
 } from "../lib/ipc";
 import { type MentionOption, mentionOptions, resolveMentions } from "../lib/mentions";
 import { notifyInfo, notifyWarning } from "../lib/notify";
+import { claudePluginDirs } from "../lib/extensions";
 import { baseName, relativeTo } from "../lib/paths";
 import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
 import { insertAtCursor, openFile, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
@@ -359,6 +360,7 @@ export function ClaudePanel() {
       await claude.start({ cwd: dir, resume: resume() || undefined, permissionMode: mode() === "acceptEdits" ? "default" : mode(),
         model: model() === "default" ? undefined : model(),
         effort: effortLevels().includes(effort()) ? effort() : undefined,
+        pluginDirs: claudePluginDirs(),
       });
       await initializeSession(mode() === "acceptEdits");
       return true;

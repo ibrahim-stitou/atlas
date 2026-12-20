@@ -69,7 +69,8 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `contributes.diagnostics` | Langages (ou `*`) dont le composant relève les problèmes, à l'ouverture et à l'enregistrement ; demande `workspace:read`. |
 | `contributes.languageFeatures` | Fonctions de langage fournies par le composant (`language-provider`), par langage : `{ "markdown": ["completion", "hover", "codeActions", "formatting"] }`. |
 | `contributes.views` | Arbres fournis par le composant (`view-provider`), au format VS Code : `{ "explorer": [{ "id": "acme.todo", "name": "À faire" }] }`. Ils s'affichent dans « Vues des extensions » de la barre d'activité. |
-| `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`. Accordés par l'utilisateur avant le premier chargement. |
+| `contributes.claude` | Plugin Claude Code du paquet : `{ "plugin": "claude" }` (dossier au format des plugins de Claude Code). Voir « Plugin Claude Code ». Demande le droit `claude`, ajouté d'office. |
+| `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`, `claude`. Accordés par l'utilisateur avant le premier chargement, dans un dialogue qui détaille ce que l'extension demande. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
 256 Mo.
@@ -145,11 +146,34 @@ besoin, et vérifie sa signature. En développement : `cargo build -p atlas-ext-
 alors à côté de celui d'Atlas (ou se désigne par `ATLAS_EXT_HOST`). Conception et suite :
 [EXTENSIONS-HOST.md](EXTENSIONS-HOST.md).
 
+### Plugin Claude Code (`contributes.claude`)
+
+Une extension, avec ou sans code, peut apporter à Claude Code des commandes slash, des agents, des
+compétences (skills), des serveurs MCP et des hooks : un dossier du paquet au format des
+[plugins de Claude Code](https://code.claude.com/docs/en/plugins) (`.claude-plugin/plugin.json`,
+`commands/`, `agents/`, `skills/<nom>/SKILL.md`, `.mcp.json`, `hooks/hooks.json`), désigné par
+`contributes.claude.plugin`.
+
+- **Accord** : avant le premier chargement, Atlas lit le plugin et montre ce qu'il ajoute (commandes
+  `/plugin:commande`, agents, compétences, serveurs MCP et leur programme ou adresse, hooks, exécutables
+  de `bin/`). Les serveurs MCP locaux, les hooks et les exécutables tournent sur la machine avec les
+  droits de l'utilisateur, hors du bac à sable des extensions : le dialogue le dit, en avertissement.
+- **Chargement** : chaque nouvelle conversation du panneau Claude reçoit les plugins des extensions
+  actives (`--plugin-dir`, pour cette session seulement : rien n'est écrit dans la configuration de
+  Claude Code). Désactiver l'extension, dans le projet ou partout, ou la désinstaller, l'en retire à la
+  conversation suivante. Atlas refuse tout dossier hors des extensions installées.
+- **Contenu** : le bouton ✦ de l'extension, dans la vue Extensions, liste ce que le plugin ajoute. Les
+  commandes du plugin apparaissent dans le menu `/` du panneau Claude.
+
+Exemple sans code : [`examples/extensions/revue`](../examples/extensions/revue) (une commande, un
+agent de relecture, une compétence). Vérifier un plugin : `claude plugin validate <dossier>`.
+
 ## Code
 
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src-tauri/src/claude_plugin.rs` | Plugins Claude Code des extensions : contenu (commandes, agents, compétences, MCP, hooks), dossiers vérifiés avant `--plugin-dir` |
 | `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas, et → étiquettes de coloration) |
 | `apps/desktop/src/lib/textmate.ts` | Registre des grammaires, découpage ligne à ligne pour CodeMirror |
 | `apps/desktop/src/lib/extensions.ts` | Chargement au démarrage, enregistrement des contributions, commandes d'installation et de gestion |

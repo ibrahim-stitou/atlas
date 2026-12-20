@@ -1,0 +1,15 @@
+{
+  "publisher": "acme",
+  "name": "revue",
+  "displayName": "Revue (exemple de plugin Claude Code)",
+  "version": "0.1.0",
+  "description": "Ajoute à Claude Code une commande, un agent de relecture et une compétence, sans code exécuté par Atlas.",
+  "engines": {
+    "atlas": ">=0.5.0"
+  },
+  "contributes": {
+    "claude": {
+      "plugin": "claude"
+    }
+  }
+}

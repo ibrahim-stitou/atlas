@@ -1,0 +1,6 @@
+{
+  "name": "revue",
+  "version": "0.1.0",
+  "author": { "name": "Acme" },
+  "description": "Marqueurs TODO, FIXME et NOTE : liste, relecture et conventions."
+}

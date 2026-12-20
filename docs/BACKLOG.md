@@ -354,7 +354,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 
 | Prio | Taille | Élément |
 |---|---|---|
-| P1 | M | Une extension peut fournir des **serveurs MCP**, des **compétences (skills)**, des **sous-agents** et des **commandes slash** pour Claude Code, installés et retirés avec elle |
+| ✅ P1 | M | Une extension peut fournir des **serveurs MCP**, des **compétences (skills)**, des **sous-agents** et des **commandes slash** pour Claude Code, installés et retirés avec elle (lot 1 : plugin Claude Code du paquet, `contributes.claude`, contenu montré avant l'accord, passé à chaque conversation par `--plugin-dir`, exemple `revue`) |
 | P1 | M | **Fournisseurs de contexte** : nouvelles mentions `@` (ex. `@jira`, `@db-schema`, `@logs`) alimentées par une extension |
 | P1 | M | **Vérifications d'agents** : une extension ajoute des contrôles au lot de changements (section 19), ex. règles d'architecture, sécurité, licences |
 | P2 | M | Actions Claude au-dessus du code (*Expliquer*, *Écrire les tests*) personnalisables par extension, par langage ou par framework |

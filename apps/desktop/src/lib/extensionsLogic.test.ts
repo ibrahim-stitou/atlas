@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { applyTextEdits, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -524,5 +524,47 @@ describe("API des extensions avec code", () => {
     expect(projectRelative("/home/p", "/home/p")).toBeNull();
     expect(projectRelative("/home/p", "/home/p/../x")).toBeNull();
     expect(projectRelative(null, "/home/p/a.md")).toBeNull();
+  });
+});
+
+describe("plugins Claude Code des extensions", () => {
+  it("lit le dossier du plugin et ajoute le droit claude, avec ou sans code", () => {
+    const sansCode = parseManifest("acme.revue", "atlas", { contributes: { claude: { plugin: "./claude/" } } });
+    expect(sansCode.claudePlugin).toBe("claude");
+    expect(sansCode.permissions).toEqual(["claude"]);
+    const avecCode = parseManifest("acme.revue", "atlas", { main: "x.wasm", permissions: ["workspace:read", "claude"], contributes: { claude: { plugin: "claude" } } });
+    expect(avecCode.permissions).toEqual(["workspace:read", "claude"]);
+    for (const plugin of ["../hors", "/abs", "C:/x", 3, ""]) expect(parseManifest("a.b", "atlas", { contributes: { claude: { plugin } } }).claudePlugin).toBeUndefined();
+    expect(parseManifest("a.b", "vsix", { contributes: { claude: { plugin: "claude" } } }).claudePlugin).toBeUndefined();
+    expect(parseManifest("a.b", "atlas", { permissions: ["secrets"] }).permissions).toEqual([]);
+    expect(describePermission("claude")).toMatch(/Claude Code/);
+  });
+
+  it("décrit le contenu et repère ce qui s'exécute sur la machine", () => {
+    const base = { name: "revue", description: "", commands: [], agents: [], skills: [], mcpServers: [], hooks: [], programs: [], dir: "/x" };
+    const p = { ...base, commands: ["todo", "git:log"], agents: ["relecteur"], skills: ["a", "b"], mcpServers: [{ name: "docs", target: "https://docs.example.com/mcp" }] };
+    expect(claudePluginLines(p)).toEqual([
+      "• commandes : /revue:todo, /revue:git:log",
+      "• agent : relecteur",
+      "• compétences : a, b",
+      "• serveur MCP : docs (https://docs.example.com/mcp)",
+    ]);
+    expect(claudePluginLines(base)).toEqual([]);
+    expect(claudePluginRunsPrograms(p)).toBe(false);
+    expect(claudePluginRunsPrograms({ ...base, mcpServers: [{ name: "base", target: "node" }] })).toBe(true);
+    expect(claudePluginRunsPrograms({ ...base, hooks: ["PreToolUse"] })).toBe(true);
+    expect(claudePluginRunsPrograms({ ...base, programs: ["bin/outil"] })).toBe(true);
+  });
+
+  it("rédige l'accord demandé avant le chargement", () => {
+    const base = { name: "revue", description: "", commands: ["marqueurs"], agents: [], skills: [], mcpServers: [], hooks: [], programs: [], dir: "/x" };
+    const plugin = consentMessage({ displayName: "Revue", version: "0.1.0", permissions: ["claude"] }, base);
+    expect(plugin.warning).toBe(false);
+    expect(plugin.message).toBe("Revue 0.1.0\n\nAjoute à Claude Code (plugin « revue », à la prochaine conversation) :\n• commande : /revue:marqueurs\n\nDroits révocables dans Paramètres › Extensions.");
+    const hooks = consentMessage({ displayName: "R", version: "1", main: "r.wasm", permissions: ["workspace:read", "claude"] }, { ...base, hooks: ["PreToolUse"] });
+    expect(hooks.warning).toBe(true);
+    expect(hooks.message).toContain("Exécute du code isolé (WebAssembly) et demande à :\n• lire les fichiers du projet\n");
+    expect(hooks.message).toContain("hors du bac à sable");
+    expect(consentMessage({ displayName: "C", version: "1", main: "c.wasm", permissions: [] }).message).toContain("sans accès à vos fichiers");
   });
 });

@@ -46,7 +46,7 @@ pub struct Installed {
     pub manifest: String,
 }
 
-fn root() -> CmdResult<PathBuf> {
+pub(crate) fn root() -> CmdResult<PathBuf> {
     Ok(app_data_dir()?.join("extensions"))
 }
 

@@ -2,9 +2,9 @@
 // snippets, langages, serveurs de langage), installation depuis un fichier et gestion.
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type Activation, activation, describePermission, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -88,7 +88,7 @@ export async function loadExtensions() {
     const granted = settings["extensions.granted"][item.id];
     const blocked = !satisfies(version, manifest.engine)
       ? `demande Atlas ${manifest.engine}`
-      : manifest.main && (!granted || missingPermissions(manifest.permissions, granted).length)
+      : (manifest.main || manifest.claudePlugin) && (!granted || missingPermissions(manifest.permissions, granted).length)
         ? "droits non accordés"
         : undefined;
     const state = activation(item.id, settings["extensions.disabled"], project);
@@ -115,25 +115,39 @@ export async function loadExtensions() {
   // Import tardif : `commands` importe ce module.
   const { commands } = await import("./commands");
   setExtensionCommands(active, new Set(commands.map((c) => c.id)));
+  setClaudePluginDirs(active.flatMap((e) => (e.claudePlugin ? [join(e.dir, e.claudePlugin)] : [])));
   void activateExtensions(active);
 }
 
+/** Dossiers des plugins Claude Code des extensions actives, passés à chaque nouvelle session. */
+export const [claudePluginDirs, setClaudePluginDirs] = createSignal<string[]>([]);
+
+/** Contenu du plugin Claude Code d'une extension installée. */
+export const claudePluginOf = (ext: ExtensionManifest): Promise<ClaudePluginInventory> =>
+  invoke("extension_claude_plugin", { id: ext.id, plugin: ext.claudePlugin });
+
 /**
- * Une extension avec code ne se charge qu'une fois ses droits accordés (aucun droit : le code tourne
- * quand même isolé, l'utilisateur l'accepte une fois). Renvoie `false` si l'utilisateur refuse.
+ * Une extension avec code ou avec un plugin Claude Code ne se charge qu'une fois ses droits accordés
+ * (aucun droit : le code tourne quand même isolé, l'utilisateur l'accepte une fois). Renvoie `false`
+ * si l'utilisateur refuse.
  */
 async function askPermissions(ext: ExtensionManifest): Promise<boolean> {
-  if (!ext.main) return true;
+  if (!ext.main && !ext.claudePlugin) return true;
   const granted = settings["extensions.granted"][ext.id];
   if (granted && !missingPermissions(ext.permissions, granted).length) return true;
-  const rights = ext.permissions.length
-    ? `et demande à : ${ext.permissions.map(describePermission).join(", ")}`
-    : "sans accès à vos fichiers, au réseau ni aux programmes";
-  const answer = await choose(`${ext.displayName} exécute du code isolé (WebAssembly) ${rights}`, [
-    { id: "allow", label: "Autoriser et activer", detail: ext.permissions.length ? "droits révocables dans Paramètres › Extensions" : undefined },
-    { id: "deny", label: "Ne pas activer" },
-  ]);
-  if (answer !== "allow") return false;
+  let plugin: ClaudePluginInventory | undefined;
+  if (ext.claudePlugin) {
+    try {
+      plugin = await claudePluginOf(ext);
+    } catch (e) {
+      notifyError(`${ext.displayName} : plugin Claude Code illisible (${e})`);
+      return false;
+    }
+  }
+  // Dialogue du système : le texte entier est lisible, sur plusieurs lignes.
+  const { message, warning } = consentMessage(ext, plugin);
+  const allowed = await ask(message, { title: "Atlas — droits de l'extension", kind: warning ? "warning" : "info", okLabel: "Autoriser et activer", cancelLabel: "Ne pas activer" });
+  if (!allowed) return false;
   await updateSetting("extensions.granted", { ...settings["extensions.granted"], [ext.id]: ext.permissions });
   return true;
 }
@@ -150,6 +164,7 @@ export function contributions(e: ExtensionManifest): string {
   count(e.settings.length, "paramètre", "paramètres");
   count(e.commands.length, "commande", "commandes");
   if (e.diagnostics.length) out.push("analyse des fichiers");
+  if (e.claudePlugin) out.push("plugin Claude Code");
   return out.join(", ") || "aucune contribution utilisable";
 }
 
@@ -333,7 +348,7 @@ async function afterInstall(id: string) {
   }
   // Code : droits à accorder (mise à jour : seulement les nouveaux).
   const current = installed().find((e) => e.id === id);
-  if (current?.main && current.enabled) {
+  if ((current?.main || current?.claudePlugin) && current.enabled) {
     if (await askPermissions(current)) await loadExtensions();
     else await setEnabled(id, false);
   }
