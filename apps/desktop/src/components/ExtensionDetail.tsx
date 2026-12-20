@@ -4,7 +4,7 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { createResource, For, Show } from "solid-js";
 import { appVersion, busy, indexDetails, indexImage, installed, installFromIndex } from "../lib/extensions";
-import { describePermission, type IndexExtension, latestCompatible, satisfies } from "../lib/extensionsLogic";
+import { claudeSummary, describePermission, type IndexExtension, latestCompatible, satisfies } from "../lib/extensionsLogic";
 import { t as tx } from "../lib/i18n";
 import { notifyInfo } from "../lib/notify";
 import { Download } from "./Icons";
@@ -75,6 +75,15 @@ export function ExtensionDetail(props: { entry: IndexExtension; onBack: () => vo
         </Show>
       </div>
 
+      <Show when={props.entry.claude}>
+        {(c) => (
+          <>
+            <h3 class="ext-section">{tx("Pour Claude Code")}</h3>
+            <p class="ext-detail-text">{claudeSummary(c())}</p>
+          </>
+        )}
+      </Show>
+
       <Show when={details.error}>
         <p class="empty">{tx("Fiche indisponible : {erreur}", { erreur: String(details.error) })}</p>
       </Show>
@@ -90,6 +99,13 @@ export function ExtensionDetail(props: { entry: IndexExtension; onBack: () => vo
                 {(p) => <li>{tx(describePermission(p))}</li>}
               </For>
             </ul>
+            <Show when={d().warnings.length}>
+              <h3 class="ext-section">{tx("Points d'attention")}</h3>
+              <p class="ext-detail-text">{tx("Relevés par l'analyse automatique du catalogue ; à vérifier avant d'installer.")}</p>
+              <ul class="ext-detail-list ext-detail-warnings">
+                <For each={d().warnings}>{(w) => <li>{w}</li>}</For>
+              </ul>
+            </Show>
             <Show when={d().contributes.length}>
               <h3 class="ext-section">{tx("Contributions")}</h3>
               <p class="ext-detail-text">{d().contributes.map((c) => tx(CONTRIBUTES[c] ?? c)).join(" · ")}</p>

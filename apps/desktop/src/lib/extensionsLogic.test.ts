@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -763,8 +763,8 @@ describe("liste de blocage de l'index", () => {
 
 describe("fiche détaillée du catalogue", () => {
   it("garde les droits connus, ajoute celui du plugin Claude, filtre les captures", () => {
-    const d = parseIndexDetails({ readme: "# R", permissions: ["workspace:read", "root:all", 3], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png", "http://x/b.png", "javascript:x"] });
-    expect(d).toEqual({ readme: "# R", permissions: ["workspace:read", "claude"], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png"] });
+    const d = parseIndexDetails({ readme: "# R", permissions: ["workspace:read", "root:all", 3], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png", "http://x/b.png", "javascript:x"], warnings: ["demande le terminal", 4] });
+    expect(d).toEqual({ readme: "# R", permissions: ["workspace:read", "claude"], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png"], warnings: ["demande le terminal"] });
     expect(parseIndexDetails(null)).toMatchObject({ readme: "", permissions: [], main: false });
   });
 });
@@ -780,5 +780,15 @@ describe("mises à jour depuis Open VSX", () => {
     const pending = openVsxPending(list, { "a.vsx": "1.10.0", "b.vsx": "2.0.0", "c.local": "9.0.0", "d.vsx": "pas une version" });
     expect(pending.map((u) => [u.ext.id, u.version])).toEqual([["a.vsx", "1.10.0"]]);
     expect(openVsxPending(list, {})).toEqual([]);
+  });
+});
+
+describe("serveurs MCP et compétences du catalogue", () => {
+  it("lit l'inventaire du plugin et le résume", () => {
+    const inv = parseClaudeInventory({ mcpServers: ["docs"], skills: ["a", "b c", 3], commands: ["revue:rapide"], agents: [] })!;
+    expect(inv).toEqual({ mcpServers: ["docs"], skills: ["a"], commands: ["revue:rapide"], agents: [] });
+    expect(claudeSummary(inv)).toBe("MCP : docs · compétences : a · commandes : /revue:rapide");
+    expect(parseClaudeInventory({ skills: [] })).toBeUndefined();
+    expect(parseClaudeInventory("x")).toBeUndefined();
   });
 });

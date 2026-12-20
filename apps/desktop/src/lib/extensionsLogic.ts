@@ -1095,6 +1095,34 @@ export interface IndexVersion {
 }
 
 /** Extension de l'index `atlas-extensions`. */
+/** Ce que le plugin Claude Code d'une extension du catalogue apporte (relevé par l'index). */
+export interface ClaudeInventory {
+  mcpServers: string[];
+  skills: string[];
+  commands: string[];
+  agents: string[];
+}
+
+export function parseClaudeInventory(raw: unknown): ClaudeInventory | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const names = (v: unknown) => strings(v).filter((s) => /^[\w.:-]{1,80}$/.test(s)).slice(0, 50);
+  const inv = { mcpServers: names(r.mcpServers), skills: names(r.skills), commands: names(r.commands), agents: names(r.agents) };
+  return Object.values(inv).some((v) => v.length) ? inv : undefined;
+}
+
+/** « MCP : docs · compétences : a, b · commandes : /x · agents : y ». */
+export function claudeSummary(inv: ClaudeInventory): string {
+  return [
+    inv.mcpServers.length ? `MCP : ${inv.mcpServers.join(", ")}` : "",
+    inv.skills.length ? `compétences : ${inv.skills.join(", ")}` : "",
+    inv.commands.length ? `commandes : ${inv.commands.map((c) => "/" + c).join(", ")}` : "",
+    inv.agents.length ? `agents : ${inv.agents.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export interface IndexExtension {
   id: string;
   displayName: string;
@@ -1102,6 +1130,8 @@ export interface IndexExtension {
   publisher: string;
   categories: string[];
   repository?: string;
+  /** Serveurs MCP, compétences, commandes et agents apportés à Claude Code. */
+  claude?: ClaudeInventory;
   /** De la plus récente à la plus ancienne. */
   versions: IndexVersion[];
 }
@@ -1136,6 +1166,7 @@ export function parseExtensionIndex(raw: unknown): IndexExtension[] {
       publisher: id.split(".")[0],
       categories: strings(e.categories).slice(0, 5),
       repository: /^https:\/\//.test(repository) ? repository : undefined,
+      claude: parseClaudeInventory(e.claude),
       versions,
     });
   }
@@ -1159,6 +1190,8 @@ export interface IndexDetails {
   main: boolean;
   license: string;
   screenshots: string[];
+  /** Points d'attention relevés par l'analyse automatique de l'index (droits étendus, scripts…). */
+  warnings: string[];
 }
 
 export function parseIndexDetails(raw: unknown): IndexDetails {
@@ -1173,6 +1206,9 @@ export function parseIndexDetails(raw: unknown): IndexDetails {
     main: r.main === true,
     license: str(r.license).slice(0, 60),
     screenshots: strings(r.screenshots).filter((u) => /^https:\/\/\S+$/.test(u)).slice(0, 5),
+    warnings: strings(r.warnings)
+      .slice(0, 20)
+      .map((w) => w.slice(0, 300)),
   };
 }
 

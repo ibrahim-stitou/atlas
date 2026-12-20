@@ -369,8 +369,8 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | P1 | M | **Open VSX** (registre ouvert d'Eclipse) comme source des thèmes, grammaires et snippets VS Code compatibles. *Fait : recherche dans la vue Extensions, installation et mises à jour en un clic (provenance retenue) ; reste : fiche détaillée des résultats Open VSX* |
 | ✅ P1 | M | Signature des paquets (clé de l'éditeur) et vérification à l'installation ; liste de blocage des extensions malveillantes, retirées à distance (minisign, clé retenue à la première installation, `blocklist.json` appliquée même hors ligne) |
 | P2 | L | Service de place de marché hébergé : comptes éditeurs, statistiques de téléchargement, notes et avis, éditeurs vérifiés |
-| P2 | M | Analyse automatique des paquets publiés (droits excessifs, binaires inattendus, dépendances connues comme vulnérables) |
-| P2 | S | Partage des modules MCP et des compétences de la communauté Claude Code dans la même vue |
+| ✅ P2 | M | Analyse automatique des paquets publiés (droits excessifs, binaires inattendus, dépendances connues comme vulnérables) |
+| ✅ P2 | S | Partage des modules MCP et des compétences de la communauté Claude Code dans la même vue |
 
 ### 20.6 Phase 5 : écosystème
 

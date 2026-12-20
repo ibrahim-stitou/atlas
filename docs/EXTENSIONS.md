@@ -26,7 +26,13 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   l'index, si sa **signature** ne vient pas de la clé de l'éditeur, ou si son manifeste n'annonce pas
   l'identifiant et la version attendus. Les droits sont ensuite demandés comme pour un paquet installé
   à la main.
-- **Fiche** : un clic sur une extension du catalogue ouvre sa fiche : droits demandés, contributions,
+- **Pour Claude Code** : les extensions du catalogue qui apportent un plugin Claude Code ont leur section,
+  avec leurs serveurs MCP, compétences, commandes et agents (relevés dans le paquet par la CI de l'index,
+  et cherchés par le filtre). C'est ainsi que se partagent les serveurs MCP et les compétences de la
+  communauté : une extension sans code, qui ne porte que le plugin.
+- **Fiche** : un clic sur une extension du catalogue ouvre sa fiche : droits demandés, points d'attention
+  relevés par l'analyse automatique de l'index (terminal, programme qui exécute n'importe quoi, scripts
+  du plugin Claude Code, serveur MCP sans version fixée…), contributions,
   captures d'écran, versions avec leur compatibilité, README, et le bouton d'installation ou de mise à
   jour. Les liens du README sont copiés au clic plutôt qu'ouverts ; ses images sont retirées, les
   captures (HTTPS, 3 Mo au plus, PNG, JPEG, WebP ou GIF) passent par Atlas.

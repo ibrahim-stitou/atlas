@@ -24,7 +24,7 @@ import {
   chooseActivation,
   uninstallExtension,
 } from "../lib/extensions";
-import { type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
+import { claudeSummary, type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
 import { ExtensionDetail } from "./ExtensionDetail";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
@@ -35,6 +35,26 @@ import { notifyError } from "../lib/notify";
 import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, Sparkles, Trash2 } from "./Icons";
 
 const ICON = { size: 14, "stroke-width": 1.75 };
+
+/** Extension du catalogue Atlas, non installée ; un clic ouvre sa fiche. */
+function CatalogItem(props: { entry: IndexExtension; onOpen: () => void }) {
+  const e = props.entry;
+  const latest = () => latestCompatible(e, appVersion());
+  return (
+    <RemoteItem
+      id={e.id}
+      name={e.displayName}
+      description={e.description}
+      version={latest()?.version ?? e.versions[0].version}
+      meta={[e.publisher, ...e.categories, e.claude ? claudeSummary(e.claude) : ""].filter(Boolean).join(" · ")}
+      unavailable={!latest()}
+      note={tx("demande Atlas {version}", { version: e.versions[0].engine ?? "?" })}
+      installTitle={tx("Installer depuis le catalogue Atlas (somme SHA-256 vérifiée)")}
+      onInstall={() => void installFromIndex(e.id, latest()!.version)}
+      onOpen={props.onOpen}
+    />
+  );
+}
 
 /** Un seul thème : appliqué ; plusieurs : choix dans la palette, essayés au survol. */
 function pickTheme(e: InstalledExtension) {
@@ -230,8 +250,14 @@ export function ExtensionsView() {
   );
   onCleanup(() => clearTimeout(timer));
   const remote = () => results().filter((r) => !installed().some((e) => e.id === r.id.toLowerCase()));
-  // Catalogue Atlas (index Git) : extensions non installées, filtrées comme la liste.
-  const catalog = () => extensionIndex().filter((e) => !installed().some((i) => i.id === e.id) && matchesFilter({ id: e.id, displayName: e.displayName, description: e.description, publisher: e.publisher }, filter()));
+  // Catalogue Atlas (index Git) : extensions non installées, filtrées comme la liste ; celles qui
+  // apportent des serveurs MCP ou des compétences à Claude Code ont leur propre section.
+  const available = () =>
+    extensionIndex().filter(
+      (e) => !installed().some((i) => i.id === e.id) && matchesFilter({ id: e.id, displayName: e.displayName, description: [e.description, e.claude ? claudeSummary(e.claude) : ""].join(" "), publisher: e.publisher }, filter()),
+    );
+  const catalog = () => available().filter((e) => !e.claude);
+  const forClaude = () => available().filter((e) => e.claude);
   const missing = () =>
     recommendations().filter(
       (r) => !installed().some((e) => e.id === r.id) && matchesFilter({ id: r.id, displayName: r.info?.displayName ?? "", description: r.info?.description ?? "", publisher: "" }, filter()),
@@ -333,25 +359,16 @@ export function ExtensionsView() {
           <p class="empty">{tx("Catalogue indisponible : {erreur}", { erreur: indexError()! })}</p>
         </Show>
         <ul class="ext-list">
-          <For each={catalog()}>
-            {(e) => {
-              const latest = () => latestCompatible(e, appVersion());
-              return (
-                <RemoteItem
-                  id={e.id}
-                  name={e.displayName}
-                  description={e.description}
-                  version={latest()?.version ?? e.versions[0].version}
-                  meta={[e.publisher, ...e.categories].join(" · ")}
-                  unavailable={!latest()}
-                  note={tx("demande Atlas {version}", { version: e.versions[0].engine ?? "?" })}
-                  installTitle={tx("Installer depuis le catalogue Atlas (somme SHA-256 vérifiée)")}
-                  onInstall={() => void installFromIndex(e.id, latest()!.version)}
-                  onOpen={() => setSelected(e)}
-                />
-              );
-            }}
-          </For>
+          <For each={catalog()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected(e)} />}</For>
+        </ul>
+      </Show>
+
+      <Show when={forClaude().length}>
+        <h3 class="ext-section" title={tx("Serveurs MCP, compétences, commandes et agents de la communauté, ajoutés à Claude Code par une extension")}>
+          {tx("Pour Claude Code")} <span class="ext-count">{forClaude().length}</span>
+        </h3>
+        <ul class="ext-list">
+          <For each={forClaude()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected(e)} />}</For>
         </ul>
       </Show>
 
