@@ -70,6 +70,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `contributes.languageFeatures` | Fonctions de langage fournies par le composant (`language-provider`), par langage : `{ "markdown": ["completion", "hover", "codeActions", "formatting"] }`. |
 | `contributes.views` | Arbres fournis par le composant (`view-provider`), au format VS Code : `{ "explorer": [{ "id": "acme.todo", "name": "À faire" }] }`. Ils s'affichent dans « Vues des extensions » de la barre d'activité. |
 | `contributes.contextProviders` | Mentions `@` du panneau Claude remplies par le composant : `[{ "name": "jira", "description": "Tickets Jira", "argument": "clé du ticket", "command": "acme.jiraContext" }]`. Voir « Fournisseurs de contexte ». |
+| `contributes.agentChecks` | Vérifications du lot « Modifié par Claude » : `[{ "id": "acme.licences", "title": "En-têtes de licence", "command": "acme.checkLicences" }]`. Voir « Vérifications du lot de Claude ». |
 | `contributes.claude` | Plugin Claude Code du paquet : `{ "plugin": "claude" }` (dossier au format des plugins de Claude Code). Voir « Plugin Claude Code ». Demande le droit `claude`, ajouté d'office. |
 | `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`, `claude`. Accordés par l'utilisateur avant le premier chargement, dans un dialogue qui détaille ce que l'extension demande. |
 
@@ -189,11 +190,30 @@ Une extension avec code ajoute des mentions au panneau Claude, à côté de `@s�
 Exemple : `@marqueurs` de [`examples/extensions/hello`](../examples/extensions/hello) (les lignes qui
 portent le marqueur, `@marqueurs:docs` pour les seuls fichiers dont le chemin contient « docs »).
 
+### Vérifications du lot de Claude (`contributes.agentChecks`)
+
+Une extension avec code contrôle les fichiers que Claude a modifiés (lot « Modifié par Claude » du
+panneau) : règles d'architecture, sécurité, licences, marqueurs oubliés…
+
+- **Quand** : à chaque fin de réponse de Claude qui laisse le lot non vide, et sur le bouton « Vérifier »
+  du lot. Un nouveau passage remplace le précédent ; vider le lot efface les résultats.
+- **Appel** : la commande `command` du composant reçoit `{ "files": ["src/a.ts", …] }`, les fichiers du
+  lot qui sont dans le projet (chemins relatifs, lisibles avec `workspace:read`). 60 s au plus.
+- **Réponse** : `[{ "path": "src/a.ts", "line": 0, "severity": "error" | "warning" | "info", "message": "…" }]`
+  (`line` à partir de 0, facultative ; `warning` par défaut). Les constats sur d'autres fichiers sont
+  écartés, 200 au plus par vérification. `[]` : rien à signaler.
+- **Affichage** : chaque vérification et ses constats au-dessus des fichiers du lot (un clic ouvre la
+  ligne), un compteur par fichier. « Demander une correction » prépare dans le champ de saisie un
+  message qui liste les constats : rien n'est envoyé à Claude sans l'utilisateur.
+
+Exemple : « Marqueurs laissés » de [`examples/extensions/hello`](../examples/extensions/hello).
+
 ## Code
 
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src/lib/agentChecks.ts` | Vérifications des extensions sur le lot de Claude : registre, passage, résultats |
 | `apps/desktop/src/lib/contextProviders.ts` | Fournisseurs de contexte des extensions : registre, appel du composant, délai |
 | `apps/desktop/src-tauri/src/claude_plugin.rs` | Plugins Claude Code des extensions : contenu (commandes, agents, compétences, MCP, hooks), dossiers vérifiés avant `--plugin-dir` |
 | `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas, et → étiquettes de coloration) |

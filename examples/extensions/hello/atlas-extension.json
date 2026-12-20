@@ -3,7 +3,7 @@
   "name": "hello",
   "displayName": "Bonjour (exemple WebAssembly)",
   "version": "0.4.0",
-  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, limites de l'hôte, et toute l'API 0.1.1 (questions, décorations, terminal, fonctions de langage, vue en arbre, panneau) et une mention @marqueurs pour Claude.",
+  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, limites de l'hôte, et toute l'API 0.1.1 (questions, décorations, terminal, fonctions de langage, vue en arbre, panneau) une mention @marqueurs et une vérification du lot de Claude.",
   "engines": {
     "atlas": ">=0.5.0"
   },
@@ -95,6 +95,13 @@
         "description": "Lignes des fichiers Markdown qui portent le marqueur",
         "argument": "filtre sur le chemin (facultatif)",
         "command": "hello.markersContext"
+      }
+    ],
+    "agentChecks": [
+      {
+        "id": "hello.markers",
+        "title": "Marqueurs laissés",
+        "command": "hello.checkMarkers"
       }
     ],
     "views": {

@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { type AgentCheck, setAgentChecks } from "./agentChecks";
 import type { Command } from "./commands";
 import { type ContextProvider, setContextProviders } from "./contextProviders";
 import { applyEditsTo, askChoice, type ExtensionDecoration, forgetExtension, openFileAt, pickFrom, runInTerminal, setDecorationsOf, setStatusOf, type TextEditJson } from "./extensionApi";
@@ -109,6 +110,13 @@ export function setExtensionCommands(active: ExtensionManifest[], taken: Set<str
     }
   }
   setContextProviders(providers);
+  const checks: AgentCheck[] = [];
+  for (const e of manifests.values()) {
+    for (const c of e.agentChecks) {
+      if (!checks.some((o) => o.id === c.id)) checks.push({ ...c, extension: e.id, extensionName: e.displayName, main: e.main as string });
+    }
+  }
+  setAgentChecks(checks);
   setExtensionViews(
     [...manifests.values()].flatMap((e) => e.views.map((v) => ({ ...v, extension: e.id, extensionName: e.displayName }))),
   );

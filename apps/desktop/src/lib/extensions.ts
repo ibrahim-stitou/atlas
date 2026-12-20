@@ -165,6 +165,7 @@ export function contributions(e: ExtensionManifest): string {
   count(e.commands.length, "commande", "commandes");
   if (e.diagnostics.length) out.push("analyse des fichiers");
   if (e.contextProviders.length) out.push(`mentions ${e.contextProviders.map((p) => `@${p.name}`).join(", ")}`);
+  count(e.agentChecks.length, "vérification du lot de Claude", "vérifications du lot de Claude");
   if (e.claudePlugin) out.push("plugin Claude Code");
   return out.join(", ") || "aucune contribution utilisable";
 }

@@ -1358,6 +1358,14 @@ mod tests {
             run(&mut host, "hello.markersContext", "\"autre\"").unwrap(),
             "null"
         );
+        // Vérification du lot de Claude : un constat par ligne marquée, fichier absent ignoré.
+        let args = r#"{"files":["a.md","b.md","absent.md"]}"#;
+        let found: Value =
+            serde_json::from_str(&run(&mut host, "hello.checkMarkers", args).unwrap()).unwrap();
+        assert_eq!(
+            found,
+            json!([{ "path": "a.md", "line": 0, "severity": "warning", "message": "« FIXME » laissé dans le code" }])
+        );
         assert_eq!(run(&mut host, "hello.panel", "null").unwrap(), "\"ok\"");
         let p = json!({ "panel": "hello.panel", "message": "ping" });
         host.view_call("acme.hello", &path, &ctx, "panelMessage", &p)

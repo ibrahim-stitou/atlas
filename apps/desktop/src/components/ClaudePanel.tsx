@@ -45,6 +45,8 @@ import {
 import { type MentionOption, mentionOptions, resolveMentions } from "../lib/mentions";
 import { notifyInfo, notifyWarning } from "../lib/notify";
 import { claudePluginDirs } from "../lib/extensions";
+import { agentChecks, checkRun, clearAgentChecks, projectFiles, runAgentChecks } from "../lib/agentChecks";
+import { checksPrompt } from "../lib/extensionsLogic";
 import { baseName, relativeTo } from "../lib/paths";
 import { askRequest, openPick, promptText, setAskRequest } from "../lib/ui";
 import { insertAtCursor, openFile, reloadCleanTabs, setError, withView, workspace } from "../lib/workspace";
@@ -310,6 +312,8 @@ export function ClaudePanel() {
         const secs = m.duration_ms != null ? ` · ${(m.duration_ms / 1000).toFixed(1)} s` : "";
         push({ kind: "info", text: `Terminé${secs}${cost}` });
         void reloadCleanTabs();
+        // Vérifications des extensions sur le lot, à chaque fin de tour qui l'a laissé non vide.
+        if (claudeChanges.length && agentChecks().length) void runAgentChecks([...claudeChanges]);
         break;
       }
     }
@@ -649,6 +653,23 @@ export function ClaudePanel() {
   );
 
   const rel = (path: string) => relativeTo(workspace(), path);
+
+  // ── Vérifications des extensions sur le lot ──
+  const batchFiles = () => new Set(projectFiles(claudeChanges));
+  const visibleResults = () => (checkRun()?.results ?? []).map((r) => ({ title: r.check.title, findings: r.findings.filter((f) => batchFiles().has(f.path)) }));
+  const checksText = () => checksPrompt(visibleResults());
+  const findingsOf = (path: string) => {
+    const p = rel(path);
+    return visibleResults().reduce((n, r) => n + r.findings.filter((f) => f.path === p).length, 0);
+  };
+  const askFix = () => {
+    setInput(checksText());
+    queueMicrotask(() => {
+      textarea.focus();
+      textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+    });
+  };
+  createEffect(on(() => claudeChanges.length, (n) => n === 0 && clearAgentChecks(), { defer: true }));
   const permissionDetail = (p: PermissionRequest) => {
     const i = p.input;
     if (p.path) return rel(p.path);
@@ -763,6 +784,15 @@ export function ClaudePanel() {
               Modifié par Claude ({claudeChanges.length})
             </span>
             <span class="spacer" />
+            <Show when={agentChecks().length}>
+              <button
+                title={`Vérifications des extensions : ${agentChecks().map((c) => c.title).join(", ")}`}
+                disabled={checkRun()?.running}
+                onClick={() => void runAgentChecks([...claudeChanges])}
+              >
+                Vérifier
+              </button>
+            </Show>
             <button title="Garder toutes les modifications" onClick={() => [...claudeChanges].forEach(keepChange)}>
               Tout garder
             </button>
@@ -782,12 +812,61 @@ export function ClaudePanel() {
               Tout annuler
             </button>
           </div>
+          <Show when={checkRun()}>
+            {(run) => (
+              <div class="claude-checks">
+                <Show when={!run().running} fallback={<div class="claude-check muted">Vérifications en cours…</div>}>
+                  <For each={run().results}>
+                    {(r) => {
+                      const findings = () => r.findings.filter((f) => batchFiles().has(f.path));
+                      return (
+                        <>
+                          <div class="claude-check" classList={{ failed: !!r.error || findings().some((f) => f.severity === "error") }} title={r.check.extensionName}>
+                            <span class="claude-check-mark">{r.error ? "!" : findings().length ? "⚠" : "✓"}</span>
+                            <span class="claude-check-title">{r.check.title}</span>
+                            <span class="muted">
+                              {r.error ?? (findings().length ? `${findings().length} constat${findings().length > 1 ? "s" : ""}` : "rien à signaler")}
+                            </span>
+                          </div>
+                          <For each={findings()}>
+                            {(f) => (
+                              <div
+                                class={`claude-finding ${f.severity}`}
+                                title={`${f.path}${f.line !== undefined ? `:${f.line + 1}` : ""} : ${f.message}`}
+                                onClick={() => void openFile(`${workspace()}/${f.path}`, f.line !== undefined ? { line: f.line + 1 } : undefined)}
+                              >
+                                <span class="claude-finding-where">
+                                  {baseName(f.path)}
+                                  {f.line !== undefined ? `:${f.line + 1}` : ""}
+                                </span>
+                                <span class="claude-finding-message">{f.message}</span>
+                              </div>
+                            )}
+                          </For>
+                        </>
+                      );
+                    }}
+                  </For>
+                  <Show when={checksText()}>
+                    <button class="claude-checks-fix" title="Préparer, dans le champ de saisie, une demande de correction à Claude" onClick={askFix}>
+                      Demander une correction
+                    </button>
+                  </Show>
+                </Show>
+              </div>
+            )}
+          </Show>
           <For each={claudeChanges}>
             {(path) => (
               <div class="claude-change" title={path} onClick={() => setDiffTarget({ kind: "claude", path })}>
                 <span class="claude-change-name">{baseName(path)}</span>
                 <span class="claude-change-dir">{rel(path).split("/").slice(0, -1).join("/")}</span>
                 <span class="spacer" />
+                <Show when={findingsOf(path)}>
+                  <span class="claude-change-findings" title="Constats des vérifications">
+                    {findingsOf(path)}
+                  </span>
+                </Show>
                 <button class="icon" title="Garder" onClick={(e) => (e.stopPropagation(), keepChange(path))}>
                   ✓
                 </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { applyTextEdits, checksPrompt, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -599,5 +599,51 @@ describe("fournisseurs de contexte des extensions", () => {
     expect(providedContext(42, "@j", "J")).toBeUndefined();
     expect(providedContext({ title: "t" }, "@j", "J")).toBeUndefined();
     expect(providedContext("a".repeat(MAX_PROVIDED_CHARS + 5), "@j", "J")?.body.endsWith("… (tronqué)")).toBe(true);
+  });
+});
+
+describe("vérifications du lot de modifications de Claude", () => {
+  it("lit contributes.agentChecks", () => {
+    expect(
+      parseAgentChecks([
+        { id: "acme.licences", title: "Licences", command: "acme.checkLicences" },
+        { id: "acme.licences", title: "doublon", command: "acme.x" },
+        { id: "acme.sans-titre", command: "acme.x" },
+        { id: "sans-point", title: "T", command: "acme.x" },
+      ]),
+    ).toEqual([{ id: "acme.licences", title: "Licences", command: "acme.checkLicences" }]);
+    expect(parseManifest("a.b", "atlas", { contributes: { agentChecks: [{ id: "a.c", title: "T", command: "a.c" }] } }).agentChecks).toEqual([]);
+  });
+
+  it("garde les constats sur les fichiers vérifiés", () => {
+    const files = ["src/a.ts", "docs/b.md"];
+    expect(
+      parseFindings(
+        [
+          { path: "src/a.ts", line: 3, severity: "error", message: " Licence absente " },
+          { path: "docs\\b.md", message: "Marqueur", severity: "bizarre", line: -1 },
+          { path: "ailleurs.ts", message: "hors du lot" },
+          { path: "src/a.ts", message: "" },
+        ],
+        files,
+      ),
+    ).toEqual([
+      { path: "src/a.ts", line: 3, severity: "error", message: "Licence absente" },
+      { path: "docs/b.md", severity: "warning", message: "Marqueur" },
+    ]);
+    expect(parseFindings({ path: "src/a.ts" }, files)).toBeNull();
+    expect(parseFindings(Array.from({ length: 300 }, () => ({ path: "src/a.ts", message: "m" })), files)).toHaveLength(MAX_FINDINGS);
+  });
+
+  it("prépare la demande de correction", () => {
+    expect(checksPrompt([{ title: "Licences", findings: [] }])).toBe("");
+    expect(
+      checksPrompt([
+        { title: "Licences", findings: [{ path: "src/a.ts", line: 0, severity: "error", message: "Licence absente" }] },
+        { title: "Marqueurs", findings: [{ path: "b.md", severity: "info", message: "TODO" }] },
+      ]),
+    ).toBe(
+      "Les vérifications des extensions signalent ces points dans tes modifications :\n- src/a.ts:1 [Licences, erreur] Licence absente\n- b.md [Marqueurs, info] TODO\nCorrige-les, ou explique pourquoi ils n'en sont pas.",
+    );
   });
 });

@@ -22,6 +22,8 @@ Elle utilise aussi toute l'API 0.1.1 (monde `extension-full`) :
   marqueurs, survol, action « Retirer », mise en forme (espaces de fin de ligne) ;
 - mention `@marqueurs` du panneau Claude (`contributes.contextProviders`) : joint au message les lignes
   qui portent le marqueur ; `@marqueurs:docs` ne garde que les fichiers dont le chemin contient « docs » ;
+- vérification « Marqueurs laissés » (`contributes.agentChecks`) : sur le lot « Modifié par Claude » du
+  panneau, signale chaque ligne qui porte le marqueur dans les fichiers que Claude a modifiés ;
 - vue « Marqueurs » (`contributes.views`) : fichiers qui portent le marqueur, puis leurs lignes ; un clic
   ouvre la ligne (`hello.openMarker`).
 

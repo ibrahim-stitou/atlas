@@ -60,6 +60,42 @@ fn json(s: &str) -> String {
     out
 }
 
+/// Chaînes du premier tableau JSON de `args` (`{"files": ["a.md", …]}`), sans dépendance JSON.
+fn json_strings(args: &str) -> Vec<String> {
+    let Some(start) = args.find('[') else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut chars = args[start + 1..].chars();
+    while let Some(c) = chars.next() {
+        match c {
+            ']' => break,
+            '"' => {
+                let mut s = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => match chars.next() {
+                            Some('n') => s.push('\n'),
+                            Some('t') => s.push('\t'),
+                            Some('u') => {
+                                let hex: String = chars.by_ref().take(4).collect();
+                                s.extend(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32));
+                            }
+                            Some(other) => s.push(other),
+                            None => break,
+                        },
+                        c => s.push(c),
+                    }
+                }
+                out.push(s);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 fn range(line: u32, start: u32, end: u32) -> Range {
     Range {
         start: Position { line, character: start },
@@ -225,6 +261,30 @@ impl Guest for Hello {
                 }
                 let title = format!("Lignes qui portent « {marker} » ({})", lines.len());
                 Ok(format!("{{\"title\":{},\"body\":{}}}", json(&title), json(&lines.join("\n"))))
+            }
+            // Vérification du lot de modifications de Claude (`contributes.agentChecks`) : reçoit
+            // `{"files": [...]}`, renvoie un constat par ligne qui porte le marqueur.
+            "hello.checkMarkers" => {
+                let marker = marker();
+                let mut findings = Vec::new();
+                for path in json_strings(&args) {
+                    let Ok(text) = workspace::read_file(&path) else {
+                        continue; // fichier supprimé
+                    };
+                    let mut last = None;
+                    for (line, _, _) in markers(&text, &marker) {
+                        if last.replace(line) == Some(line) {
+                            continue;
+                        }
+                        let message = format!("« {marker} » laissé dans le code");
+                        findings.push(format!(
+                            "{{\"path\":{},\"line\":{line},\"severity\":\"warning\",\"message\":{}}}",
+                            json(&path),
+                            json(&message)
+                        ));
+                    }
+                }
+                Ok(format!("[{}]", findings.join(",")))
             }
             // Boucle sans fin : l'hôte l'interrompt après 5 s, Atlas reste fluide.
             "hello.loop" => {

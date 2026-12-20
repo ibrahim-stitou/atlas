@@ -171,6 +171,75 @@ export function providedContext(value: unknown, mention: string, extension: stri
   return { title: `${title}, fourni par ${extension} :`, body: text, ...(lang ? { lang } : {}) };
 }
 
+export interface AgentCheckContribution {
+  id: string;
+  title: string;
+  /** Commande du composant appelée avec `{ "files": [chemins relatifs] }`. */
+  command: string;
+}
+
+export const MAX_AGENT_CHECKS = 10;
+const COMMAND_ID = /^[A-Za-z][\w-]*(\.[\w-]+)+$/;
+
+/** `contributes.agentChecks` : `[{ id, title, command }]`, identifiants uniques. */
+export function parseAgentChecks(raw: unknown): AgentCheckContribution[] {
+  const out: AgentCheckContribution[] = [];
+  for (const c of arr(raw)) {
+    const id = str(c?.id);
+    const title = str(c?.title).trim().slice(0, 80);
+    const command = str(c?.command);
+    if (!COMMAND_ID.test(id) || !title || !COMMAND_ID.test(command) || out.some((o) => o.id === id)) continue;
+    out.push({ id, title, command });
+    if (out.length >= MAX_AGENT_CHECKS) break;
+  }
+  return out;
+}
+
+export type FindingSeverity = "error" | "warning" | "info";
+export interface CheckFinding {
+  /** Chemin relatif au projet, parmi les fichiers vérifiés. */
+  path: string;
+  /** Ligne, à partir de 0 comme dans le reste de l'API. */
+  line?: number;
+  severity: FindingSeverity;
+  message: string;
+}
+
+export const MAX_FINDINGS = 200;
+
+/**
+ * Réponse d'une vérification : `[{ path, line?, severity?, message }]`. Les constats sur d'autres
+ * fichiers que ceux vérifiés sont écartés. `null` pour une réponse d'une autre forme.
+ */
+export function parseFindings(value: unknown, files: readonly string[]): CheckFinding[] | null {
+  if (!Array.isArray(value)) return null;
+  const allowed = new Set(files);
+  const out: CheckFinding[] = [];
+  for (const f of value) {
+    const path = str(f?.path).replace(/\\/g, "/");
+    const message = str(f?.message).trim().slice(0, 500);
+    if (!allowed.has(path) || !message) continue;
+    const severity: FindingSeverity = f?.severity === "error" || f?.severity === "info" ? f.severity : "warning";
+    const line = Number.isInteger(f?.line) && f.line >= 0 ? (f.line as number) : undefined;
+    out.push({ path, ...(line !== undefined ? { line } : {}), severity, message });
+    if (out.length >= MAX_FINDINGS) break;
+  }
+  return out;
+}
+
+/** Demande de correction préparée pour Claude à partir des constats des vérifications. */
+export function checksPrompt(results: { title: string; findings: CheckFinding[] }[]): string {
+  const lines: string[] = [];
+  for (const r of results) {
+    for (const f of r.findings) {
+      const level = f.severity === "error" ? "erreur" : f.severity === "warning" ? "avertissement" : "info";
+      lines.push(`- ${f.path}${f.line !== undefined ? `:${f.line + 1}` : ""} [${r.title}, ${level}] ${f.message}`);
+    }
+  }
+  if (!lines.length) return "";
+  return `Les vérifications des extensions signalent ces points dans tes modifications :\n${lines.join("\n")}\nCorrige-les, ou explique pourquoi ils n'en sont pas.`;
+}
+
 /** Applique des modifications (positions LSP, UTF-16) à un texte, de la fin vers le début. */
 export function applyTextEdits(text: string, edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string {
   const lines = text.split("\n");
@@ -220,6 +289,8 @@ export interface ExtensionManifest {
   views: ViewContribution[];
   /** Mentions `@` du panneau Claude remplies par le composant (`contributes.contextProviders`). */
   contextProviders: ContextProviderContribution[];
+  /** Vérifications du lot de modifications de Claude (`contributes.agentChecks`). */
+  agentChecks: AgentCheckContribution[];
   /** Plugin Claude Code du paquet (`contributes.claude.plugin`) : dossier relatif. */
   claudePlugin?: string;
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
@@ -353,6 +424,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const languageFeatures = parseLanguageFeatures(main ? c.languageFeatures : undefined);
   const views = main ? parseViews(c.views) : [];
   const contextProviders = main ? parseContextProviders(c.contextProviders) : [];
+  const agentChecks = main ? parseAgentChecks(c.agentChecks) : [];
   // Plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks) : droit `claude` implicite.
   const claudePlugin = kind === "atlas" ? safeRelative(c.claude?.plugin)?.replace(/\/+$/, "") || undefined : undefined;
   const asked = main || claudePlugin ? strings(m.permissions) : [];
@@ -388,6 +460,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     languageFeatures,
     views,
     contextProviders,
+    agentChecks,
     claudePlugin,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],
