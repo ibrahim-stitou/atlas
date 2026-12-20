@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
 import { type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { fs } from "./ipc";
 import { setExtensionLanguages } from "./languages";
 import { setExtensionServers } from "./lsp";
@@ -116,6 +117,10 @@ export async function loadExtensions() {
   const { commands } = await import("./commands");
   setExtensionCommands(active, new Set(commands.map((c) => c.id)));
   setClaudePluginDirs(active.flatMap((e) => (e.claudePlugin ? [join(e.dir, e.claudePlugin)] : [])));
+  await setClaudeActions(
+    active.flatMap((e) => e.claudeActions.map((a) => ({ ...a, extensionName: e.displayName }))),
+    Object.fromEntries(active.flatMap((e) => e.languages.flatMap((l) => l.extensions.map((x) => [x.replace(/^\./, "").toLowerCase(), l.id])))),
+  );
   void activateExtensions(active);
 }
 
@@ -166,6 +171,7 @@ export function contributions(e: ExtensionManifest): string {
   if (e.diagnostics.length) out.push("analyse des fichiers");
   if (e.contextProviders.length) out.push(`mentions ${e.contextProviders.map((p) => `@${p.name}`).join(", ")}`);
   count(e.agentChecks.length, "vérification du lot de Claude", "vérifications du lot de Claude");
+  count(e.claudeActions.length, "action Claude", "actions Claude");
   if (e.claudePlugin) out.push("plugin Claude Code");
   return out.join(", ") || "aucune contribution utilisable";
 }
@@ -227,6 +233,7 @@ export function chooseActivation(e: InstalledExtension) {
 /** À l'ouverture d'un autre projet : ses choix d'extensions s'appliquent. */
 export function reloadForWorkspace() {
   if (Object.keys(settings["extensions.projects"]).length) void loadExtensions();
+  else void refreshClaudeActionsRoot();
 }
 
 /** Extension en cours d'installation ou de désinstallation (identifiant), pour la vue. */

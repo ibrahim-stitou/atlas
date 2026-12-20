@@ -3,7 +3,9 @@
 import { type EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createEffect, createRoot, on } from "solid-js";
-import { explainPrompt, type LensCode, testsPrompt } from "./claudeLogic";
+import { type ClaudeAction, actionsFor, claudeActionsState } from "./claudeActions";
+import { codeOf, explainPrompt, type LensCode, testsPrompt } from "./claudeLogic";
+import { fillClaudePrompt } from "./extensionsLogic";
 import { extensionOf } from "./languages";
 import { documentSymbols } from "./lsp";
 import { relativeTo } from "./paths";
@@ -49,7 +51,7 @@ function decorations(state: EditorState, lenses: Lens[]): DecorationSet {
     if (line.from <= last) continue;
     last = line.from;
     const indent = /^\s*/.exec(line.text)![0].replace(/\t/g, " ".repeat(state.tabSize)).length;
-    builder.add(line.from, line.from, Decoration.widget({ widget: new LensWidget(l.name, indent), block: true, side: -1 }));
+    builder.add(line.from, line.from, Decoration.widget({ widget: new LensWidget(l.name, indent, actionsVersion), block: true, side: -1 }));
   }
   return builder.finish();
 }
@@ -58,12 +60,14 @@ class LensWidget extends WidgetType {
   constructor(
     readonly name: string,
     readonly indent: number,
+    /** Actions des extensions au moment du rendu : changées, le lens est redessiné. */
+    readonly version: number,
   ) {
     super();
   }
 
   eq(other: LensWidget) {
-    return other.name === this.name && other.indent === this.indent;
+    return other.name === this.name && other.indent === this.indent && other.version === this.version;
   }
 
   toDOM(view: EditorView) {
@@ -73,7 +77,7 @@ class LensWidget extends WidgetType {
     const line = view.contentDOM.querySelector(".cm-line");
     const pad = line ? parseFloat(getComputedStyle(line).paddingLeft) || 0 : 0;
     div.style.paddingLeft = `${pad + this.indent * view.defaultCharacterWidth}px`;
-    const action = (label: string, title: string, run: (c: LensCode) => string) => {
+    const action = (label: string, title: string, run: (c: LensCode) => string, send: boolean) => {
       const a = document.createElement("span");
       a.className = "cm-lens-action";
       a.textContent = label;
@@ -81,18 +85,28 @@ class LensWidget extends WidgetType {
       a.onmousedown = (e) => e.preventDefault();
       a.onclick = () => {
         const code = codeAt(view, view.posAtDOM(div));
-        if (code) askClaude(run(code), true);
+        if (code) askClaude(run(code), send);
       };
       return a;
     };
-    const sep = document.createElement("span");
-    sep.className = "cm-lens-sep";
-    sep.textContent = "·";
-    div.append(
-      action("Expliquer", `Claude explique ${this.name}`, explainPrompt),
-      sep,
-      action("Écrire les tests", `Claude écrit les tests de ${this.name}`, testsPrompt),
-    );
+    const found = actionsFor(view.state.facet(docPath) ?? "");
+    // Action d'une extension : message préparé dans le champ de saisie, relu avant envoi.
+    const fromExtension = (a: ClaudeAction) =>
+      action(a.title, `${a.title} (${a.extensionName}) : message préparé dans le panneau Claude`, (c) => fillClaudePrompt(a.prompt, c, found.language, codeOf(c)), false);
+    const items = [
+      found.explain ? fromExtension(found.explain) : action("Expliquer", `Claude explique ${this.name}`, explainPrompt, true),
+      found.tests ? fromExtension(found.tests) : action("Écrire les tests", `Claude écrit les tests de ${this.name}`, testsPrompt, true),
+      ...found.extra.map(fromExtension),
+    ];
+    items.forEach((item, i) => {
+      if (i) {
+        const sep = document.createElement("span");
+        sep.className = "cm-lens-sep";
+        sep.textContent = "·";
+        div.append(sep);
+      }
+      div.append(item);
+    });
     return div;
   }
 
@@ -164,6 +178,22 @@ editorHooks.extensions.push(
       },
     };
   }),
+);
+
+let actionsVersion = 0;
+
+// Actions des extensions changées : lens redessinés.
+createRoot(() =>
+  createEffect(
+    on(
+      claudeActionsState,
+      () => {
+        actionsVersion++;
+        eachView((v) => schedule(v, 0));
+      },
+      { defer: true },
+    ),
+  ),
 );
 
 // Réglage changé : lens affichés ou retirés dans tous les éditeurs.

@@ -240,6 +240,66 @@ export function checksPrompt(results: { title: string; findings: CheckFinding[] 
   return `Les vérifications des extensions signalent ces points dans tes modifications :\n${lines.join("\n")}\nCorrige-les, ou explique pourquoi ils n'en sont pas.`;
 }
 
+export type BuiltinClaudeAction = "explain" | "tests";
+
+export interface ClaudeActionContribution {
+  /** Libellé du code lens ; celui de l'action d'Atlas remplacée s'il manque. */
+  title: string;
+  /** Message pour Claude ; `{code}`, `{name}`, `{kind}`, `{file}`, `{lines}`, `{language}` y sont remplacés. */
+  prompt: string;
+  /** Langages visés (vide : tous). */
+  languages: string[];
+  /** Fichiers ou dossiers à la racine du projet qui signalent le framework (un suffit ; vide : tous les projets). */
+  workspaceContains: string[];
+  /** Action d'Atlas remplacée pour ces langages et projets. */
+  replaces?: BuiltinClaudeAction;
+}
+
+export const MAX_CLAUDE_ACTIONS = 10;
+const BUILTIN_TITLES: Record<BuiltinClaudeAction, string> = { explain: "Expliquer", tests: "Écrire les tests" };
+
+/** `contributes.claudeActions` : actions Claude du code lens, déclaratives (sans composant). */
+export function parseClaudeActions(raw: unknown): ClaudeActionContribution[] {
+  const out: ClaudeActionContribution[] = [];
+  for (const a of arr(raw)) {
+    const replaces = a?.replaces === "explain" || a?.replaces === "tests" ? (a.replaces as BuiltinClaudeAction) : undefined;
+    const title = (str(a?.title).trim() || (replaces ? BUILTIN_TITLES[replaces] : "")).slice(0, 40);
+    const prompt = str(a?.prompt).trim();
+    if (!title || !prompt || prompt.length > 4000) continue;
+    const workspaceContains = strings(a?.workspaceContains).filter((n) => n && !/[\\/*?[]/.test(n));
+    out.push({ title, prompt, languages: languageList(a?.languages), workspaceContains, ...(replaces ? { replaces } : {}) });
+    if (out.length >= MAX_CLAUDE_ACTIONS) break;
+  }
+  return out;
+}
+
+/** L'action vaut-elle pour ce langage et ce projet (noms à la racine) ? */
+export function claudeActionApplies(a: Pick<ClaudeActionContribution, "languages" | "workspaceContains">, language: string | undefined, rootNames: readonly string[]): boolean {
+  if (a.languages.length && !(language && a.languages.includes(language))) return false;
+  if (!a.workspaceContains.length) return true;
+  const names = new Set(rootNames.map((n) => n.toLowerCase()));
+  return a.workspaceContains.some((n) => names.has(n.toLowerCase()));
+}
+
+/** Message d'une action d'extension pour un symbole ; le code est ajouté à la fin sans `{code}`. */
+export function fillClaudePrompt(
+  prompt: string,
+  c: { rel: string; name: string; kind: string; startLine: number; endLine: number },
+  language: string | undefined,
+  code: string,
+): string {
+  const values: Record<string, string> = {
+    name: c.name,
+    kind: c.kind || "symbole",
+    file: c.rel,
+    lines: c.startLine === c.endLine ? `${c.startLine}` : `${c.startLine}-${c.endLine}`,
+    language: language ?? "",
+    code,
+  };
+  const filled = prompt.replace(/\{(name|kind|file|lines|language|code)\}/g, (_, k: string) => values[k]);
+  return prompt.includes("{code}") ? filled : `${filled}\n\n${code}`;
+}
+
 /** Applique des modifications (positions LSP, UTF-16) à un texte, de la fin vers le début. */
 export function applyTextEdits(text: string, edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string {
   const lines = text.split("\n");
@@ -291,6 +351,8 @@ export interface ExtensionManifest {
   contextProviders: ContextProviderContribution[];
   /** Vérifications du lot de modifications de Claude (`contributes.agentChecks`). */
   agentChecks: AgentCheckContribution[];
+  /** Actions Claude du code lens (`contributes.claudeActions`), sans composant. */
+  claudeActions: ClaudeActionContribution[];
   /** Plugin Claude Code du paquet (`contributes.claude.plugin`) : dossier relatif. */
   claudePlugin?: string;
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
@@ -425,6 +487,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const views = main ? parseViews(c.views) : [];
   const contextProviders = main ? parseContextProviders(c.contextProviders) : [];
   const agentChecks = main ? parseAgentChecks(c.agentChecks) : [];
+  const claudeActions = kind === "atlas" ? parseClaudeActions(c.claudeActions) : [];
   // Plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks) : droit `claude` implicite.
   const claudePlugin = kind === "atlas" ? safeRelative(c.claude?.plugin)?.replace(/\/+$/, "") || undefined : undefined;
   const asked = main || claudePlugin ? strings(m.permissions) : [];
@@ -461,6 +524,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     views,
     contextProviders,
     agentChecks,
+    claudeActions,
     claudePlugin,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],

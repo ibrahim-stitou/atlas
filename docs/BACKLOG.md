@@ -357,7 +357,7 @@ Promesse : « lancez plusieurs tâches, ne relisez que du code qui passe déjà 
 | ✅ P1 | M | Une extension peut fournir des **serveurs MCP**, des **compétences (skills)**, des **sous-agents** et des **commandes slash** pour Claude Code, installés et retirés avec elle (lot 1 : plugin Claude Code du paquet, `contributes.claude`, contenu montré avant l'accord, passé à chaque conversation par `--plugin-dir`, exemple `revue`) |
 | ✅ P1 | M | **Fournisseurs de contexte** : nouvelles mentions `@` (ex. `@jira`, `@db-schema`, `@logs`) alimentées par une extension (lot 2 : `contributes.contextProviders`, `@nom` ou `@nom:argument`, commande du composant, exemple `@marqueurs`) |
 | ✅ P1 | M | **Vérifications d'agents** : une extension ajoute des contrôles au lot de changements (section 19), ex. règles d'architecture, sécurité, licences (lot 3 : `contributes.agentChecks` sur le lot « Modifié par Claude » du panneau, en fin de réponse ou sur « Vérifier », constats cliquables, demande de correction préparée ; à brancher sur le lot de la section 19 quand il existera) |
-| P2 | M | Actions Claude au-dessus du code (*Expliquer*, *Écrire les tests*) personnalisables par extension, par langage ou par framework |
+| ✅ P2 | M | Actions Claude au-dessus du code (*Expliquer*, *Écrire les tests*) personnalisables par extension, par langage ou par framework (`contributes.claudeActions`, déclaratives : ajout ou remplacement par langage et par fichiers à la racine ; message préparé, relu avant envoi) |
 | P2 | S | Droits spécifiques aux outils Claude apportés par une extension (ce que l'agent peut appeler sans demander) |
 
 ### 20.5 Phase 4 : place de marché

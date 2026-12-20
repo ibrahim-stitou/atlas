@@ -71,6 +71,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `contributes.views` | Arbres fournis par le composant (`view-provider`), au format VS Code : `{ "explorer": [{ "id": "acme.todo", "name": "À faire" }] }`. Ils s'affichent dans « Vues des extensions » de la barre d'activité. |
 | `contributes.contextProviders` | Mentions `@` du panneau Claude remplies par le composant : `[{ "name": "jira", "description": "Tickets Jira", "argument": "clé du ticket", "command": "acme.jiraContext" }]`. Voir « Fournisseurs de contexte ». |
 | `contributes.agentChecks` | Vérifications du lot « Modifié par Claude » : `[{ "id": "acme.licences", "title": "En-têtes de licence", "command": "acme.checkLicences" }]`. Voir « Vérifications du lot de Claude ». |
+| `contributes.claudeActions` | Actions Claude du code lens, déclaratives : `[{ "title": "Revue", "prompt": "Relis {name}…", "languages": ["rust"], "workspaceContains": ["Cargo.toml"], "replaces": "tests" }]`. Voir « Actions Claude ». |
 | `contributes.claude` | Plugin Claude Code du paquet : `{ "plugin": "claude" }` (dossier au format des plugins de Claude Code). Voir « Plugin Claude Code ». Demande le droit `claude`, ajouté d'office. |
 | `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`, `claude`. Accordés par l'utilisateur avant le premier chargement, dans un dialogue qui détaille ce que l'extension demande. |
 
@@ -208,11 +209,32 @@ panneau) : règles d'architecture, sécurité, licences, marqueurs oubliés…
 
 Exemple : « Marqueurs laissés » de [`examples/extensions/hello`](../examples/extensions/hello).
 
+### Actions Claude (`contributes.claudeActions`)
+
+Au-dessus des fonctions, méthodes et classes, le code lens propose « Expliquer · Écrire les tests ».
+Une extension, même sans code, y ajoute ses actions ou remplace celles d'Atlas pour un langage ou un
+framework : tests Vitest, JUnit ou pytest selon le projet, revue de sécurité, documentation…
+
+- **`prompt`** : le message pour Claude (4 000 caractères au plus). `{name}`, `{kind}` (fonction,
+  méthode…), `{file}`, `{lines}`, `{language}` et `{code}` (le code du symbole, avec son chemin) y sont
+  remplacés ; sans `{code}`, le code est ajouté à la fin.
+- **`languages`** : identifiants de langage visés (`typescript`, `rust`…), tous s'il manque.
+- **`workspaceContains`** : noms de fichiers ou de dossiers à la racine du projet qui signalent le
+  framework (`vitest.config.ts`, `pom.xml`) ; un seul suffit, tous les projets s'il manque.
+- **`replaces`** : `explain` ou `tests` remplace l'action d'Atlas là où l'action s'applique (`title`
+  reprend alors son libellé s'il manque). Sinon l'action s'ajoute, trois au plus par ligne.
+- **Envoi** : le message vient d'un tiers, il est donc préparé dans le champ de saisie du panneau
+  Claude, à relire avant envoi ; seules les actions d'Atlas partent directement.
+
+Exemple : [`examples/extensions/revue`](../examples/extensions/revue) (« Revue », et des tests Vitest
+dans les projets qui ont un `vitest.config.*`).
+
 ## Code
 
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src/lib/claudeActions.ts` | Actions Claude des extensions : registre, langage et framework du fichier, code lens |
 | `apps/desktop/src/lib/agentChecks.ts` | Vérifications des extensions sur le lot de Claude : registre, passage, résultats |
 | `apps/desktop/src/lib/contextProviders.ts` | Fournisseurs de contexte des extensions : registre, appel du composant, délai |
 | `apps/desktop/src-tauri/src/claude_plugin.rs` | Plugins Claude Code des extensions : contenu (commandes, agents, compétences, MCP, hooks), dossiers vérifiés avant `--plugin-dir` |

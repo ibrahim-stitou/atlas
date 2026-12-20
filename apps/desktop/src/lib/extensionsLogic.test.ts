@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, checksPrompt, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -645,5 +645,40 @@ describe("vérifications du lot de modifications de Claude", () => {
     ).toBe(
       "Les vérifications des extensions signalent ces points dans tes modifications :\n- src/a.ts:1 [Licences, erreur] Licence absente\n- b.md [Marqueurs, info] TODO\nCorrige-les, ou explique pourquoi ils n'en sont pas.",
     );
+  });
+});
+
+describe("actions Claude des extensions", () => {
+  it("lit contributes.claudeActions", () => {
+    expect(
+      parseClaudeActions([
+        { title: "Revue sécurité", prompt: "Relis {name}", languages: ["rust", "pas un langage !"] },
+        { replaces: "tests", prompt: "Tests Vitest de {name}", languages: ["typescript"], workspaceContains: ["vitest.config.ts", "src/*.ts"] },
+        { title: "Sans message" },
+        { replaces: "autre", prompt: "x" },
+      ]),
+    ).toEqual([
+      { title: "Revue sécurité", prompt: "Relis {name}", languages: ["rust"], workspaceContains: [] },
+      { title: "Écrire les tests", prompt: "Tests Vitest de {name}", languages: ["typescript"], workspaceContains: ["vitest.config.ts"], replaces: "tests" },
+    ]);
+    // Déclaratives : pas besoin de composant ; pas pour les paquets VS Code.
+    expect(parseManifest("a.b", "atlas", { contributes: { claudeActions: [{ title: "T", prompt: "p" }] } }).claudeActions).toHaveLength(1);
+    expect(parseManifest("a.b", "vsix", { contributes: { claudeActions: [{ title: "T", prompt: "p" }] } }).claudeActions).toEqual([]);
+  });
+
+  it("filtre par langage et par framework", () => {
+    const a = { languages: ["typescript"], workspaceContains: ["vitest.config.ts"] };
+    expect(claudeActionApplies(a, "typescript", ["package.json", "Vitest.config.ts"])).toBe(true);
+    expect(claudeActionApplies(a, "typescript", ["package.json"])).toBe(false);
+    expect(claudeActionApplies(a, "rust", ["vitest.config.ts"])).toBe(false);
+    expect(claudeActionApplies({ languages: [], workspaceContains: [] }, undefined, [])).toBe(true);
+  });
+
+  it("remplit le message", () => {
+    const c = { rel: "src/a.ts", name: "somme", kind: "fonction", startLine: 3, endLine: 5 };
+    expect(fillClaudePrompt("Relis la {kind} {name} ({file}:{lines}, {language}) :\n{code}\nFin.", c, "typescript", "CODE")).toBe(
+      "Relis la fonction somme (src/a.ts:3-5, typescript) :\nCODE\nFin.",
+    );
+    expect(fillClaudePrompt("Relis {name} {inconnu}", { ...c, endLine: 3 }, undefined, "CODE")).toBe("Relis somme {inconnu}\n\nCODE");
   });
 });

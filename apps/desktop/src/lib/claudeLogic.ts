@@ -99,7 +99,7 @@ function symbolLabel(c: LensCode, of = false): string {
   return `${of ? "de la" : "la"} ${c.kind} ${name}`;
 }
 
-const codeOf = (c: LensCode) => selectionPrompt(c.rel, c.startLine, c.endLine, c.lang, c.text).trimEnd();
+export const codeOf = (c: LensCode) => selectionPrompt(c.rel, c.startLine, c.endLine, c.lang, c.text).trimEnd();
 
 /** « Expliquer ce code » (code lens) : envoyé tel quel. */
 export function explainPrompt(c: LensCode): string {
