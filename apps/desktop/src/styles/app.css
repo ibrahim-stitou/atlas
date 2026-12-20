@@ -1178,3 +1178,22 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .ext-install:hover:not(:disabled) { filter: brightness(1.1); }
 .ext-install:disabled { cursor: default; opacity: 0.5; }
 .ext-more { display: block; margin: 6px auto 10px; }
+
+/* Fiche d'une extension du catalogue */
+.ext-item.clickable { cursor: pointer; }
+.ext-detail { padding: 8px 12px 16px; overflow-y: auto; min-height: 0; flex: 1; }
+.ext-back { background: none; border: none; color: var(--fg); opacity: 0.8; padding: 2px 0; cursor: pointer; }
+.ext-back:hover { color: var(--fg-strong); opacity: 1; }
+.ext-detail-name { font-size: 15px; margin: 8px 0 2px; color: var(--fg-strong); }
+.ext-detail-meta, .ext-detail-note { opacity: 0.75; font-size: 12px; }
+.ext-detail-description { margin: 8px 0; }
+.ext-detail-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ext-detail-link { font-size: 12px; }
+.ext-detail-list { margin: 4px 0 8px; padding-left: 18px; font-size: 12px; }
+.ext-detail-text { font-size: 12px; margin: 4px 0 8px; }
+.ext-detail-shot { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; margin: 4px 0; }
+.ext-detail-readme { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; font-size: 13px; }
+.markdown-preview.ext-detail-readme { padding: 8px 0 0; }
+.ext-detail-readme h1 { font-size: 16px; }
+.ext-detail-readme h2 { font-size: 14px; }
+.ext-detail-readme h3 { font-size: 13px; }

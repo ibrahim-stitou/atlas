@@ -245,6 +245,71 @@ fn read_index(root: &Path, cached: bool) -> Result<(serde_json::Value, bool), St
     }
 }
 
+/// Adresse de la fiche détaillée de `id`, à côté de l'index (`details/<id>.json`).
+pub fn details_source(index: &str, id: &str) -> Result<String, String> {
+    let ok = id.split_once('.').is_some_and(|(p, n)| {
+        let part =
+            |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        part(p) && part(n)
+    });
+    if !ok {
+        return Err(format!("identifiant invalide : {id}"));
+    }
+    let id = id.to_lowercase();
+    let base = index
+        .rsplit_once(['/', '\\'])
+        .map(|(dir, _)| dir)
+        .unwrap_or(".");
+    Ok(format!("{base}/details/{id}.json"))
+}
+
+/// Fiche détaillée de `id` (README, droits, contributions, captures), JSON brut.
+#[tauri::command]
+pub async fn extension_index_details(id: String) -> CmdResult<String> {
+    blocking(move || {
+        let src = index_source();
+        let local = !src.contains("://");
+        let bytes = fetch(&details_source(&src, &id)?, MAX_INDEX, local, 30)?;
+        let value: serde_json::Value =
+            serde_json::from_slice(&bytes).map_err(|e| format!("fiche illisible : {e}"))?;
+        Ok(value.to_string())
+    })
+    .await?
+}
+
+/// Type d'image reconnu à ses premiers octets (PNG, JPEG, WebP, GIF).
+pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("image/gif")
+    } else {
+        None
+    }
+}
+
+/// Capture d'écran d'une fiche, en `data:` (le panneau n'affiche pas d'image distante).
+#[tauri::command]
+pub async fn extension_index_image(url: String) -> CmdResult<String> {
+    use base64::Engine;
+    blocking(move || {
+        if !is_https(&url) {
+            return Err(format!("adresse refusée (HTTPS seulement) : {url}"));
+        }
+        let bytes = fetch(&url, 3 * 1024 * 1024, false, 30)?;
+        let mime = image_type(&bytes).ok_or("ce fichier n'est pas une image reconnue")?;
+        Ok(format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(&bytes)
+        ))
+    })
+    .await?
+}
+
 /// L'index des extensions, JSON brut.
 #[tauri::command]
 pub async fn extension_index() -> CmdResult<String> {
@@ -387,6 +452,26 @@ mod tests {
         assert!(e.contains("SHA-256"));
         assert!(check_package(&bytes, "acme.autre", "0.4.0", &sha).is_err());
         assert!(check_package(&bytes, "acme.hello", "0.5.0", &sha).is_err());
+    }
+
+    #[test]
+    fn fiche_et_images() {
+        assert_eq!(
+            details_source("https://h/r/main/index.json", "Acme.Hello").unwrap(),
+            "https://h/r/main/details/acme.hello.json"
+        );
+        assert_eq!(
+            details_source("C:\\x\\index.json", "a.b").unwrap(),
+            "C:\\x/details/a.b.json"
+        );
+        for bad in ["../x", "a.b/../c", "a", "a.b.c", "a./b"] {
+            assert!(
+                details_source("https://h/index.json", bad).is_err(),
+                "{bad}"
+            );
+        }
+        assert_eq!(image_type(b"\x89PNG\r\n\x1a\nxxxx"), Some("image/png"));
+        assert_eq!(image_type(b"<svg onload=x>"), None);
     }
 
     #[test]

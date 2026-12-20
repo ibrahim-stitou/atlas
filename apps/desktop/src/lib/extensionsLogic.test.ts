@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -758,5 +758,13 @@ describe("liste de blocage de l'index", () => {
     expect(blockReason(list, "acme.old", "1.0.1")).toBeUndefined();
     expect(blockReason(list, "acme.autre", "1.0.0")).toBeUndefined();
     expect(parseBlocklist(null)).toEqual([]);
+  });
+});
+
+describe("fiche détaillée du catalogue", () => {
+  it("garde les droits connus, ajoute celui du plugin Claude, filtre les captures", () => {
+    const d = parseIndexDetails({ readme: "# R", permissions: ["workspace:read", "root:all", 3], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png", "http://x/b.png", "javascript:x"] });
+    expect(d).toEqual({ readme: "# R", permissions: ["workspace:read", "claude"], contributes: ["claude", "themes"], main: true, license: "MIT", screenshots: ["https://x/a.png"] });
+    expect(parseIndexDetails(null)).toMatchObject({ readme: "", permissions: [], main: false });
   });
 });

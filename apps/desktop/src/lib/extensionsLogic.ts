@@ -1142,6 +1142,32 @@ export function parseExtensionIndex(raw: unknown): IndexExtension[] {
   return out;
 }
 
+/** Fiche détaillée d'une extension du catalogue (`details/<id>.json` de l'index). */
+export interface IndexDetails {
+  readme: string;
+  /** Droits demandés par la version la plus récente, connus d'Atlas. */
+  permissions: string[];
+  contributes: string[];
+  main: boolean;
+  license: string;
+  screenshots: string[];
+}
+
+export function parseIndexDetails(raw: unknown): IndexDetails {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const contributes = strings(r.contributes).slice(0, 40);
+  const permissions = strings(r.permissions).filter((p) => PERMISSION.test(p));
+  if (contributes.includes("claude") && !permissions.includes("claude")) permissions.push("claude");
+  return {
+    readme: str(r.readme).slice(0, 50000),
+    permissions,
+    contributes,
+    main: r.main === true,
+    license: str(r.license).slice(0, 60),
+    screenshots: strings(r.screenshots).filter((u) => /^https:\/\/\S+$/.test(u)).slice(0, 5),
+  };
+}
+
 /** Extension (ou versions) retirée de l'index. */
 export interface BlockedExtension {
   id: string;

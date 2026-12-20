@@ -22,6 +22,10 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   l'index, si sa **signature** ne vient pas de la clé de l'éditeur, ou si son manifeste n'annonce pas
   l'identifiant et la version attendus. Les droits sont ensuite demandés comme pour un paquet installé
   à la main.
+- **Fiche** : un clic sur une extension du catalogue ouvre sa fiche : droits demandés, contributions,
+  captures d'écran, versions avec leur compatibilité, README, et le bouton d'installation ou de mise à
+  jour. Les liens du README sont copiés au clic plutôt qu'ouverts ; ses images sont retirées, les
+  captures (HTTPS, 3 Mo au plus, PNG, JPEG, WebP ou GIF) passent par Atlas.
 - **Signature des paquets** : chaque éditeur publie sa clé publique minisign dans l'index
   (`publishers/<éditeur>.json`) et signe chaque paquet. Atlas retient la clé vue à la première
   installation : si l'index en annonce une autre ensuite, il refuse le paquet (la clé est oubliée
@@ -269,6 +273,7 @@ dans les projets qui ont un `vitest.config.*`).
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src/components/ExtensionDetail.tsx` | Fiche d'une extension du catalogue |
 | `apps/desktop/src-tauri/src/ext_index.rs` | Index Git des extensions : lecture, téléchargement, somme SHA-256 et manifeste vérifiés |
 | `apps/desktop/src/lib/claudeTools.ts` | Outils MCP des plugins d'extensions accordés sans demande |
 | `apps/desktop/src/lib/claudeActions.ts` | Actions Claude des extensions : registre, langage et framework du fichier, code lens |

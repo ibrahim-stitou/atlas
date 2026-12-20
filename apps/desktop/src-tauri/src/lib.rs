@@ -187,6 +187,8 @@ pub fn run() {
             extensions::extension_install_open_vsx,
             ext_index::extension_index,
             ext_index::extension_install_index,
+            ext_index::extension_index_details,
+            ext_index::extension_index_image,
             extensions::extension_open_vsx_search,
             ext_host::extension_run_command,
             ext_host::extension_activate,

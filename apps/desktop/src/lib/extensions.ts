@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -372,6 +372,30 @@ export function loadExtensionIndex(force = false): Promise<void> {
     })();
   }
   return indexLoaded;
+}
+
+const detailsCache = new Map<string, Promise<IndexDetails>>();
+const imageCache = new Map<string, Promise<string | null>>();
+
+/** Fiche détaillée de `id` dans le catalogue (lue une fois par session). */
+export function indexDetails(id: string): Promise<IndexDetails> {
+  let p = detailsCache.get(id);
+  if (!p) {
+    p = invoke<string>("extension_index_details", { id }).then((text) => parseIndexDetails(JSON.parse(text)));
+    p.catch(() => detailsCache.delete(id));
+    detailsCache.set(id, p);
+  }
+  return p;
+}
+
+/** Capture d'écran d'une fiche, en `data:` ; null si elle est illisible. */
+export function indexImage(url: string): Promise<string | null> {
+  let p = imageCache.get(url);
+  if (!p) {
+    p = invoke<string>("extension_index_image", { url }).catch(() => null);
+    imageCache.set(url, p);
+  }
+  return p;
 }
 
 /** Mises à jour de l'index pour les extensions installées. */

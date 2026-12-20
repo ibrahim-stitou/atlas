@@ -22,7 +22,8 @@ import {
   chooseActivation,
   uninstallExtension,
 } from "../lib/extensions";
-import { latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
+import { type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
+import { ExtensionDetail } from "./ExtensionDetail";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
@@ -142,9 +143,9 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
 }
 
 /** Extension d'Open VSX, recommandée ou trouvée par la recherche, avec son bouton d'installation. */
-function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean; note?: string; label?: string; installTitle?: string; onInstall?: () => void }) {
+function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean; note?: string; label?: string; installTitle?: string; onInstall?: () => void; onOpen?: () => void }) {
   return (
-    <li class="ext-item" title={[`${props.name} (${props.id})`, props.description].filter(Boolean).join("\n")}>
+    <li class="ext-item" classList={{ clickable: !!props.onOpen }} onClick={(e) => props.onOpen && !(e.target as HTMLElement).closest("button") && props.onOpen()} title={[`${props.name} (${props.id})`, props.description].filter(Boolean).join("\n")}>
       <div class="ext-icon">
         <Puzzle size={20} stroke-width={1.5} />
       </div>
@@ -177,6 +178,8 @@ const compact = () => new Intl.NumberFormat(settings["workbench.language"], { no
 
 export function ExtensionsView() {
   const [filter, setFilter] = createSignal("");
+  // Fiche ouverte depuis le catalogue ou les mises à jour.
+  const [selected, setSelected] = createSignal<IndexExtension | null>(null);
   const visible = () => sidebarVisible() && sidebarView() === "extensions";
   createEffect(
     on([visible, workspace], ([v, root]) => {
@@ -245,6 +248,8 @@ export function ExtensionsView() {
           </button>
         </div>
       </div>
+      <Show when={selected()}>{(e) => <ExtensionDetail entry={e()} onBack={() => setSelected(null)} />}</Show>
+      <Show when={!selected()}>
       <input class="outline-filter" placeholder={tx("Filtrer, ou chercher sur Open VSX")} value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
 
       <Show when={missing().length}>
@@ -281,6 +286,7 @@ export function ExtensionsView() {
                 label={tx("Mettre à jour")}
                 installTitle={tx("Télécharger {version} depuis le catalogue Atlas (somme SHA-256 vérifiée)", { version: u.version })}
                 onInstall={() => void installFromIndex(u.ext.id, u.version)}
+                onOpen={() => setSelected(u.entry)}
               />
             )}
           </For>
@@ -325,6 +331,7 @@ export function ExtensionsView() {
                   note={tx("demande Atlas {version}", { version: e.versions[0].engine ?? "?" })}
                   installTitle={tx("Installer depuis le catalogue Atlas (somme SHA-256 vérifiée)")}
                   onInstall={() => void installFromIndex(e.id, latest()!.version)}
+                  onOpen={() => setSelected(e)}
                 />
               );
             }}
@@ -363,6 +370,7 @@ export function ExtensionsView() {
             {tx("Plus de résultats")}
           </button>
         </Show>
+      </Show>
       </Show>
     </div>
   );
