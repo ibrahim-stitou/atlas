@@ -1,7 +1,7 @@
 // État de la mise en page : panneaux visibles, vue latérale, palette.
 import { createSignal } from "solid-js";
 
-export type SidebarView = "explorer" | "search" | "git" | "debug" | "outline" | "refs" | "tests" | "extensions";
+export type SidebarView = "explorer" | "search" | "git" | "debug" | "outline" | "refs" | "tests" | "extensions" | "extViews";
 
 export const [sidebarView, setSidebarView] = createSignal<SidebarView>("explorer");
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);
@@ -9,7 +9,7 @@ export const [claudeVisible, setClaudeVisible] = createSignal(true);
 /** Panneau du bas (terminal, problèmes, sortie, console de débogage) visible. */
 export const [terminalVisible, setTerminalVisible] = createSignal(false);
 
-export type PanelTab = "terminal" | "problems" | "output" | "debug" | "todo" | "ports";
+export type PanelTab = "terminal" | "problems" | "output" | "debug" | "todo" | "ports" | "extPanel";
 /** Onglet du panneau du bas ; Ctrl+J rouvre le dernier affiché. */
 export const [panelTab, setPanelTab] = createSignal<PanelTab>("terminal");
 
@@ -49,8 +49,12 @@ export interface PickRequest {
 export const [pick, setPick] = createSignal<PickRequest | null>(null);
 
 export function openPick(request: PickRequest) {
+  const previous = pick();
   setPick(request);
+  // Palette déjà ouverte : la saisie repart de zéro, et la liste remplacée est annulée.
+  setPalette(null);
   setPalette("");
+  if (previous && previous !== request) previous.onCancel?.();
 }
 
 /** Écran Paramètres ouvert (par-dessus l'éditeur), avec la catégorie ou la recherche voulue. */

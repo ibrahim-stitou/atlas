@@ -2,8 +2,8 @@
   "publisher": "acme",
   "name": "hello",
   "displayName": "Bonjour (exemple WebAssembly)",
-  "version": "0.3.0",
-  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, et limites de l'hôte.",
+  "version": "0.4.0",
+  "description": "Extension d'exemple avec code : commandes, analyse des fichiers, paramètre, limites de l'hôte, et toute l'API 0.1.1 (questions, décorations, terminal, fonctions de langage, vue en arbre, panneau).",
   "engines": {
     "atlas": ">=0.5.0"
   },
@@ -31,6 +31,34 @@
         "title": "Bonjour : compteur dans le coffre (secret)"
       },
       {
+        "command": "hello.ask",
+        "title": "Bonjour : questions (choix, saisie, confirmation)"
+      },
+      {
+        "command": "hello.decorate",
+        "title": "Bonjour : surligner les marqueurs"
+      },
+      {
+        "command": "hello.find",
+        "title": "Bonjour : compter les fichiers Markdown"
+      },
+      {
+        "command": "hello.terminal",
+        "title": "Bonjour : git status dans un terminal"
+      },
+      {
+        "command": "hello.task",
+        "title": "Bonjour : lancer une tâche du projet"
+      },
+      {
+        "command": "hello.panel",
+        "title": "Bonjour : ouvrir le panneau"
+      },
+      {
+        "command": "hello.openMarker",
+        "title": "Bonjour : ouvrir un marqueur (vue Marqueurs)"
+      },
+      {
         "command": "hello.loop",
         "title": "Bonjour : boucle sans fin (interrompue après 5 s)"
       },
@@ -43,6 +71,32 @@
       "markdown",
       "plaintext"
     ],
+    "languageFeatures": {
+      "completion": [
+        "markdown",
+        "plaintext"
+      ],
+      "hover": [
+        "markdown",
+        "plaintext"
+      ],
+      "codeActions": [
+        "markdown",
+        "plaintext"
+      ],
+      "formatting": [
+        "markdown",
+        "plaintext"
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "hello.markers",
+          "name": "Marqueurs"
+        }
+      ]
+    },
     "configuration": {
       "title": "Bonjour",
       "properties": {
@@ -59,7 +113,8 @@
     "workspace:write",
     "process:git",
     "net:api.github.com",
-    "secrets"
+    "secrets",
+    "terminal"
   ],
   "activationEvents": [
     "onLanguage:markdown",

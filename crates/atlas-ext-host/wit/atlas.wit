@@ -3,7 +3,10 @@
 // (fichiers, fichier affiché, sélection), `workspace:write` pour modifier. Les chemins sont relatifs à
 // la racine du projet et ne peuvent pas en sortir. Réseau, programmes et secrets ont leurs propres
 // droits ; chaque accès, accordé ou refusé, est noté dans le journal des accès d'Atlas.
-package atlas:api@0.1.0;
+//
+// Versions : 0.1.1 ajoute des fonctions (fenêtre, éditeur, terminal, vues) et des exports facultatifs
+// (`language-provider`, `view-provider`) ; une extension compilée pour 0.1.0 marche sans changement.
+package atlas:api@0.1.1;
 
 interface types {
   enum level { info, warning, error }
@@ -17,13 +20,99 @@ interface types {
     severity: level,
     message: string,
   }
+
+  /// Position dans un fichier : ligne et colonne depuis 0, colonnes en unités UTF-16 (comme LSP).
+  record position {
+    line: u32,
+    character: u32,
+  }
+
+  record range {
+    start: position,
+    end: position,
+  }
+
+  record text-edit {
+    range: range,
+    new-text: string,
+  }
+
+  /// Fichier ouvert dans l'éditeur, avec ses modifications non enregistrées.
+  record document {
+    /// Relatif au projet.
+    path: string,
+    /// Identifiant de langage (`markdown`, `rust`, `typescript`…).
+    language: string,
+    text: string,
+  }
+
+  record pick-item {
+    id: string,
+    label: string,
+    detail: option<string>,
+  }
+
+  enum decoration-style {
+    /// Fond coloré.
+    highlight,
+    /// Souligné ondulé.
+    underline,
+    /// Texte estompé.
+    faded,
+  }
+
+  record decoration {
+    range: range,
+    style: decoration-style,
+    /// Info-bulle au survol.
+    hover: option<string>,
+    /// Texte gris ajouté après la plage (indication en ligne).
+    after: option<string>,
+  }
+
+  enum completion-kind { text, keyword, function, variable, class, property, constant, snippet }
+
+  record completion-item {
+    label: string,
+    kind: completion-kind,
+    detail: option<string>,
+    /// Texte inséré (par défaut `label`) ; il remplace le mot devant le curseur.
+    insert-text: option<string>,
+  }
+
+  record code-action {
+    title: string,
+    /// Modifications du document, appliquées dans l'éditeur (non enregistrées).
+    edits: list<text-edit>,
+    /// Commande de l'extension lancée ensuite (`contributes.commands`).
+    command: option<string>,
+  }
+
+  record tree-item {
+    id: string,
+    label: string,
+    description: option<string>,
+    tooltip: option<string>,
+    /// A des enfants (demandés à l'ouverture).
+    expandable: bool,
+    /// Commande de l'extension lancée au clic, avec l'identifiant de l'élément en argument.
+    command: option<string>,
+  }
 }
 
 interface window {
-  use types.{level};
+  use types.{level, pick-item};
 
   /// Notification dans Atlas.
   show-message: func(level: level, message: string);
+  /// Notification avec des boutons ; renvoie le bouton choisi (aucun si elle est fermée).
+  ask: func(level: level, message: string, choices: list<string>) -> option<string>;
+  /// Choix dans la palette ; renvoie l'`id` choisi.
+  quick-pick: func(placeholder: string, items: list<pick-item>) -> option<string>;
+  /// Saisie d'un texte (valeur initiale `value`).
+  input-box: func(prompt: string, value: string) -> option<string>;
+  /// Texte de l'extension dans la barre d'état (aucun : retiré).
+  set-status: func(text: option<string>, tooltip: option<string>);
 }
 
 interface editor {
@@ -33,6 +122,18 @@ interface editor {
   selection: func() -> result<option<string>, string>;
   /// Remplace la sélection (insère au curseur sans sélection). Droit `workspace:write`.
   replace-selection: func(text: string) -> result<_, string>;
+
+  use types.{document, text-edit, decoration};
+  /// Fichier affiché, texte compris (modifications non enregistrées). Droit `workspace:read`.
+  active-document: func() -> result<option<document>, string>;
+  /// Modifie un fichier du projet dans l'éditeur (ouvert au besoin, non enregistré). Droit
+  /// `workspace:write`.
+  apply-edits: func(path: string, edits: list<text-edit>) -> result<_, string>;
+  /// Décorations de l'extension sur un fichier du projet, sous la clé `key` (remplace les
+  /// précédentes de même clé ; liste vide : retirées).
+  set-decorations: func(path: string, key: string, decorations: list<decoration>) -> result<_, string>;
+  /// Ouvre un fichier du projet, à la ligne `line` (depuis 0).
+  open-file: func(path: string, line: option<u32>) -> result<_, string>;
 }
 
 interface workspace {
@@ -40,6 +141,42 @@ interface workspace {
   read-file: func(path: string) -> result<string, string>;
   /// Droit `workspace:write`. Crée les dossiers manquants.
   write-file: func(path: string, text: string) -> result<_, string>;
+  /// Fichiers du projet dont le chemin relatif correspond au motif (`*`, `**`, `?`), `max` au plus
+  /// (1 000 au plus) ; `.git`, `node_modules` et `target` sont ignorés. Droit `workspace:read`.
+  find-files: func(pattern: string, max: u32) -> result<list<string>, string>;
+}
+
+/// Droit `terminal` : commandes lancées dans un terminal d'Atlas, visibles par l'utilisateur.
+interface terminal {
+  /// Ouvre un terminal nommé `name` dans `cwd` (relatif au projet ; racine par défaut) et y lance
+  /// `command-line` dans le shell par défaut.
+  run: func(name: string, command-line: string, cwd: option<string>) -> result<_, string>;
+
+  /// Tâche du projet, telle que la liste « Exécuter une tâche » d'Atlas la montre.
+  record task-info {
+    label: string,
+    /// Origine : npm, composer, cargo, artisan, .vscode/tasks.json, docker compose…
+    source: string,
+    /// build, test ou run.
+    group: option<string>,
+  }
+
+  /// Tâches détectées dans le projet (scripts, tasks.json, outils de construction).
+  tasks: func() -> result<list<task-info>, string>;
+  /// Lance la tâche `label` dans un terminal d'Atlas, sans attendre sa fin.
+  run-task: func(label: string) -> result<_, string>;
+}
+
+/// Vues de l'extension : arbres (`contributes.views`) et panneaux web isolés.
+interface views {
+  /// Redemande les éléments de l'arbre `view` (`children` de `view-provider`).
+  refresh: func(view: string);
+  /// Affiche (ou remplace) le panneau `id` : page HTML isolée (sans accès à Atlas ni au réseau),
+  /// qui envoie des messages par `atlas.postMessage(texte)` et les reçoit par l'événement
+  /// `message` de `window` (champ `data`).
+  show-panel: func(id: string, title: string, html: string) -> result<_, string>;
+  /// Envoie un message au panneau `id` s'il est ouvert.
+  post-message: func(id: string, message: string) -> result<_, string>;
 }
 
 interface net {
@@ -86,6 +223,28 @@ interface settings {
   get: func(key: string) -> option<string>;
 }
 
+/// Fonctions de langage facultatives (`contributes.languageFeatures`). Une extension qui
+/// l'exporte implémente les quatre ; une réponse vide laisse la place aux autres sources.
+interface language-provider {
+  use types.{document, position, range, completion-item, code-action, text-edit};
+
+  complete: func(document: document, at: position) -> list<completion-item>;
+  /// Markdown.
+  hover: func(document: document, at: position) -> option<string>;
+  code-actions: func(document: document, range: range) -> list<code-action>;
+  format: func(document: document) -> list<text-edit>;
+}
+
+/// Vues facultatives : arbres déclarés dans `contributes.views`, messages des panneaux.
+interface view-provider {
+  use types.{tree-item};
+
+  /// Éléments de l'arbre `view` sous `parent` (racine : aucun).
+  children: func(view: string, parent: option<string>) -> list<tree-item>;
+  /// Message envoyé par le panneau `panel` (`atlas.postMessage`).
+  panel-message: func(panel: string, message: string);
+}
+
 world extension {
   use types.{diagnostic};
   import window;
@@ -95,6 +254,8 @@ world extension {
   import net;
   import process;
   import secrets;
+  import terminal;
+  import views;
 
   /// Appelé une fois, au premier usage de l'extension.
   export activate: func() -> result<_, string>;
@@ -104,4 +265,23 @@ world extension {
 
   /// Problèmes d'un fichier (`contributes.diagnostics`), à l'ouverture et à l'enregistrement.
   export diagnose: func(path: string, text: string) -> list<diagnostic>;
+}
+
+/// Extension qui fournit aussi des fonctions de langage.
+world extension-language {
+  include extension;
+  export language-provider;
+}
+
+/// Extension qui fournit aussi des vues.
+world extension-views {
+  include extension;
+  export view-provider;
+}
+
+/// Les deux. L'hôte d'Atlas charge n'importe lequel de ces mondes.
+world extension-full {
+  include extension;
+  export language-provider;
+  export view-provider;
 }

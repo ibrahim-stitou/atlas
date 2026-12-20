@@ -78,6 +78,70 @@ export interface CommandContribution {
 /** Quand charger le composant d'une extension (ses commandes le chargent toujours). */
 export type ActivationEvent = { kind: "startup" } | { kind: "language"; id: string } | { kind: "workspaceContains"; name: string };
 
+/** Langages (`*` : tous) pour lesquels le composant fournit chaque fonction (`language-provider`). */
+export interface LanguageFeatures {
+  completion: string[];
+  hover: string[];
+  codeActions: string[];
+  formatting: string[];
+}
+
+export type LanguageFeature = keyof LanguageFeatures;
+
+/** Vue en arbre d'une extension, affichée dans la barre latérale « Vues des extensions ». */
+export interface ViewContribution {
+  id: string;
+  name: string;
+  /** Groupe déclaré par l'extension (`explorer`…), pour l'ordre d'affichage. */
+  container: string;
+}
+
+const LANGUAGE_ID = /^(\*|[\w.+#-]+)$/;
+const languageList = (v: unknown) => [...new Set(strings(v).filter((l) => LANGUAGE_ID.test(l)))];
+
+/** `contributes.languageFeatures` : `{ completion: ["markdown"], hover: ["*"], … }`. */
+export function parseLanguageFeatures(raw: any): LanguageFeatures {
+  return {
+    completion: languageList(raw?.completion),
+    hover: languageList(raw?.hover),
+    codeActions: languageList(raw?.codeActions),
+    formatting: languageList(raw?.formatting),
+  };
+}
+
+/** `contributes.views` : `{ explorer: [{ id, name }] }` ; identifiants uniques. */
+export function parseViews(raw: unknown): ViewContribution[] {
+  const out: ViewContribution[] = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [container, list] of Object.entries(raw as Record<string, unknown>)) {
+    for (const v of arr(list)) {
+      const id = str(v?.id);
+      const name = str(v?.name);
+      if (/^[A-Za-z][\w-]*(\.[\w-]+)+$/.test(id) && name && !out.some((o) => o.id === id)) out.push({ id, name, container });
+    }
+  }
+  return out;
+}
+
+/** Applique des modifications (positions LSP, UTF-16) à un texte, de la fin vers le début. */
+export function applyTextEdits(text: string, edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string {
+  const lines = text.split("\n");
+  const offset = (p: { line: number; character: number }) => {
+    if (p.line >= lines.length) return text.length;
+    let at = 0;
+    for (let i = 0; i < p.line; i++) at += lines[i].length + 1;
+    return at + Math.min(p.character, lines[p.line].length);
+  };
+  const ordered = edits.map((e) => ({ from: offset(e.range.start), to: offset(e.range.end), text: e.newText })).sort((a, b) => b.from - a.from);
+  let out = text;
+  for (const e of ordered) out = out.slice(0, e.from) + e.text + out.slice(Math.max(e.from, e.to));
+  return out;
+}
+
+/** Le composant fournit-il `feature` pour `language` ? */
+export const providesFeature = (m: Pick<ExtensionManifest, "languageFeatures">, feature: LanguageFeature, language: string) =>
+  m.languageFeatures[feature].some((l) => l === "*" || l === language);
+
 export interface ExtensionManifest {
   id: string;
   kind: PackageKind;
@@ -102,6 +166,10 @@ export interface ExtensionManifest {
   activationEvents: ActivationEvent[];
   /** Langages dont le composant relève les problèmes (`contributes.diagnostics`, `*` : tous). */
   diagnostics: string[];
+  /** Fonctions de langage du composant (`contributes.languageFeatures`) : langages par fonction. */
+  languageFeatures: LanguageFeatures;
+  /** Vues en arbre remplies par le composant (`contributes.views`, format VS Code). */
+  views: ViewContribution[];
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
   permissions: string[];
   /** Contributions du paquet qu'Atlas ne sait pas encore utiliser (commandes, code…). */
@@ -229,7 +297,9 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   }
 
   const activationEvents = main ? parseActivationEvents(m.activationEvents) : [];
-  const diagnostics = main ? [...new Set(strings(c.diagnostics).filter((l) => /^(\*|[\w.+#-]+)$/.test(l)))] : [];
+  const diagnostics = main ? languageList(c.diagnostics) : [];
+  const languageFeatures = parseLanguageFeatures(main ? c.languageFeatures : undefined);
+  const views = main ? parseViews(c.views) : [];
   const permissions = main ? strings(m.permissions).filter((p) => PERMISSION.test(p)) : [];
   if (main && strings(m.permissions).length > permissions.length) unsupported.push("droits inconnus");
 
@@ -258,6 +328,8 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     commands,
     activationEvents,
     diagnostics,
+    languageFeatures,
+    views,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],
   };
@@ -571,7 +643,7 @@ export function parseIconTheme(raw: unknown, path: string): IconTheme {
   return { icons, base: iconMap(r), light: r.light ? iconMap(r.light) : undefined };
 }
 
-const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets)$/;
+const PERMISSION = /^(workspace:(read|write)|net:[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+|process:[\w.+-]+|secrets|terminal)$/;
 
 /** `onStartupFinished` (ou `*`), `onLanguage:<id>`, `workspaceContains:<nom>` ; `onCommand` est implicite. */
 export function parseActivationEvents(raw: unknown): ActivationEvent[] {
@@ -596,6 +668,7 @@ export function describePermission(p: string): string {
   if (p === "workspace:read") return "lire les fichiers du projet";
   if (p === "workspace:write") return "modifier les fichiers du projet";
   if (p === "secrets") return "conserver des secrets (jetons)";
+  if (p === "terminal") return "lancer des commandes dans un terminal";
   if (p.startsWith("net:")) return `joindre ${p.slice(4)}`;
   if (p.startsWith("process:")) return `lancer le programme ${p.slice(8)}`;
   return p;
@@ -605,7 +678,7 @@ export function describePermission(p: string): string {
 export interface AccessEntry {
   time: number;
   extension: string;
-  kind: "net" | "process" | "secrets";
+  kind: "net" | "process" | "secrets" | "terminal";
   target: string;
   allowed: boolean;
 }
@@ -618,7 +691,7 @@ export const withAccess = (log: AccessEntry[], entry: AccessEntry): AccessEntry[
 
 /** Ligne du journal : « refusé · réseau · https://… ». */
 export function describeAccess(e: AccessEntry): string {
-  const kind = { net: "réseau", process: "programme", secrets: "secret" }[e.kind] ?? e.kind;
+  const kind = { net: "réseau", process: "programme", secrets: "secret", terminal: "terminal" }[e.kind] ?? e.kind;
   return `${e.allowed ? "" : "refusé · "}${kind} · ${e.target}`;
 }
 

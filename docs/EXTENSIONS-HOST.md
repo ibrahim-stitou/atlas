@@ -84,25 +84,29 @@ Interface (SolidJS) ──IPC Tauri──► cœur Rust ──JSON-RPC──► 
                                      └─ applique les droits : fichiers, réseau, processus
 ```
 
-### API (WIT, version `atlas:api@0.1.0`)
+### API (WIT, version `atlas:api@0.1.1`)
 
 Ce que l'hôte offre à l'extension (imports), par paquets, chacun soumis à un droit :
 
 | Paquet | Contenu | Droit |
 |---|---|---|
-| `commands` | Déclarer et exécuter des commandes de la palette | — |
-| `window` | Notifications, choix rapide (palette), saisie, barre d'état | — |
-| `editor` | Document actif (texte, langage, sélection), modifications, décorations | — |
-| `workspace` | Lire, écrire, chercher des fichiers du projet | `workspace:read`, `workspace:write` |
-| `diagnostics` | Publier des problèmes | — |
+| `commands` | Déclarer et exécuter des commandes de la palette (`contributes.commands`, `run-command`) | — |
+| `window` | Notifications, question à choix, choix rapide (palette), saisie, texte dans la barre d'état | — |
+| `editor` | Document actif (chemin, langage, texte), sélection, modifications, décorations, ouverture d'un fichier à une ligne | `workspace:read`, `workspace:write` |
+| `workspace` | Lire, écrire, chercher des fichiers du projet (motifs `*`, `**`, `?`, `{a,b}`) | `workspace:read`, `workspace:write` |
+| `diagnostics` | Problèmes d'un fichier (`contributes.diagnostics`, export `diagnose`) | `workspace:read` |
+| `terminal` | Lancer une commande dans un terminal d'Atlas ; lister et lancer les tâches du projet | `terminal` |
+| `views` | Arbres dans la barre latérale (`contributes.views`), panneaux web isolés | — |
 | `net` | Requêtes HTTP vers des domaines déclarés | `net:<domaine>` |
 | `process` | Lancer un programme déclaré | `process:<programme>` |
 | `secrets` | Stocker un jeton dans le coffre du système | `secrets` |
 | `settings` | Lire ses paramètres (`contributes.configuration`, déjà fait en phase 1) | — |
 
-Ce que l'extension fournit (exports) : `activate`, `deactivate`, `run-command`, et des fournisseurs
-facultatifs (actions de code, complétion, survol, mise en forme) qu'Atlas appelle comme il appelle un
-serveur de langage.
+Ce que l'extension fournit (exports) : `activate`, `run-command`, `diagnose`, et deux interfaces
+facultatives : `language-provider` (complétion, survol, actions de code, mise en forme, qu'Atlas appelle
+comme il appelle un serveur de langage) et `view-provider` (éléments des arbres, messages des panneaux).
+Il n'y a pas de `deactivate` : l'instance est simplement abandonnée au déchargement, sans code à
+exécuter.
 
 ### Activation et droits
 
@@ -130,6 +134,7 @@ serveur de langage.
 | 3 | API `editor`, `workspace`, `diagnostics`, `settings` ; TypeScript (mesure ComponentizeJS ou Javy) | Une extension de vérification (ex. règles d'un framework) qui souligne des problèmes |
 | 4 | `net`, `process`, `secrets`, journal des accès | Une extension qui interroge une API distante autorisée et une autre refusée |
 | 4b | Profileur (temps d'activation, mémoire, appels lents) | Les extensions lentes ou gourmandes sont repérées et leur désactivation proposée (fait) |
+| 5 | API 0.1.1 : questions, barre d'état, document actif, modifications, décorations, terminal et tâches, fournisseurs de langage, arbres, panneaux web | L'exemple « Bonjour » complète, survole, corrige et met en forme le Markdown, montre un arbre et un panneau isolé (fait) |
 
 ## Décisions
 
@@ -234,8 +239,9 @@ serveur de langage.
   Claude. Chaque extension a les siens (`<extension>/<clé>` dans le service « Atlas extensions ») et
   ne voit pas ceux des autres.
 - **Temps d'appel** : les 5 s d'un appel ne comptent que le code de l'extension. Le temps passé dans
-  l'API (réseau, programme, question à Atlas) est décompté de l'échéance ; au-delà de 40 s d'API dans
-  un même appel, les accès suivants sont refusés, pour rester sous l'attente d'Atlas (60 s).
+  l'API (réseau, programme, question à Atlas) est décompté de l'échéance ; au-delà de 150 s d'API dans
+  un même appel, les accès suivants sont refusés, pour rester sous l'attente d'Atlas (300 s depuis le
+  lot 5, qui permet de poser des questions à l'utilisateur ; 40 s et 60 s avant).
 - **Journal des accès** : chaque accès réseau, programme ou secret, accordé ou refusé, est signalé à
   Atlas (`access` : extension, type, cible). Atlas garde les 200 derniers depuis son lancement, visibles
   dans la palette (« Extensions : journal des accès »). Les valeurs des secrets n'y figurent pas, seulement
@@ -259,3 +265,48 @@ serveur de langage.
   lente n'est pas la faute de l'extension.
 - La mémoire est relevée par le limiteur de Wasmtime (somme des agrandissements de mémoire de
   l'instance) : c'est la mémoire réservée par l'extension, sous la limite de 64 Mo par mémoire.
+
+## Lot 5 : état (API 0.1.1)
+
+- **Version** : `atlas:api@0.1.1`, annoncée par `ping` (`api`). Les ajouts sont des fonctions dans les
+  interfaces existantes ou de nouvelles interfaces, et des exports facultatifs : un composant compilé
+  pour 0.1.0 se charge sans changement (Wasmtime accepte une version mineure plus récente de
+  l'interface). Vérifié avec les exemples `hello` et `hello-ts` compilés au lot 4.
+- **Mondes** : `extension` (inchangé), `extension-language` (+ `language-provider`),
+  `extension-views` (+ `view-provider`), `extension-full` (les deux). L'hôte cherche chaque export
+  facultatif à l'instanciation ; appeler une fonction de langage d'une extension qui ne l'exporte pas
+  est une erreur claire, pas un plantage.
+- **Fenêtre** : `ask` (question avec au plus 5 choix, dans la palette), `quick-pick` (au plus 5000
+  éléments), `input-box`, `set-status` (texte dans la barre d'état, effacé à la désactivation). L'hôte
+  attend la réponse de l'utilisateur jusqu'à 120 s (5 s pour les autres questions à Atlas). Les
+  questions de l'hôte sont traitées une à une : tant qu'une question attend l'utilisateur, les autres
+  appels de cette extension attendent aussi.
+- **Éditeur** : `active-document` (chemin relatif, langage, texte ; `workspace:read`), `apply-edits`
+  (modifications UTF-16 comme LSP, appliquées dans l'éditeur si le fichier est ouvert, annulables par
+  `Ctrl+Z`, sinon écrites sur le disque ; `workspace:write`), `set-decorations` (surlignage,
+  soulignement, texte atténué, texte après la plage, info-bulle ; au plus 5000 par fichier et par clé),
+  `open-file` (à une ligne).
+- **Espace de travail** : `find-files(motif, max)` : `.git`, `node_modules` et `target` sont ignorés,
+  200 000 entrées parcourues au plus, résultats triés, temps compté comme temps d'API.
+- **Terminal** (droit `terminal`) : `run` ouvre un terminal d'Atlas dans un dossier du projet et y
+  lance la commande dans le shell par défaut, sous les yeux de l'utilisateur (contrairement à
+  `process.run`, sans sortie rendue à l'extension). `tasks` et `run-task` listent et lancent les tâches
+  détectées par Atlas (scripts npm, composer, cargo, `tasks.json`…). Chaque appel est journalisé.
+- **Fournisseurs de langage** (`contributes.languageFeatures` dans le manifeste : langages et fonctions) :
+  complétion (troisième source après le serveur de langage et les extraits), survol (joint à celui du
+  serveur), actions de code (ajoutées au menu `Ctrl+.`, ou seules sans serveur), mise en forme (quand
+  aucun serveur ne sait le faire, y compris à l'enregistrement). Positions en UTF-16.
+- **Arbres** (`contributes.views` dans le manifeste, forme de VS Code) : une icône « Vues des extensions » apparaît
+  dans la barre d'activité ; chaque nœud est demandé à `view-provider.children` au déploiement ; un
+  élément peut porter une commande, appelée avec son identifiant ; `views.refresh` redemande l'arbre.
+- **Panneaux** : `views.show-panel(id, titre, html)` ouvre un onglet « Extension » dans le panneau du
+  bas. La page (2 Mo au plus) est servie par le protocole `atlas-panel` avec la politique
+  `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:` dans une
+  iframe `sandbox="allow-scripts"` : pas de réseau, pas d'accès à Atlas ni à ses données, origine
+  opaque. `window.atlas.postMessage` envoie un message à `view-provider.panel-message`, et
+  `views.post-message` en renvoie à la page (`message` sur `window`).
+- Atlas attend désormais 300 s la réponse de l'hôte (questions à l'utilisateur comprises) ; le budget
+  d'API d'un appel passe à 150 s.
+- Exemple `hello` : `hello.ask`, `hello.decorate`, `hello.find`, `hello.terminal`, `hello.task`,
+  `hello.panel`, la vue « Marqueurs » et les fonctions de langage sur les marqueurs `TODO`, `FIXME` et
+  `NOTE` du Markdown. L'exemple TypeScript reste sur l'API 0.1.0, ce qui vérifie la compatibilité.

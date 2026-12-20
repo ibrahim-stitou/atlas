@@ -21,6 +21,7 @@ import { SourceControl } from "./components/SourceControl";
 import { InputBox } from "./components/InputBox";
 import { KeyCapture } from "./components/KeyCapture";
 import { ReferencesView } from "./components/ReferencesView";
+import { ExtensionViewsView } from "./components/ExtensionViewsView";
 import { HierarchyView } from "./components/HierarchyView";
 import { OutlineView } from "./components/OutlineView";
 import { TestsView } from "./components/TestsView";
@@ -143,6 +144,9 @@ export function App() {
             </div>
             <div class="sidebar-view" classList={{ hidden: sidebarView() !== "extensions" }}>
               <ExtensionsView />
+            </div>
+            <div class="sidebar-view" classList={{ hidden: sidebarView() !== "extViews" }}>
+              <ExtensionViewsView />
             </div>
             <div class="sidebar-view" classList={{ hidden: sidebarView() !== "refs" }}>
               <Show when={hierarchy()} fallback={<ReferencesView />}>

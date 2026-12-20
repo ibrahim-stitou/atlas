@@ -1,6 +1,7 @@
 import { RunWidget } from "./RunWidget";
 import { customTitleBar } from "./TitleBar";
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { extensionStatus } from "../lib/extensionApi";
 import { doNotDisturb, toggleCenter, unread } from "../lib/notify";
 import { zoomReset } from "../lib/zoom";
 import { debugStatus, debugTarget } from "../lib/debug";
@@ -183,6 +184,14 @@ export function StatusBar() {
           </button>
         )}
       </Show>
+      {/* Texte des extensions avec code (`window.set-status`). */}
+      <For each={extensionStatus()}>
+        {(s) => (
+          <span class="status-item ext-status" title={s.tooltip ?? s.extension}>
+            {s.text}
+          </span>
+        )}
+      </For>
       <span class="spacer" />
       <Show when={activeTab()}>
         {(tab) => (

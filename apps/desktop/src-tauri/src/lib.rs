@@ -93,6 +93,10 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
+        .manage(ext_host::Panels::default())
+        .register_uri_scheme_protocol("atlas-panel", |ctx, request| {
+            ext_host::panel_protocol(ctx.app_handle(), &request)
+        })
         .manage(claude::ClaudeState::default())
         .manage(claude::AssistState::default())
         .manage(fs::WatchState::default())
@@ -182,6 +186,7 @@ pub fn run() {
             ext_host::extension_run_command,
             ext_host::extension_activate,
             ext_host::extension_diagnose,
+            ext_host::extension_call,
             ext_host::extension_host_reply,
             ext_host::extension_host_unload,
             ext_host::extension_host_profile,

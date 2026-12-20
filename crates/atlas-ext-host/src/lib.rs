@@ -10,6 +10,7 @@
 //! réseau, programmes, secrets. Chaque accès réseau, programme ou secret est signalé à Atlas
 //! (`access`), accordé ou refusé.
 
+mod api;
 mod system;
 
 use std::collections::HashMap;
@@ -25,8 +26,33 @@ use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 wasmtime::component::bindgen!({ world: "extension", path: "wit" });
 
-use atlas::api::{editor, net, process, secrets, settings, types, window, workspace};
+/// Exports facultatifs (`language-provider`, `view-provider`) : liés seulement si le composant les
+/// fournit. Les imports sont ceux du monde `extension`.
+mod full {
+    wasmtime::component::bindgen!({
+        world: "extension-full",
+        path: "wit",
+        with: {
+            "atlas:api/types": crate::atlas::api::types,
+            "atlas:api/window": crate::atlas::api::window,
+            "atlas:api/editor": crate::atlas::api::editor,
+            "atlas:api/workspace": crate::atlas::api::workspace,
+            "atlas:api/settings": crate::atlas::api::settings,
+            "atlas:api/net": crate::atlas::api::net,
+            "atlas:api/process": crate::atlas::api::process,
+            "atlas:api/secrets": crate::atlas::api::secrets,
+            "atlas:api/terminal": crate::atlas::api::terminal,
+            "atlas:api/views": crate::atlas::api::views,
+        },
+    });
+}
 
+use full::exports::atlas::api::{language_provider, view_provider};
+
+use atlas::api::{net, process, secrets, settings, types};
+
+/// Version de l'API (`wit/atlas.wit`) ; les extensions compilées pour une 0.1.x antérieure marchent.
+pub const API_VERSION: &str = "0.1.1";
 /// Mémoire maximale d'une extension.
 pub const MEMORY_LIMIT: usize = 64 << 20;
 /// Pas de l'horloge qui interrompt les appels trop longs.
@@ -35,8 +61,9 @@ const TICK: Duration = Duration::from_millis(10);
 /// dans l'API (réseau, programmes, questions à Atlas) n'est pas compté.
 const CALL_LIMIT: Duration = Duration::from_secs(5);
 const CALL_TICKS: u64 = 500;
-/// Temps total dans l'API pendant un appel : au-delà, les accès sont refusés (Atlas attend 60 s).
-const API_BUDGET: Duration = Duration::from_secs(40);
+/// Temps total dans l'API pendant un appel (questions à l'utilisateur comprises) : au-delà, les
+/// accès sont refusés. Atlas attend 300 s une réponse de l'hôte.
+const API_BUDGET: Duration = Duration::from_secs(150);
 /// Appel lent (code de l'extension seul) : signalé à Atlas, qui propose de désactiver l'extension.
 const SLOW_CALL: Duration = Duration::from_secs(1);
 /// Appels les plus lents gardés par extension.
@@ -385,53 +412,6 @@ impl secrets::Host for State {
     }
 }
 
-impl editor::Host for State {
-    fn active_file(&mut self) -> Result<Option<String>, String> {
-        self.allow("workspace:read")?;
-        Ok(self
-            .ask("editor.activeFile", json!({}))?
-            .as_str()
-            .map(String::from))
-    }
-
-    fn selection(&mut self) -> Result<Option<String>, String> {
-        self.allow("workspace:read")?;
-        Ok(self
-            .ask("editor.selection", json!({}))?
-            .as_str()
-            .map(String::from))
-    }
-
-    fn replace_selection(&mut self, text: String) -> Result<(), String> {
-        self.allow("workspace:write")?;
-        self.ask("editor.replaceSelection", json!({ "text": text }))
-            .map(|_| ())
-    }
-}
-
-impl workspace::Host for State {
-    fn read_file(&mut self, path: String) -> Result<String, String> {
-        self.allow("workspace:read")?;
-        let full = self.project_path(&path)?;
-        self.check_inside(&full)?;
-        std::fs::read_to_string(&full).map_err(|e| format!("{path} : {e}"))
-    }
-
-    fn write_file(&mut self, path: String, text: String) -> Result<(), String> {
-        self.allow("workspace:write")?;
-        let full = self.project_path(&path)?;
-        let dir = full.parent().ok_or("chemin refusé")?;
-        std::fs::create_dir_all(dir).map_err(|e| format!("{path} : {e}"))?;
-        self.check_inside(dir)?;
-        std::fs::write(&full, text).map_err(|e| format!("{path} : {e}"))?;
-        // Atlas recharge le fichier s'il est ouvert.
-        (self.notify)(
-            json!({ "method": "fileWritten", "params": { "extension": self.extension, "path": full } }),
-        );
-        Ok(())
-    }
-}
-
 impl settings::Host for State {
     fn get(&mut self, key: String) -> Option<String> {
         self.ask("settings.get", json!({ "key": key }))
@@ -441,22 +421,17 @@ impl settings::Host for State {
     }
 }
 
-impl window::Host for State {
-    fn show_message(&mut self, level: types::Level, message: String) {
-        let level = level_name(level);
-        // Un message démesuré ne doit pas inonder l'interface.
-        let message: String = message.chars().take(2000).collect();
-        (self.notify)(json!({
-            "method": "showMessage",
-            "params": { "extension": self.extension, "level": level, "message": message },
-        }));
-    }
-}
-
 struct Loaded {
     store: Store<State>,
-    bindings: Extension,
+    bindings: Bindings,
     last_used: std::time::Instant,
+}
+
+/// Exports du composant : ceux du monde `extension`, et les facultatifs qu'il fournit.
+struct Bindings {
+    base: Extension,
+    language: Option<language_provider::Guest>,
+    views: Option<view_provider::Guest>,
 }
 
 pub struct Host {
@@ -624,11 +599,12 @@ impl Host {
         });
         store.data_mut().begin_call();
         store.set_epoch_deadline(CALL_TICKS);
+        let bindings = self
+            .instantiate(&mut store, &component)
+            .and_then(|b| b.base.call_activate(&mut store).map(|r| (b, r)));
         let profile = self.profiles.entry(extension.to_string()).or_default();
         profile.loads += 1;
         profile.compile = compiled - started;
-        let bindings = Extension::instantiate(&mut store, &component, &self.linker)
-            .and_then(|b| b.call_activate(&mut store).map(|r| (b, r)));
         profile.activate = compiled.elapsed();
         profile.set_memory(store.data().limits.reserved);
         let bindings = match bindings {
@@ -653,6 +629,26 @@ impl Host {
         Ok(())
     }
 
+    /// Instance du composant, avec ses exports facultatifs s'il les fournit (versions compatibles
+    /// de l'API comprises).
+    fn instantiate(
+        &self,
+        store: &mut Store<State>,
+        component: &Component,
+    ) -> wasmtime::Result<Bindings> {
+        let pre = self.linker.instantiate_pre(component)?;
+        let language = language_provider::GuestIndices::new(&pre).ok();
+        let views = view_provider::GuestIndices::new(&pre).ok();
+        let instance = pre.instantiate(&mut *store)?;
+        Ok(Bindings {
+            base: Extension::new(&mut *store, &instance)?,
+            language: language
+                .map(|i| i.load(&mut *store, &instance))
+                .transpose()?,
+            views: views.map(|i| i.load(&mut *store, &instance)).transpose()?,
+        })
+    }
+
     /// Appelle l'extension, chargée au besoin. Une extension qui plante, dépasse sa mémoire ou sa
     /// durée est déchargée : elle sera rechargée au prochain appel.
     fn call<T>(
@@ -661,7 +657,7 @@ impl Host {
         path: &Path,
         ctx: &Context,
         label: &str,
-        f: impl FnOnce(&Extension, &mut Store<State>) -> wasmtime::Result<T>,
+        f: impl FnOnce(&Bindings, &mut Store<State>) -> wasmtime::Result<T>,
     ) -> anyhow::Result<T> {
         self.load(extension, path, ctx)?;
         let loaded = self.loaded.get_mut(extension).expect("chargée juste avant");
@@ -701,7 +697,7 @@ impl Host {
         args: &str,
     ) -> anyhow::Result<String> {
         self.call(extension, path, ctx, command, |b, store| {
-            b.call_run_command(store, command, args)
+            b.base.call_run_command(store, command, args)
         })?
         .map_err(|e| anyhow!("{command} : {e}"))
     }
@@ -716,7 +712,7 @@ impl Host {
         text: &str,
     ) -> anyhow::Result<Vec<Value>> {
         let list = self.call(extension, path, ctx, "analyse", |b, store| {
-            b.call_diagnose(store, file, text)
+            b.base.call_diagnose(store, file, text)
         })?;
         Ok(list
             .into_iter()
@@ -761,7 +757,6 @@ impl Host {
         self.loaded.contains_key(extension)
     }
 
-    /// Traite une requête `{ id, method, params }` ; renvoie la réponse `{ id, result | error }`.
     /// Mesures de chaque extension appelée depuis le lancement de l'hôte.
     pub fn profile(&self) -> Value {
         let mut ids: Vec<&String> = self.profiles.keys().collect();
@@ -773,6 +768,116 @@ impl Host {
         )
     }
 
+    /// Fonctions de langage de l'extension (`language-provider`), si elle les exporte.
+    fn language<T>(
+        &mut self,
+        extension: &str,
+        path: &Path,
+        ctx: &Context,
+        label: &str,
+        f: impl FnOnce(&language_provider::Guest, &mut Store<State>) -> wasmtime::Result<T>,
+    ) -> anyhow::Result<T> {
+        self.load(extension, path, ctx)?;
+        if self.loaded[extension].bindings.language.is_none() {
+            return Err(anyhow!(
+                "{extension} n'exporte pas language-provider (monde extension-language)"
+            ));
+        }
+        self.call(extension, path, ctx, label, |b, store| {
+            f(b.language.as_ref().expect("vérifié avant"), store)
+        })
+    }
+
+    /// Fonctions de langage : `feature` vaut `complete`, `hover`, `codeActions` ou `format`.
+    pub fn language_feature(
+        &mut self,
+        extension: &str,
+        path: &Path,
+        ctx: &Context,
+        feature: &str,
+        p: &Value,
+    ) -> anyhow::Result<Value> {
+        let doc = api::document_of(&p["document"]).map_err(|e| anyhow!(e))?;
+        Ok(match feature {
+            "complete" => {
+                let at = api::position_of(&p["at"]).map_err(|e| anyhow!(e))?;
+                let items = self.language(extension, path, ctx, "complétion", |g, s| {
+                    g.call_complete(s, &doc, at)
+                })?;
+                items.iter().take(500).map(api::completion_json).collect()
+            }
+            "hover" => {
+                let at = api::position_of(&p["at"]).map_err(|e| anyhow!(e))?;
+                let text = self.language(extension, path, ctx, "survol", |g, s| {
+                    g.call_hover(s, &doc, at)
+                })?;
+                json!(text.map(|t| t.chars().take(20_000).collect::<String>()))
+            }
+            "codeActions" => {
+                let range = api::range_of(&p["range"]).map_err(|e| anyhow!(e))?;
+                let actions = self.language(extension, path, ctx, "actions de code", |g, s| {
+                    g.call_code_actions(s, &doc, range)
+                })?;
+                actions.iter().take(50).map(api::action_json).collect()
+            }
+            "format" => {
+                let edits = self.language(extension, path, ctx, "mise en forme", |g, s| {
+                    g.call_format(s, &doc)
+                })?;
+                edits.iter().take(100_000).map(api::edit_json).collect()
+            }
+            other => return Err(anyhow!("fonction de langage inconnue : {other}")),
+        })
+    }
+
+    /// Vues de l'extension (`view-provider`) : `children` d'un arbre, ou message d'un panneau.
+    pub fn view_call(
+        &mut self,
+        extension: &str,
+        path: &Path,
+        ctx: &Context,
+        method: &str,
+        p: &Value,
+    ) -> anyhow::Result<Value> {
+        self.load(extension, path, ctx)?;
+        if self.loaded[extension].bindings.views.is_none() {
+            return Err(anyhow!(
+                "{extension} n'exporte pas view-provider (monde extension-views)"
+            ));
+        }
+        let s = |k: &str| p[k].as_str().unwrap_or_default().to_string();
+        let (view, parent, panel, message) = (
+            s("view"),
+            p["parent"].as_str().map(String::from),
+            s("panel"),
+            s("message"),
+        );
+        match method {
+            "treeChildren" => {
+                let items = self.call(extension, path, ctx, &format!("vue {view}"), |b, st| {
+                    let g = b.views.as_ref().expect("vérifié avant");
+                    g.call_children(st, &view, parent.as_deref())
+                })?;
+                Ok(items.iter().take(5000).map(api::tree_item_json).collect())
+            }
+            "panelMessage" => {
+                self.call(
+                    extension,
+                    path,
+                    ctx,
+                    &format!("panneau {panel}"),
+                    |b, st| {
+                        let g = b.views.as_ref().expect("vérifié avant");
+                        g.call_panel_message(st, &panel, &message)
+                    },
+                )?;
+                Ok(Value::Null)
+            }
+            other => Err(anyhow!("méthode de vue inconnue : {other}")),
+        }
+    }
+
+    /// Traite une requête `{ id, method, params }` ; renvoie la réponse `{ id, result | error }`.
     pub fn handle(&mut self, request: &Value) -> Value {
         let id = request.get("id").cloned().unwrap_or(Value::Null);
         let p = &request["params"];
@@ -808,7 +913,18 @@ impl Host {
                 .map(Value::from),
             "unload" => Ok(Value::Bool(self.unload(&s("extension")))),
             "profile" => Ok(self.profile()),
-            "ping" => Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "api": "0.1.0" })),
+            "language" => self.language_feature(
+                &s("extension"),
+                Path::new(&s("path")),
+                &ctx,
+                &s("feature"),
+                p,
+            ),
+            "treeChildren" | "panelMessage" => {
+                let method = request["method"].as_str().unwrap_or_default();
+                self.view_call(&s("extension"), Path::new(&s("path")), &ctx, method, p)
+            }
+            "ping" => Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "api": API_VERSION })),
             other => Err(anyhow!("méthode inconnue : {other}")),
         };
         match result {
@@ -838,6 +954,7 @@ fn describe(e: &wasmtime::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::atlas::api::{editor, workspace};
     use std::sync::Mutex;
 
     fn host() -> (Host, Arc<Mutex<Vec<Value>>>) {
@@ -940,7 +1057,7 @@ mod tests {
         let r = host.handle(&json!({ "id": 1, "method": "nope" }));
         assert_eq!(r["error"], "méthode inconnue : nope");
         let r = host.handle(&json!({ "id": 2, "method": "ping" }));
-        assert_eq!(r["result"]["api"], "0.1.0");
+        assert_eq!(r["result"]["api"], API_VERSION);
     }
 
     #[test]
@@ -1080,6 +1197,214 @@ mod tests {
         assert_eq!(host.profile()[0]["loaded"], false);
         assert_eq!(host.profile()[0]["memory"], 0);
         assert!(!host.is_loaded("acme.hello"));
+    }
+
+    /// API 0.1.1 : questions, barre d'état, décorations, terminal, fonctions de langage, vue en
+    /// arbre et panneau. Sautée pour un composant compilé pour 0.1.0 (sans exports facultatifs).
+    #[test]
+    fn extension_exemple_api_0_1_1() {
+        let Some(path) = example() else {
+            eprintln!("ATLAS_TEST_EXTENSION absent : test sauté");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("atlas-api-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = "x FIXME y  \nok\n";
+        std::fs::write(dir.join("a.md"), text).unwrap();
+        std::fs::write(dir.join("b.md"), "rien").unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let asked = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let (sink, log) = (seen.clone(), asked.clone());
+        let call: Call = Arc::new(move |method: &str, params: Value| {
+            log.lock()
+                .unwrap()
+                .push(json!({ "method": method, "params": params }));
+            Ok(match method {
+                "window.quickPick" if params["placeholder"] == "Tâche à lancer" => {
+                    assert_eq!(params["items"][1]["detail"], "cargo");
+                    json!("cargo test")
+                }
+                "terminal.tasks" => json!([
+                    { "label": "cargo build", "source": "cargo", "group": "build" },
+                    { "label": "cargo test", "source": "cargo", "group": "test" },
+                ]),
+                "window.quickPick" => {
+                    assert_eq!(params["items"].as_array().unwrap().len(), 3);
+                    json!("FIXME")
+                }
+                "window.inputBox" => json!("Ana"),
+                "window.ask" => {
+                    assert_eq!(params["message"], "Ana, signaler « FIXME » ?");
+                    json!("Oui")
+                }
+                "editor.activeDocument" => {
+                    json!({ "path": "a.md", "language": "markdown", "text": "x FIXME y  \nok\n" })
+                }
+                "settings.get" if params["key"] == "hello.marker" => json!("FIXME"),
+                _ => Value::Null,
+            })
+        });
+        let mut host = Host::new(Arc::new(move |v| sink.lock().unwrap().push(v)), call).unwrap();
+        let ctx = Context {
+            root: Some(dir.clone()),
+            permissions: vec![
+                "workspace:read".into(),
+                "workspace:write".into(),
+                "terminal".into(),
+            ],
+        };
+        let base = json!({
+            "extension": "acme.hello",
+            "path": path,
+            "root": dir,
+            "permissions": ctx.permissions,
+        });
+        let request = |extra: Value| {
+            let mut p = base.clone();
+            p.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            p
+        };
+        let doc = json!({ "path": "a.md", "language": "markdown", "text": text });
+        let r = host.handle(
+            &json!({ "id": 1, "method": "language", "params": request(json!({
+            "feature": "complete", "document": doc, "at": { "line": 1, "character": 0 },
+        })) }),
+        );
+        if r["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("n'exporte pas"))
+        {
+            eprintln!("composant 0.1.0 : exports facultatifs absents, test sauté");
+            return;
+        }
+        let items = r["result"].as_array().unwrap_or_else(|| panic!("{r}"));
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0]["kind"], "keyword");
+        assert_eq!(items[0]["insertText"], "TODO: ");
+        let language = |host: &mut Host, extra: Value| {
+            let mut p = json!({ "document": doc });
+            p.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            let feature = p["feature"].as_str().unwrap().to_string();
+            host.language_feature("acme.hello", &path, &ctx, &feature, &p)
+                .unwrap()
+        };
+        let hover = language(
+            &mut host,
+            json!({ "feature": "hover", "at": { "line": 0, "character": 3 } }),
+        );
+        assert!(hover.as_str().unwrap().contains("FIXME"), "{hover}");
+        let none = language(
+            &mut host,
+            json!({ "feature": "hover", "at": { "line": 1, "character": 0 } }),
+        );
+        assert!(none.is_null());
+        let line0 =
+            json!({ "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 0 } });
+        let actions = language(
+            &mut host,
+            json!({ "feature": "codeActions", "range": line0 }),
+        );
+        assert_eq!(actions[0]["title"], "Retirer « FIXME »");
+        assert_eq!(actions[0]["edits"][0]["range"]["end"]["character"], 7);
+        assert_eq!(actions[0]["edits"][0]["newText"], "");
+        let edits = language(&mut host, json!({ "feature": "format" }));
+        assert_eq!(edits.as_array().unwrap().len(), 1);
+        assert_eq!(edits[0]["range"]["start"]["character"], 9);
+        assert_eq!(edits[0]["range"]["end"]["character"], 11);
+
+        // Vue en arbre : fichiers qui portent le marqueur, puis leurs lignes.
+        let tree = |host: &mut Host, parent: Value| {
+            let p = json!({ "view": "hello.markers", "parent": parent });
+            host.view_call("acme.hello", &path, &ctx, "treeChildren", &p)
+                .unwrap()
+        };
+        let files = tree(&mut host, Value::Null);
+        assert_eq!(files.as_array().unwrap().len(), 1, "{files}");
+        assert_eq!(
+            (files[0]["id"].as_str(), files[0]["expandable"].as_bool()),
+            (Some("a.md"), Some(true))
+        );
+        assert_eq!(files[0]["description"], "1");
+        let lines = tree(&mut host, json!("a.md"));
+        assert_eq!(lines[0]["id"], "a.md#0");
+        assert_eq!(lines[0]["command"], "hello.openMarker");
+
+        let run = |host: &mut Host, command: &str, args: &str| {
+            host.run_command("acme.hello", &path, &ctx, command, args)
+        };
+        assert_eq!(run(&mut host, "hello.ask", "null").unwrap(), "\"Oui\"");
+        assert_eq!(run(&mut host, "hello.decorate", "null").unwrap(), "1");
+        assert_eq!(run(&mut host, "hello.find", "null").unwrap(), "2");
+        assert_eq!(run(&mut host, "hello.terminal", "null").unwrap(), "\"ok\"");
+        assert_eq!(
+            run(&mut host, "hello.task", "null").unwrap(),
+            "\"cargo test\""
+        );
+        assert_eq!(
+            run(&mut host, "hello.openMarker", "\"a.md#0\"").unwrap(),
+            "\"ok\""
+        );
+        assert_eq!(run(&mut host, "hello.panel", "null").unwrap(), "\"ok\"");
+        let p = json!({ "panel": "hello.panel", "message": "ping" });
+        host.view_call("acme.hello", &path, &ctx, "panelMessage", &p)
+            .unwrap();
+
+        let asked = asked.lock().unwrap().clone();
+        let find = |m: &str| {
+            asked
+                .iter()
+                .find(|a| a["method"] == m)
+                .cloned()
+                .unwrap_or_else(|| panic!("{m}"))
+        };
+        assert_eq!(find("terminal.run")["params"]["commandLine"], "git status");
+        assert_eq!(find("terminal.run")["params"]["cwd"], json!(dir));
+        assert_eq!(find("terminal.runTask")["params"]["label"], "cargo test");
+        assert_eq!(
+            find("editor.openFile")["params"]["path"],
+            json!(dir.join("a.md"))
+        );
+        assert_eq!(find("editor.openFile")["params"]["line"], 0);
+        let seen = seen.lock().unwrap().clone();
+        let note = |m: &str| {
+            seen.iter()
+                .find(|n| n["method"] == m)
+                .cloned()
+                .unwrap_or_else(|| panic!("{m}"))
+        };
+        assert_eq!(note("setStatus")["params"]["text"], "Bonjour : FIXME");
+        let decorations = note("setDecorations")["params"].clone();
+        assert_eq!(decorations["path"], json!(dir.join("a.md")));
+        assert_eq!(decorations["decorations"][0]["style"], "highlight");
+        assert_eq!(
+            decorations["decorations"][0]["range"]["start"]["character"],
+            2
+        );
+        assert_eq!(note("showPanel")["params"]["id"], "hello.panel");
+        assert_eq!(note("panelMessage")["params"]["message"], "pong n° 1");
+        assert_eq!(note("access")["params"]["kind"], "terminal");
+
+        // Sans le droit `terminal` : refusé.
+        let no_terminal = Context {
+            permissions: vec!["workspace:read".into()],
+            ..ctx.clone()
+        };
+        let e = host
+            .run_command("acme.hello", &path, &no_terminal, "hello.terminal", "null")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("« terminal » non accordé"), "{e}");
+        let e = host
+            .run_command("acme.hello", &path, &no_terminal, "hello.task", "null")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("« terminal » non accordé"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

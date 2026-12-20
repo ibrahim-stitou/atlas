@@ -35,6 +35,7 @@ export { default as FolderInput } from "lucide-solid/icons/folder-input";
 export { default as FolderPlus } from "lucide-solid/icons/folder-plus";
 export { default as Info } from "lucide-solid/icons/info";
 export { default as ListTree } from "lucide-solid/icons/list-tree";
+export { default as Blocks } from "lucide-solid/icons/blocks";
 export { default as TextSearch } from "lucide-solid/icons/text-search";
 export { default as Bookmark } from "lucide-solid/icons/bookmark";
 export { default as Search } from "lucide-solid/icons/search";

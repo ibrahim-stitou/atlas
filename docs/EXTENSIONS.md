@@ -67,7 +67,9 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `main`, `commands` | Code de l'extension : composant WebAssembly (`.wasm`) et commandes de la palette qu'il exécute (`command`, `title`, `category` facultative). Voir « Extensions avec code ». |
 | `activationEvents` | Quand charger le code sans attendre une commande : `onStartupFinished`, `onLanguage:<id>`, `workspaceContains:<nom>`. |
 | `contributes.diagnostics` | Langages (ou `*`) dont le composant relève les problèmes, à l'ouverture et à l'enregistrement ; demande `workspace:read`. |
-| `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`. Accordés par l'utilisateur avant le premier chargement. |
+| `contributes.languageFeatures` | Fonctions de langage fournies par le composant (`language-provider`), par langage : `{ "markdown": ["completion", "hover", "codeActions", "formatting"] }`. |
+| `contributes.views` | Arbres fournis par le composant (`view-provider`), au format VS Code : `{ "explorer": [{ "id": "acme.todo", "name": "À faire" }] }`. Ils s'affichent dans « Vues des extensions » de la barre d'activité. |
+| `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`. Accordés par l'utilisateur avant le premier chargement. |
 
 Les chemins sont relatifs à la racine du paquet et ne peuvent pas en sortir. Taille maximale une fois extrait :
 256 Mo.
@@ -118,9 +120,13 @@ Une extension peut exécuter du code : un composant WebAssembly qui implémente 
 [`atlas:api`](../crates/atlas-ext-host/wit/atlas.wit). Il tourne hors d'Atlas, dans le processus
 `atlas-ext-host`, sans accès direct aux fichiers, au réseau ni aux variables d'environnement, avec 64 Mo
 de mémoire et 5 s par appel au plus ; une extension qui dépasse ou plante est arrêtée sans effet sur l'IDE.
-Elle passe par l'API pour lire la sélection, lire ou écrire les fichiers du projet, lire ses paramètres,
-signaler des problèmes, joindre un domaine en HTTPS, lancer un programme ou garder un secret dans le
-coffre du système, dans la limite des droits accordés (`permissions`). Chaque accès réseau, programme
+Elle passe par l'API pour lire le document actif ou la sélection, lire, chercher ou modifier les fichiers
+du projet, poser une question, écrire dans la barre d'état, décorer le texte, lire ses paramètres,
+signaler des problèmes, joindre un domaine en HTTPS, lancer un programme, une commande dans un terminal
+ou une tâche du projet, ou garder un secret dans le coffre du système, dans la limite des droits
+accordés (`permissions`). Elle peut aussi fournir complétion, survol, actions de code et mise en forme
+(`contributes.languageFeatures`), des arbres (`contributes.views`) et des panneaux web, affichés dans une iframe isolée sans
+réseau ni accès à Atlas, qui échangent des messages avec elle. Chaque accès réseau, programme
 ou secret, accordé ou refusé, est noté dans le journal des accès (palette : « Extensions : journal des
 accès »). Le profil (« Extensions : profil ») montre pour chacune la mémoire, les temps et les appels
 les plus lents ; une extension qui bloque plus d'une seconde est signalée, avec sa désactivation proposée.

@@ -12,8 +12,11 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 const IDLE: Duration = Duration::from_secs(600);
-/// Délai de réponse d'Atlas à une question d'une extension.
+/// Délai de réponse d'Atlas à une question d'une extension ; plus long quand l'utilisateur doit
+/// choisir ou saisir quelque chose.
 const REPLY: Duration = Duration::from_secs(5);
+const REPLY_USER: Duration = Duration::from_secs(120);
+const USER_QUESTIONS: [&str; 3] = ["window.ask", "window.quickPick", "window.inputBox"];
 
 fn main() -> anyhow::Result<()> {
     let out = Arc::new(Mutex::new(std::io::stdout()));
@@ -34,7 +37,12 @@ fn main() -> anyhow::Result<()> {
             let id = format!("h{}", next.fetch_add(1, Ordering::Relaxed));
             write(serde_json::json!({ "id": id, "method": method, "params": params }));
             let rx = reply_rx.lock().unwrap_or_else(|e| e.into_inner());
-            let deadline = std::time::Instant::now() + REPLY;
+            let limit = if USER_QUESTIONS.contains(&method) {
+                REPLY_USER
+            } else {
+                REPLY
+            };
+            let deadline = std::time::Instant::now() + limit;
             loop {
                 let left = deadline.saturating_duration_since(std::time::Instant::now());
                 let reply = rx

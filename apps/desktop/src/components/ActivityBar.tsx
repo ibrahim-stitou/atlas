@@ -5,6 +5,7 @@ import { debugStatus } from "../lib/debug";
 import { repo } from "../lib/git";
 import { hierarchy } from "../lib/hierarchy";
 import { references } from "../lib/lsp";
+import { extensionViews } from "../lib/extensionHost";
 import {
   claudeVisible,
   setClaudeVisible,
@@ -13,7 +14,7 @@ import {
   sidebarVisible,
   toggleSidebarView,
 } from "../lib/ui";
-import { Bug, Files, FlaskConical, GitBranch, ListTree, Puzzle, Search, Settings, Sparkles, TextSearch } from "./Icons";
+import { Blocks, Bug, Files, FlaskConical, GitBranch, ListTree, Puzzle, Search, Settings, Sparkles, TextSearch } from "./Icons";
 import { t } from "../lib/i18n";
 
 const ICON = { size: 22, "stroke-width": 1.5 };
@@ -63,6 +64,9 @@ export function ActivityBar() {
       <Item view="tests" title="Tests" icon={<FlaskConical {...ICON} />} />
       <Item view="outline" title="Structure du fichier (Ctrl+Shift+U)" icon={<ListTree {...ICON} />} />
       <Item view="extensions" title="Extensions (Ctrl+Shift+X)" icon={<Puzzle {...ICON} />} />
+      <Show when={extensionViews().length}>
+        <Item view="extViews" title="Vues des extensions" icon={<Blocks {...ICON} />} />
+      </Show>
       <Show when={references() || hierarchy()}>
         <Item view="refs" title="Résultats : références et hiérarchies" icon={<TextSearch {...ICON} />} />
       </Show>

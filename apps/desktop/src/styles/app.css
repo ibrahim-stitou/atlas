@@ -441,6 +441,18 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .refs-item:hover { background: var(--bg-hover); }
 .refs-line { opacity: 0.55; min-width: 28px; text-align: right; font-family: var(--font-code); }
 .refs-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
+.ext-views { display: flex; flex-direction: column; overflow: auto; height: 100%; padding: 4px 0; }
+.ext-view-header { display: flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; user-select: none; }
+.ext-tree-item { display: flex; align-items: center; gap: 6px; padding-top: 1px; padding-bottom: 1px; padding-right: 8px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.ext-tree-item:hover { background: var(--bg-hover); }
+.ext-tree-twisty { width: 10px; flex: none; opacity: 0.7; font-size: 10px; }
+.ext-tree-label { overflow: hidden; text-overflow: ellipsis; }
+.ext-tree-description { opacity: 0.55; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ext-panels { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ext-panel-tab { display: inline-flex; align-items: center; border-radius: 3px; }
+.ext-panel-tab button { background: none; border: none; color: inherit; cursor: pointer; padding: 0 4px; }
+.ext-panel-tab.active { background: var(--bg-hover); }
+.ext-panel-frame { flex: 1; min-height: 0; width: 100%; border: none; background: #fff; }
 .cm-lsp-signature { padding: 4px 8px; font-size: 12px; max-width: 560px; }
 .cm-lsp-signature-label { font-family: var(--font-code); }
 .cm-lsp-signature-label strong { color: var(--accent); text-decoration: underline; }
@@ -609,6 +621,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .cm-lens-action:hover { color: var(--accent); opacity: 1; text-decoration: underline; }
 .cm-lens-sep { margin: 0 6px; }
 .cm-lens:hover { opacity: 0.9; }
+/* Décorations des extensions avec code (`editor.set-decorations`). */
+.cm-ext-highlight { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 2px; }
+.cm-ext-underline { text-decoration: underline wavy color-mix(in srgb, var(--accent) 80%, transparent); text-underline-offset: 3px; }
+.cm-ext-faded { opacity: 0.5; }
+.cm-ext-after { margin-left: 1ch; font-family: var(--font-ui); font-size: 0.85em; opacity: 0.6; font-style: italic; user-select: none; }
 .cm-ghost { color: var(--fg); opacity: 0.45; font-style: italic; white-space: pre; pointer-events: none; }
 .suggest-status { display: inline-flex; align-items: center; }
 .suggest-status.off { opacity: 0.4; }

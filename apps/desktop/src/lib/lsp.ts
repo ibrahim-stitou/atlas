@@ -213,6 +213,44 @@ export const toOffset = (doc: Text, pos: Position) => {
   return Math.min(line.from + pos.character, line.to);
 };
 
+// ── Fonctions de langage des extensions avec code ───────────────────────────
+
+export type ProviderFeature = "completion" | "hover" | "codeActions" | "formatting";
+
+export interface ProviderCompletion {
+  label: string;
+  kind: string;
+  detail?: string | null;
+  insertText?: string | null;
+}
+
+export interface ProviderCodeAction {
+  title: string;
+  edits: { range: Range; newText: string }[];
+  command?: string | null;
+  /** Extension qui propose l'action (nom affiché, et exécution de sa commande). */
+  extension: string;
+  extensionName: string;
+}
+
+/** Fonctions de langage des extensions (`language-provider`), branchées par `extensionHost`. */
+export interface LanguageProviders {
+  provides(feature: ProviderFeature, path: string): boolean;
+  complete(path: string, text: string, at: Position): Promise<ProviderCompletion[]>;
+  hover(path: string, text: string, at: Position): Promise<string[]>;
+  codeActions(path: string, text: string, range: Range): Promise<ProviderCodeAction[]>;
+  /** Modifications de la première extension qui formate ce fichier, null s'il n'y en a pas. */
+  format(path: string, text: string): Promise<{ range: Range; newText: string }[] | null>;
+  runCommand(extension: string, command: string): void;
+}
+
+export const languageProviders: { current: LanguageProviders | null } = { current: null };
+
+const providerFor = (feature: ProviderFeature, path: string | null | undefined) => {
+  const p = languageProviders.current;
+  return p && path && p.provides(feature, path) ? p : null;
+};
+
 // ── Connexions ──────────────────────────────────────────────────────────────
 
 type Status = "starting" | "ready" | "missing" | "installing" | "stopped" | "failed";
@@ -727,6 +765,33 @@ function fuzzyIncludes(text: string, typed: string): boolean {
 
 const springSource = (ctx: CompletionContext) => springCompletion(ctx, ctx.state.facet(docPath) ?? "");
 
+/** Complétion des extensions (`language-provider.complete`) ; Atlas filtre selon les lettres tapées. */
+async function extensionCompletion(ctx: CompletionContext): Promise<CompletionResult | null> {
+  const path = ctx.state.facet(docPath);
+  const provider = providerFor("completion", path);
+  if (!provider || !path) return null;
+  const word = ctx.matchBefore(/[\w$]*/);
+  if (!ctx.explicit && (!word || word.from === word.to)) return null;
+  const items = await provider.complete(path, ctx.state.doc.toString(), toPosition(ctx.state.doc, ctx.pos)).catch(() => []);
+  if (!items.length || ctx.aborted) return null;
+  return {
+    from: word?.from ?? ctx.pos,
+    options: items.map(
+      (item): Completion => ({
+        label: item.label,
+        detail: item.detail ?? undefined,
+        type: item.kind === "snippet" ? "text" : item.kind,
+        apply: (v, completion, from, to) => {
+          const text = item.insertText ?? item.label;
+          if (item.kind === "snippet") snippet(lspSnippetToCodeMirror(text))(v, completion, from, to);
+          else v.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input.complete" });
+        },
+      }),
+    ),
+    validFor: /^[\w$]*$/,
+  };
+}
+
 async function completion(ctx: CompletionContext): Promise<CompletionResult | null> {
   const view = (ctx as { view?: EditorView }).view;
   if (!view) return null;
@@ -817,16 +882,30 @@ function renderMarkdown(md: string): HTMLElement {
   return root;
 }
 
+async function serverHover(view: EditorView, pos: number): Promise<{ text: string; range?: Range } | null> {
+  const ready = await readyClient(view);
+  if (!ready?.client.capabilities.hoverProvider) return null;
+  const result = await ready.client
+    .request("textDocument/hover", { textDocument: { uri: ready.uri }, position: toPosition(view.state.doc, pos) })
+    .catch(() => null);
+  const text = hoverText(result?.contents).trim();
+  return text ? { text, range: result.range as Range | undefined } : null;
+}
+
+/** Survol des extensions (`language-provider.hover`), à la suite de celui du serveur. */
+async function extensionHover(view: EditorView, pos: number): Promise<string[]> {
+  const path = view.state.facet(docPath);
+  const provider = providerFor("hover", path);
+  if (!provider || !path) return [];
+  return provider.hover(path, view.state.doc.toString(), toPosition(view.state.doc, pos)).catch(() => []);
+}
+
 const hover = hoverTooltip(
   async (view, pos) => {
-    const ready = await readyClient(view);
-    if (!ready?.client.capabilities.hoverProvider) return null;
-    const result = await ready.client
-      .request("textDocument/hover", { textDocument: { uri: ready.uri }, position: toPosition(view.state.doc, pos) })
-      .catch(() => null);
-    const text = hoverText(result?.contents).trim();
+    const [server, extra] = await Promise.all([serverHover(view, pos), extensionHover(view, pos)]);
+    const text = [server?.text, ...extra].filter(Boolean).join("\n\n").trim();
     if (!text) return null;
-    const range = result.range as Range | undefined;
+    const range = server?.range;
     return {
       pos: range ? toOffset(view.state.doc, range.start) : pos,
       end: range ? toOffset(view.state.doc, range.end) : pos,
@@ -926,13 +1005,28 @@ export function formatDocument(): boolean {
 editorHooks.beforeSave.push(async (path) => {
   let target: EditorView | null = null;
   withView((v) => (target = v.state.facet(docPath) === path ? v : null));
-  if (target && specFor(path)) await formatView(target);
+  if (target && (specFor(path) || providerFor("formatting", path))) await formatView(target);
 });
 
 /** Formate le document de la vue ; renvoie un message si c'est impossible. */
 async function formatView(view: EditorView): Promise<string | null> {
   {
     const ready = await readyClient(view);
+    // Sans serveur qui formate : l'extension qui déclare formater ce langage.
+    if (!ready?.client.capabilities.documentFormattingProvider) {
+      const path = view.state.facet(docPath);
+      const provider = providerFor("formatting", path);
+      if (provider && path) {
+        const before = view.state.doc;
+        const edits = await provider.format(path, before.toString()).catch(() => null);
+        if (!edits?.length || view.state.doc !== before) return null;
+        view.dispatch({
+          changes: edits.map((e) => ({ from: toOffset(before, e.range.start), to: toOffset(before, e.range.end), insert: e.newText.replace(/\r\n?/g, "\n") })),
+          userEvent: "format",
+        });
+        return null;
+      }
+    }
     if (!ready) return "Aucun serveur de langage pour ce fichier.";
     if (!ready.client.capabilities.documentFormattingProvider) return `${ready.client.spec.name} ne sait pas formater.`;
     const tabSize = view.state.facet(EditorState.tabSize);
@@ -1056,10 +1150,40 @@ async function runCodeAction(client: Client, action: any) {
 }
 
 /** Familles d'actions : `refactor` (extraire, déplacer…) ou `source.organizeImports`. */
+/** Actions des extensions (`language-provider.code-actions`) sur la sélection. */
+async function extensionActions(view: EditorView): Promise<{ label: string; run: () => void }[]> {
+  const path = view.state.facet(docPath);
+  const provider = providerFor("codeActions", path);
+  if (!provider || !path) return [];
+  const doc = view.state.doc;
+  const { from, to } = view.state.selection.main;
+  const actions = await provider.codeActions(path, doc.toString(), { start: toPosition(doc, from), end: toPosition(doc, to) }).catch(() => []);
+  return actions.map((a) => ({
+    label: `${a.title} · ${a.extensionName}`,
+    run: () => {
+      if (a.edits.length && view.state.doc === doc)
+        view.dispatch({
+          changes: a.edits.map((e) => ({ from: toOffset(doc, e.range.start), to: toOffset(doc, e.range.end), insert: e.newText.replace(/\r\n?/g, "\n") })),
+          userEvent: "extension.edit",
+        });
+      if (a.command) provider.runCommand(a.extension, a.command);
+    },
+  }));
+}
+
+function actionMenu(view: EditorView, items: { label: string; disabled?: boolean; run: () => void }[]) {
+  const coords = view.coordsAtPos(view.state.selection.main.head);
+  const at = { clientX: coords?.left ?? 200, clientY: coords?.bottom ?? 200, preventDefault() {}, stopPropagation() {} } as MouseEvent;
+  openMenu(at, items);
+}
+
 async function codeActionsAt(view: EditorView, only?: string[]) {
-  const ready = await readyClient(view);
-  if (!ready?.client.capabilities.codeActionProvider) return setError("Le serveur de langage ne propose pas d'actions de code.");
-  const { from, to, head } = view.state.selection.main;
+  const [ready, extra] = await Promise.all([readyClient(view), only ? Promise.resolve([]) : extensionActions(view)]);
+  if (!ready?.client.capabilities.codeActionProvider) {
+    if (extra.length) return actionMenu(view, extra.slice(0, 40));
+    return setError("Le serveur de langage ne propose pas d'actions de code.");
+  }
+  const { from, to } = view.state.selection.main;
   const doc = view.state.doc;
   const path = view.state.facet(docPath) ?? "";
   const nearby = (diagnostics[norm(path)] ?? []).filter(
@@ -1079,18 +1203,16 @@ async function codeActionsAt(view: EditorView, only?: string[]) {
     if (!wanted.length) return void notifyInfo("Le serveur de langage ne sait pas organiser les imports de ce fichier.");
     return void runCodeAction(ready.client, wanted[0]);
   }
-  if (!wanted.length) return void notifyInfo(only ? "Aucune refactorisation possible ici. Sélectionnez le code à extraire." : "Aucune action de code ici.");
+  if (!wanted.length && !extra.length) return void notifyInfo(only ? "Aucune refactorisation possible ici. Sélectionnez le code à extraire." : "Aucune action de code ici.");
   wanted.sort((a, b) => Number(!!b.isPreferred) - Number(!!a.isPreferred));
-  const coords = view.coordsAtPos(head);
-  const at = { clientX: coords?.left ?? 200, clientY: coords?.bottom ?? 200, preventDefault() {}, stopPropagation() {} } as MouseEvent;
-  openMenu(
-    at,
-    wanted.slice(0, 40).map((a) => ({
+  actionMenu(view, [
+    ...wanted.slice(0, 40).map((a) => ({
       label: (a.isPreferred ? "★ " : "") + a.title,
       disabled: !!a.disabled,
       run: () => void runCodeAction(ready.client, a),
     })),
-  );
+    ...extra.slice(0, 20),
+  ]);
 }
 
 export function showCodeActions(): boolean {
@@ -1592,7 +1714,7 @@ editorHooks.extensions.push(
   Prec.highest(semanticField),
   semanticPlugin,
   // Sources stables : l'autocomplétion reconnaît ses sources par identité.
-  EditorState.languageData.of(() => [{ autocomplete: completion }, { autocomplete: springSource }]),
+  EditorState.languageData.of(() => [{ autocomplete: completion }, { autocomplete: springSource }, { autocomplete: extensionCompletion }]),
   hover,
   keymap.of([
     { key: "F12", run: goToDefinition },

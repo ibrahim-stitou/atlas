@@ -1,6 +1,8 @@
 // Panneau du bas à onglets : Terminal, Problèmes, Sortie, Console de débogage.
 // Les onglets masqués restent montés (terminaux et défilement conservés).
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { activePanel, closePanel, extensionPanels, panelSlot, registerFrame, setActivePanel } from "../lib/extensionHost";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import { Sash } from "./Sash";
 import { TerminalPanel } from "./TerminalPanel";
@@ -20,6 +22,7 @@ const TABS: { id: PanelTab; label: string; keys?: string }[] = [
   { id: "debug", label: "Console de débogage", keys: "Ctrl+Shift+Y" },
   { id: "todo", label: "TODO" },
   { id: "ports", label: "Ports" },
+  { id: "extPanel", label: "Extension" },
 ];
 
 export function BottomPanel() {
@@ -28,7 +31,7 @@ export function BottomPanel() {
     <section class="terminal-panel" style={{ display: terminalVisible() ? "flex" : "none", height: `${terminalHeight()}px` }}>
       <Sash panel={TERMINAL} edge="top" size={terminalHeight} setSize={setTerminalHeight} />
       <header class="panel-tabs" role="tablist">
-        <For each={TABS}>
+        <For each={TABS.filter((tab) => tab.id !== "extPanel" || extensionPanels().length)}>
           {(tab) => (
             <button
               class="panel-tab"
@@ -74,7 +77,46 @@ export function BottomPanel() {
       <div class="panel-body" style={{ display: show("debug") }}>
         <DebugConsole />
       </div>
+      <div class="panel-body" style={{ display: show("extPanel") }}>
+        <ExtensionPanels />
+      </div>
     </section>
+  );
+}
+
+/** Panneaux des extensions : page isolée (`sandbox="allow-scripts"`, sans réseau), un onglet par panneau. */
+function ExtensionPanels() {
+  return (
+    <div class="ext-panels">
+      <div class="output-bar">
+        <For each={extensionPanels()}>
+          {(p) => (
+            <span class="ext-panel-tab" classList={{ active: activePanel() === panelSlot(p) }}>
+              <button onClick={() => setActivePanel(panelSlot(p))}>{p.title}</button>
+              <button class="terminal-action" title={t("Fermer")} onClick={() => closePanel(panelSlot(p))}>
+                ×
+              </button>
+            </span>
+          )}
+        </For>
+      </div>
+      <For each={extensionPanels()}>
+        {(p) => {
+          const slot = panelSlot(p);
+          onCleanup(() => registerFrame(slot, null));
+          return (
+            <iframe
+              class="ext-panel-frame"
+              title={p.title}
+              sandbox="allow-scripts"
+              src={convertFileSrc(p.key, "atlas-panel")}
+              style={{ display: activePanel() === slot ? "block" : "none" }}
+              ref={(el) => registerFrame(slot, el)}
+            />
+          );
+        }}
+      </For>
+    </div>
   );
 }
 

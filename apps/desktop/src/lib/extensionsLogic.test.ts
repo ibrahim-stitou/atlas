@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyTextEdits, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -398,6 +399,46 @@ describe("extensions avec code", () => {
     expect(v.main).toBeUndefined();
     expect(v.commands).toEqual([]);
     expect(v.unsupported).toEqual(["commandes", "code de l'extension"]);
+  });
+});
+
+describe("API 0.1.1 des extensions avec code", () => {
+  it("lit les fonctions de langage et les vues", () => {
+    const m = parseManifest("acme.hello", "atlas", {
+      main: "hello.wasm",
+      permissions: ["terminal", "workspace:read"],
+      contributes: {
+        languageFeatures: { completion: ["markdown", "markdown", "bad lang"], hover: ["*"], codeActions: "markdown", formatting: ["plaintext"] },
+        views: { explorer: [{ id: "hello.markers", name: "Marqueurs" }, { id: "hello.markers", name: "Doublon" }, { id: "sanspoint", name: "X" }], other: [{ id: "hello.b", name: "B" }] },
+      },
+    });
+    expect(m.languageFeatures).toEqual({ completion: ["markdown"], hover: ["*"], codeActions: [], formatting: ["plaintext"] });
+    expect(m.views).toEqual([
+      { id: "hello.markers", name: "Marqueurs", container: "explorer" },
+      { id: "hello.b", name: "B", container: "other" },
+    ]);
+    expect(m.permissions).toEqual(["terminal", "workspace:read"]);
+    expect(m.unsupported).toEqual([]);
+    expect(providesFeature(m, "completion", "markdown")).toBe(true);
+    expect(providesFeature(m, "completion", "plaintext")).toBe(false);
+    expect(providesFeature(m, "hover", "rust")).toBe(true);
+    expect(describePermission("terminal")).toBe("lancer des commandes dans un terminal");
+    expect(describeAccess({ time: 0, extension: "a.b", kind: "terminal", target: "git status", allowed: true })).toBe("terminal · git status");
+  });
+
+  it("sans composant, ni fonctions de langage ni vues", () => {
+    const m = parseManifest("a.b", "atlas", { contributes: { languageFeatures: { hover: ["*"] }, views: { explorer: [{ id: "a.v", name: "V" }] } } });
+    expect(m.languageFeatures.hover).toEqual([]);
+    expect(m.views).toEqual([]);
+    expect(parseLanguageFeatures(null).completion).toEqual([]);
+    expect(parseViews(["a"])).toEqual([]);
+  });
+
+  it("applique des modifications au texte", () => {
+    const r = (l1: number, c1: number, l2: number, c2: number) => ({ start: { line: l1, character: c1 }, end: { line: l2, character: c2 } });
+    expect(applyTextEdits("x FIXME y  \nok\n", [{ range: r(0, 9, 0, 11), newText: "" }, { range: r(0, 2, 0, 7), newText: "TODO" }])).toBe("x TODO y\nok\n");
+    expect(applyTextEdits("é a", [{ range: r(0, 2, 0, 3), newText: "b" }])).toBe("é b");
+    expect(applyTextEdits("a", [{ range: r(5, 0, 5, 0), newText: "!" }])).toBe("a!");
   });
 });
 

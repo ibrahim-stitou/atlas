@@ -15,10 +15,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{CmdResult, blocking, err};
 
-/// Au-delà, l'hôte est jugé bloqué. Il interrompt lui-même une extension après 5 s, mais la première
-/// compilation d'une extension TypeScript (environ 11 Mo) prend quelques secondes, davantage sur une
-/// machine lente.
-const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
+/// Au-delà, l'hôte est jugé bloqué. Il interrompt lui-même une extension après 5 s de code, mais un
+/// appel peut attendre l'API (réseau, programme, choix de l'utilisateur : 150 s au plus en tout),
+/// et la première compilation d'une extension TypeScript (environ 11 Mo) prend quelques secondes.
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(300);
 
 type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Value>>>>;
 
@@ -34,6 +34,84 @@ impl Drop for Running {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Pages des panneaux d'extension (`views.show-panel`), servies par le protocole `atlas-panel` :
+/// clé `<extension>~<panneau>~<n>` → page. Chaque affichage reçoit une nouvelle clé.
+#[derive(Default)]
+pub struct Panels {
+    pages: Mutex<Vec<(String, String)>>,
+    next: AtomicU64,
+}
+
+/// Panneaux gardés au plus (les plus anciens sont oubliés).
+const PANELS_KEPT: usize = 16;
+
+/// Politique de la page : ni réseau, ni ressources extérieures ; scripts et styles de la page seulement.
+const PANEL_CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
+
+/// Placé avant la page : `atlas.postMessage(texte)` envoie un message à l'extension.
+const PANEL_BRIDGE: &str = "<script>window.atlas=Object.freeze({postMessage:function(m){parent.postMessage({atlasPanel:true,message:String(m)},'*')}});</script>";
+
+impl Panels {
+    /// Range la page et renvoie sa clé.
+    fn store(&self, extension: &str, id: &str, html: &str) -> String {
+        let n = self.next.fetch_add(1, Ordering::Relaxed);
+        let key = format!("{extension}~{id}~{n}");
+        let prefix = format!("{extension}~{id}~");
+        let mut pages = self.pages.lock().unwrap();
+        pages.retain(|(k, _)| !k.starts_with(&prefix));
+        pages.push((key.clone(), format!("{PANEL_BRIDGE}{html}")));
+        let excess = pages.len().saturating_sub(PANELS_KEPT);
+        pages.drain(..excess);
+        key
+    }
+
+    fn page(&self, key: &str) -> Option<String> {
+        let pages = self.pages.lock().unwrap();
+        pages.iter().find(|(k, _)| k == key).map(|(_, p)| p.clone())
+    }
+}
+
+/// Protocole `atlas-panel` : page d'un panneau, avec sa politique de sécurité (l'iframe est isolée
+/// par `sandbox="allow-scripts"`).
+pub fn panel_protocol(
+    app: &AppHandle,
+    request: &tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    let key = request.uri().path().trim_start_matches('/');
+    let key = percent_decode(key);
+    match app.state::<Panels>().page(&key) {
+        Some(page) => tauri::http::Response::builder()
+            .header("Content-Type", "text/html; charset=utf-8")
+            .header("Content-Security-Policy", PANEL_CSP)
+            .header("X-Content-Type-Options", "nosniff")
+            .body(page.into_bytes()),
+        None => tauri::http::Response::builder()
+            .status(404)
+            .body(Vec::new()),
+    }
+    .unwrap_or_default()
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(b) = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[derive(Default)]
@@ -211,6 +289,18 @@ fn spawn(app: &AppHandle) -> CmdResult<Running> {
                 }
                 // Notification d'une extension (message à afficher…).
                 None if message.get("method").is_some() => {
+                    let mut message = message;
+                    // Page d'un panneau : rangée pour le protocole `atlas-panel`, l'interface reçoit sa clé.
+                    if message["method"] == "showPanel" {
+                        let p = &message["params"];
+                        let key = app.state::<Panels>().store(
+                            p["extension"].as_str().unwrap_or_default(),
+                            p["id"].as_str().unwrap_or_default(),
+                            p["html"].as_str().unwrap_or_default(),
+                        );
+                        message["params"]["html"] = Value::Null;
+                        message["params"]["key"] = json!(key);
+                    }
                     let _ = app.emit("ext-host://message", message);
                 }
                 None => {}
@@ -346,6 +436,39 @@ pub async fn extension_diagnose(
             "text": text,
         });
         app.state::<ExtHost>().request(&app, "diagnose", params)
+    })
+    .await?
+}
+
+/// Fonctions exportées facultatives de l'extension (API 0.1.1) : `language` (complétion, survol,
+/// actions de code, mise en forme), `treeChildren` (vue en arbre), `panelMessage` (panneau).
+#[tauri::command]
+pub async fn extension_call(
+    app: AppHandle,
+    extension: String,
+    main: String,
+    context: Context,
+    method: String,
+    params: Value,
+) -> CmdResult<Value> {
+    if !matches!(
+        method.as_str(),
+        "language" | "treeChildren" | "panelMessage"
+    ) {
+        return Err(format!("méthode refusée : {method}"));
+    }
+    let path = crate::extensions::component_path(&extension, &main)?;
+    blocking(move || {
+        let mut params = match params {
+            Value::Object(map) => map,
+            _ => serde_json::Map::new(),
+        };
+        params.insert("extension".into(), json!(extension));
+        params.insert("path".into(), json!(path));
+        params.insert("root".into(), json!(context.root));
+        params.insert("permissions".into(), json!(context.permissions));
+        app.state::<ExtHost>()
+            .request(&app, &method, Value::Object(params))
     })
     .await?
 }

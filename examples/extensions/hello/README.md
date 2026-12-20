@@ -11,6 +11,18 @@ Composant WebAssembly qui implémente l'API [`atlas:api`](../../../crates/atlas-
 - `hello.loop` et `hello.memory` montrent que l'hôte interrompt une extension qui boucle (5 s) ou qui
   dépasse sa mémoire (64 Mo), sans geler Atlas.
 
+Elle utilise aussi toute l'API 0.1.1 (monde `extension-full`) :
+- `hello.ask` pose des questions : liste de choix, saisie, confirmation, puis texte dans la barre d'état ;
+- `hello.decorate` surligne les marqueurs du fichier affiché (décorations) ;
+- `hello.find` compte les fichiers Markdown du projet (`workspace.find-files`) ;
+- `hello.terminal` lance `git status` dans un terminal d'Atlas (droit `terminal`) ;
+- `hello.task` propose les tâches du projet (scripts npm, cargo, `tasks.json`…) et lance la tâche choisie ;
+- `hello.panel` ouvre un panneau HTML qui échange des messages avec l'extension ;
+- fonctions de langage pour Markdown et texte (`contributes.languageFeatures`) : complétion des
+  marqueurs, survol, action « Retirer », mise en forme (espaces de fin de ligne) ;
+- vue « Marqueurs » (`contributes.views`) : fichiers qui portent le marqueur, puis leurs lignes ; un clic
+  ouvre la ligne (`hello.openMarker`).
+
 ```sh
 rustup target add wasm32-wasip2
 cargo build --release --target wasm32-wasip2
