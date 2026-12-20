@@ -123,6 +123,54 @@ export function parseViews(raw: unknown): ViewContribution[] {
   return out;
 }
 
+export interface ContextProviderContribution {
+  /** Nom tapé après `@` dans le panneau Claude (`jira` pour `@jira` ou `@jira:PROJ-12`). */
+  name: string;
+  description: string;
+  /** Commande du composant appelée avec le texte qui suit `@nom:` (chaîne JSON). */
+  command: string;
+  /** Indication de l'argument attendu (`clé du ticket`) : la mention est alors insérée avec `:`. */
+  argument?: string;
+}
+
+/** Noms déjà pris par les mentions d'Atlas. */
+const RESERVED_MENTIONS = new Set(["sélection", "selection", "problèmes", "problemes", "problems", "terminal", "changements", "changes", "diff"]);
+export const MAX_CONTEXT_PROVIDERS = 20;
+
+/** `contributes.contextProviders` : `[{ name, description, command, argument? }]`, noms uniques. */
+export function parseContextProviders(raw: unknown): ContextProviderContribution[] {
+  const out: ContextProviderContribution[] = [];
+  for (const p of arr(raw)) {
+    const name = str(p?.name).toLowerCase();
+    const command = str(p?.command);
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || RESERVED_MENTIONS.has(name) || out.some((o) => o.name === name)) continue;
+    if (!/^[A-Za-z][\w-]*(\.[\w-]+)+$/.test(command)) continue;
+    const argument = str(p?.argument).trim().slice(0, 60);
+    out.push({ name, description: str(p?.description).slice(0, 120) || name, command, ...(argument ? { argument } : {}) });
+    if (out.length >= MAX_CONTEXT_PROVIDERS) break;
+  }
+  return out;
+}
+
+/** Au-delà, le contexte d'un fournisseur est tronqué. */
+export const MAX_PROVIDED_CHARS = 60_000;
+
+/**
+ * Réponse d'un fournisseur de contexte : texte, `{ title?, body, lang? }`, ou `null` (rien à joindre).
+ * `undefined` pour une réponse d'une autre forme.
+ */
+export function providedContext(value: unknown, mention: string, extension: string): { title: string; body: string; lang?: string } | null | undefined {
+  if (value === null) return null;
+  const obj = typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  const body = typeof value === "string" ? value : typeof obj?.body === "string" ? obj.body : undefined;
+  if (body === undefined) return undefined;
+  if (!body.trim()) return null;
+  const title = typeof obj?.title === "string" && obj.title.trim() ? obj.title.trim().slice(0, 200) : `Contexte ${mention}`;
+  const lang = typeof obj?.lang === "string" && /^[\w+#.-]{1,20}$/.test(obj.lang) ? obj.lang : undefined;
+  const text = body.length > MAX_PROVIDED_CHARS ? `${body.slice(0, MAX_PROVIDED_CHARS)}\n… (tronqué)` : body;
+  return { title: `${title}, fourni par ${extension} :`, body: text, ...(lang ? { lang } : {}) };
+}
+
 /** Applique des modifications (positions LSP, UTF-16) à un texte, de la fin vers le début. */
 export function applyTextEdits(text: string, edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string {
   const lines = text.split("\n");
@@ -170,6 +218,8 @@ export interface ExtensionManifest {
   languageFeatures: LanguageFeatures;
   /** Vues en arbre remplies par le composant (`contributes.views`, format VS Code). */
   views: ViewContribution[];
+  /** Mentions `@` du panneau Claude remplies par le composant (`contributes.contextProviders`). */
+  contextProviders: ContextProviderContribution[];
   /** Plugin Claude Code du paquet (`contributes.claude.plugin`) : dossier relatif. */
   claudePlugin?: string;
   /** Droits demandés (`workspace:read`, `net:api.github.com`…), accordés à l'installation. */
@@ -302,6 +352,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
   const diagnostics = main ? languageList(c.diagnostics) : [];
   const languageFeatures = parseLanguageFeatures(main ? c.languageFeatures : undefined);
   const views = main ? parseViews(c.views) : [];
+  const contextProviders = main ? parseContextProviders(c.contextProviders) : [];
   // Plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks) : droit `claude` implicite.
   const claudePlugin = kind === "atlas" ? safeRelative(c.claude?.plugin)?.replace(/\/+$/, "") || undefined : undefined;
   const asked = main || claudePlugin ? strings(m.permissions) : [];
@@ -336,6 +387,7 @@ export function parseManifest(id: string, kind: PackageKind, raw: unknown): Exte
     diagnostics,
     languageFeatures,
     views,
+    contextProviders,
     claudePlugin,
     permissions: [...new Set(permissions.map((p) => p.toLowerCase()))],
     unsupported: [...new Set(unsupported)],

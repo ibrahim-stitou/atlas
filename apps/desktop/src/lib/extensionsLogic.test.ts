@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdits, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { applyTextEdits, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -566,5 +566,38 @@ describe("plugins Claude Code des extensions", () => {
     expect(hooks.message).toContain("Exécute du code isolé (WebAssembly) et demande à :\n• lire les fichiers du projet\n");
     expect(hooks.message).toContain("hors du bac à sable");
     expect(consentMessage({ displayName: "C", version: "1", main: "c.wasm", permissions: [] }).message).toContain("sans accès à vos fichiers");
+  });
+});
+
+describe("fournisseurs de contexte des extensions", () => {
+  it("lit contributes.contextProviders", () => {
+    expect(
+      parseContextProviders([
+        { name: "Jira", description: "Tickets", command: "acme.jira", argument: "clé du ticket" },
+        { name: "jira", description: "doublon", command: "acme.autre" },
+        { name: "terminal", description: "réservé", command: "acme.t" },
+        { name: "db schema", description: "espace", command: "acme.db" },
+        { name: "logs", command: "sans-point" },
+        { name: "logs", command: "acme.logs" },
+      ]),
+    ).toEqual([
+      { name: "jira", description: "Tickets", command: "acme.jira", argument: "clé du ticket" },
+      { name: "logs", description: "logs", command: "acme.logs" },
+    ]);
+    expect(parseContextProviders({ name: "x" })).toEqual([]);
+    const m = parseManifest("acme.x", "atlas", { contributes: { contextProviders: [{ name: "x", command: "acme.x" }] } });
+    expect(m.contextProviders).toEqual([]); // sans composant, rien pour répondre
+    expect(parseManifest("acme.x", "atlas", { main: "x.wasm", contributes: { contextProviders: [{ name: "x", command: "acme.x" }] } }).contextProviders).toHaveLength(1);
+  });
+
+  it("met en forme la réponse du composant", () => {
+    expect(providedContext("ligne 1", "@jira:P-1", "Jira")).toEqual({ title: "Contexte @jira:P-1, fourni par Jira :", body: "ligne 1" });
+    expect(providedContext({ title: "Ticket P-1", body: "x", lang: "md" }, "@jira:P-1", "Jira")).toEqual({ title: "Ticket P-1, fourni par Jira :", body: "x", lang: "md" });
+    expect(providedContext({ body: "x", lang: "pas un langage !" }, "@j", "J")).toEqual({ title: "Contexte @j, fourni par J :", body: "x" });
+    expect(providedContext(null, "@j", "J")).toBeNull();
+    expect(providedContext("  ", "@j", "J")).toBeNull();
+    expect(providedContext(42, "@j", "J")).toBeUndefined();
+    expect(providedContext({ title: "t" }, "@j", "J")).toBeUndefined();
+    expect(providedContext("a".repeat(MAX_PROVIDED_CHARS + 5), "@j", "J")?.body.endsWith("… (tronqué)")).toBe(true);
   });
 });

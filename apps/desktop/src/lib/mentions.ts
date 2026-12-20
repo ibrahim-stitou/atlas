@@ -1,5 +1,6 @@
 // Contexte des mentions du panneau Claude : chaque @ est remplacé, à l'envoi, par ce qu'il désigne.
 import { type ContextBlock, findMentions, SPECIAL_MENTIONS } from "./claudeLogic";
+import { contextProviders, provide } from "./contextProviders";
 import { rank } from "./fuzzy";
 import { type FileItem, git } from "./ipc";
 import { repo } from "./git";
@@ -21,11 +22,20 @@ export interface MentionOption {
   name: string;
   detail: string;
   special: boolean;
+  /** Fournisseur qui attend un argument : inséré avec `:`, sans espace. */
+  argument?: boolean;
 }
 
 /** Propositions pour la mention en cours de saisie : spéciales d'abord, puis fichiers du projet. */
 export async function mentionOptions(query: string): Promise<MentionOption[]> {
   const q = query.toLowerCase();
+  const providers = contextProviders();
+  // `@jira:…` : l'argument se tape librement.
+  const colon = q.indexOf(":");
+  if (colon >= 0 && providers.some((p) => p.name === q.slice(0, colon))) return [];
+  const provided = providers
+    .filter((p) => p.name.startsWith(q))
+    .map((p) => ({ name: p.name, detail: `${p.argument ? `${p.argument} · ` : ""}${p.description} · ${p.extensionName}`, special: true, argument: !!p.argument }));
   const specials = SPECIAL_MENTIONS.filter((m) => [m.name, ...m.aliases].some((n) => n.startsWith(q))).map((m) => ({
     name: m.name,
     detail: m.detail,
@@ -33,7 +43,7 @@ export async function mentionOptions(query: string): Promise<MentionOption[]> {
   }));
   const list: FileItem[] = await files().catch(() => []);
   const found = query ? rank(list, query, (f) => f.rel, 12).map((r) => r.item) : list.slice(0, 8);
-  return [...specials, ...found.map((f) => ({ name: f.rel, detail: "Fichier", special: false }))];
+  return [...specials, ...provided, ...found.map((f) => ({ name: f.rel, detail: "Fichier", special: false }))];
 }
 
 function absolute(path: string): string {
@@ -47,8 +57,14 @@ export async function resolveMentions(text: string): Promise<{ blocks: ContextBl
   const blocks: ContextBlock[] = [];
   const missing: string[] = [];
   const root = workspace();
-  for (const m of findMentions(text)) {
-    if (m.kind === "selection") {
+  const providers = contextProviders();
+  for (const m of findMentions(text, new Set(providers.map((p) => p.name)))) {
+    if (m.kind === "provider") {
+      const p = providers.find((p) => p.name === m.name);
+      const result = p ? await provide(p, m.query) : "fournisseur absent";
+      if (typeof result === "string") missing.push(`@${m.name}${m.query ? `:${m.query}` : ""} (${result})`);
+      else blocks.push(result);
+    } else if (m.kind === "selection") {
       const snap = editorSnapshot();
       const sel = snap?.selections[0];
       if (!snap || !sel) {

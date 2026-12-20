@@ -1349,6 +1349,15 @@ mod tests {
             run(&mut host, "hello.openMarker", "\"a.md#0\"").unwrap(),
             "\"ok\""
         );
+        // Fournisseur de contexte `@marqueurs` : réponse JSON, `null` quand rien ne correspond.
+        let provided: Value =
+            serde_json::from_str(&run(&mut host, "hello.markersContext", "\"\"").unwrap()).unwrap();
+        assert_eq!(provided["title"], "Lignes qui portent « FIXME » (1)");
+        assert_eq!(provided["body"], "a.md:1 x FIXME y");
+        assert_eq!(
+            run(&mut host, "hello.markersContext", "\"autre\"").unwrap(),
+            "null"
+        );
         assert_eq!(run(&mut host, "hello.panel", "null").unwrap(), "\"ok\"");
         let p = json!({ "panel": "hello.panel", "message": "ping" });
         host.view_call("acme.hello", &path, &ctx, "panelMessage", &p)

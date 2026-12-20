@@ -20,6 +20,8 @@ Elle utilise aussi toute l'API 0.1.1 (monde `extension-full`) :
 - `hello.panel` ouvre un panneau HTML qui échange des messages avec l'extension ;
 - fonctions de langage pour Markdown et texte (`contributes.languageFeatures`) : complétion des
   marqueurs, survol, action « Retirer », mise en forme (espaces de fin de ligne) ;
+- mention `@marqueurs` du panneau Claude (`contributes.contextProviders`) : joint au message les lignes
+  qui portent le marqueur ; `@marqueurs:docs` ne garde que les fichiers dont le chemin contient « docs » ;
 - vue « Marqueurs » (`contributes.views`) : fichiers qui portent le marqueur, puis leurs lignes ; un clic
   ouvre la ligne (`hello.openMarker`).
 

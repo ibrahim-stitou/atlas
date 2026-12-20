@@ -69,6 +69,7 @@ Une archive zip avec `atlas-extension.json` à la racine :
 | `contributes.diagnostics` | Langages (ou `*`) dont le composant relève les problèmes, à l'ouverture et à l'enregistrement ; demande `workspace:read`. |
 | `contributes.languageFeatures` | Fonctions de langage fournies par le composant (`language-provider`), par langage : `{ "markdown": ["completion", "hover", "codeActions", "formatting"] }`. |
 | `contributes.views` | Arbres fournis par le composant (`view-provider`), au format VS Code : `{ "explorer": [{ "id": "acme.todo", "name": "À faire" }] }`. Ils s'affichent dans « Vues des extensions » de la barre d'activité. |
+| `contributes.contextProviders` | Mentions `@` du panneau Claude remplies par le composant : `[{ "name": "jira", "description": "Tickets Jira", "argument": "clé du ticket", "command": "acme.jiraContext" }]`. Voir « Fournisseurs de contexte ». |
 | `contributes.claude` | Plugin Claude Code du paquet : `{ "plugin": "claude" }` (dossier au format des plugins de Claude Code). Voir « Plugin Claude Code ». Demande le droit `claude`, ajouté d'office. |
 | `permissions` | Droits demandés : `workspace:read`, `workspace:write`, `net:<domaine>`, `process:<programme>`, `secrets`, `terminal`, `claude`. Accordés par l'utilisateur avant le premier chargement, dans un dialogue qui détaille ce que l'extension demande. |
 
@@ -168,11 +169,32 @@ compétences (skills), des serveurs MCP et des hooks : un dossier du paquet au f
 Exemple sans code : [`examples/extensions/revue`](../examples/extensions/revue) (une commande, un
 agent de relecture, une compétence). Vérifier un plugin : `claude plugin validate <dossier>`.
 
+### Fournisseurs de contexte (`contributes.contextProviders`)
+
+Une extension avec code ajoute des mentions au panneau Claude, à côté de `@sélection`, `@problèmes`,
+`@terminal` et `@changements` : `@jira`, `@db-schema`, `@logs`… Elles sont proposées dans la liste du `@`
+(avec la description et le nom de l'extension), et remplacées à l'envoi par ce que le composant renvoie.
+
+- **Nom** : minuscules, chiffres et `-` (32 caractères au plus), hors des noms d'Atlas ; si deux
+  extensions prennent le même, la première l'emporte. 20 fournisseurs par extension au plus.
+- **Argument** : `@jira:PROJ-12` (ou `@"jira:bug ouvert"` avec des espaces). La commande `command` du
+  composant (`run-command`) reçoit le texte après `:` comme chaîne JSON (`"PROJ-12"`, `""` sans argument).
+  Avec `argument` (indication affichée), la mention choisie dans la liste est insérée avec `:`.
+- **Réponse** : du JSON : un texte, `{ "title": "…", "body": "…", "lang": "sql" }`, ou `null` quand il
+  n'y a rien à joindre. Au-delà de 60 000 caractères, le texte est tronqué ; au-delà de 30 s, le message
+  part sans ce contexte, et l'utilisateur en est averti comme pour les autres mentions sans contenu.
+- **Droits** : ceux de l'extension (`net:jira.acme.com`, `secrets`…), accordés à l'installation. Le
+  contexte n'est demandé que quand l'utilisateur écrit la mention.
+
+Exemple : `@marqueurs` de [`examples/extensions/hello`](../examples/extensions/hello) (les lignes qui
+portent le marqueur, `@marqueurs:docs` pour les seuls fichiers dont le chemin contient « docs »).
+
 ## Code
 
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src/lib/contextProviders.ts` | Fournisseurs de contexte des extensions : registre, appel du composant, délai |
 | `apps/desktop/src-tauri/src/claude_plugin.rs` | Plugins Claude Code des extensions : contenu (commandes, agents, compétences, MCP, hooks), dossiers vérifiés avant `--plugin-dir` |
 | `apps/desktop/src/lib/extensionsLogic.ts` | Lecture des manifestes, versions, conversion des thèmes VS Code (portées TextMate → couleurs Atlas, et → étiquettes de coloration) |
 | `apps/desktop/src/lib/textmate.ts` | Registre des grammaires, découpage ligne à ligne pour CodeMirror |

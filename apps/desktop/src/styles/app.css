@@ -316,8 +316,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .mention-list { position: absolute; left: 8px; right: 8px; bottom: calc(100% - 4px); max-height: 240px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); z-index: 20; padding: 3px; }
 .mention-option { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
 .mention-option.active { background: var(--selection, var(--bg-hover)); }
-.mention-name { font-family: var(--font-code); font-size: 12px; color: var(--fg-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mention-detail { font-size: 11px; opacity: 0.6; white-space: nowrap; }
+.mention-name { font-family: var(--font-code); font-size: 12px; color: var(--fg-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 70%; }
+.mention-detail { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* Barre d'état */
 .statusbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 10px; background: var(--bg-alt); border-top: 1px solid var(--border); font-size: 11px; }

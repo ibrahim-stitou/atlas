@@ -599,7 +599,7 @@ export function ClaudePanel() {
     if (!m) return;
     const caret = textarea.selectionStart;
     const value = input();
-    const inserted = m.slash ? `/${option.name} ` : mentionText(option.name);
+    const inserted = m.slash ? `/${option.name} ` : option.argument ? `@${option.name}:` : mentionText(option.name);
     setInput(value.slice(0, m.start) + inserted + value.slice(caret));
     setMention(null);
     queueMicrotask(() => {
@@ -847,6 +847,7 @@ export function ClaudePanel() {
                     class="mention-option"
                     classList={{ active: i() === m().index }}
                     role="option"
+                    title={option.detail}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       chooseMention(option);
@@ -855,6 +856,7 @@ export function ClaudePanel() {
                     <span class="mention-name">
                       {mention()?.slash ? "/" : "@"}
                       {option.name}
+                      {option.argument ? ":" : ""}
                     </span>
                     <span class="mention-detail">{option.detail}</span>
                   </div>

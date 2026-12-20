@@ -42,6 +42,24 @@ fn markers(text: &str, marker: &str) -> Vec<(u32, u32, u32)> {
     found
 }
 
+/// Chaîne JSON (les réponses des commandes sont du JSON).
+fn json(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn range(line: u32, start: u32, end: u32) -> Range {
     Range {
         start: Position { line, character: start },
@@ -184,6 +202,29 @@ impl Guest for Hello {
                 let (path, line) = id.rsplit_once('#').ok_or("élément inconnu")?;
                 editor::open_file(path, line.parse().ok())?;
                 Ok("\"ok\"".into())
+            }
+            // Fournisseur de contexte `@marqueurs` du panneau Claude : l'argument est le texte tapé
+            // après `@marqueurs:` (chaîne JSON), ici un filtre sur le chemin des fichiers.
+            "hello.markersContext" => {
+                let filter = args.trim().trim_matches('"').to_lowercase();
+                let marker = marker();
+                let mut lines = Vec::new();
+                for path in workspace::find_files("*.md", 200)? {
+                    if !path.to_lowercase().contains(&filter) {
+                        continue;
+                    }
+                    let text = workspace::read_file(&path).unwrap_or_default();
+                    let all: Vec<&str> = text.lines().collect();
+                    for (line, _, _) in markers(&text, &marker) {
+                        lines.push(format!("{path}:{} {}", line + 1, all[line as usize].trim()));
+                    }
+                }
+                lines.dedup(); // plusieurs marqueurs sur une ligne
+                if lines.is_empty() {
+                    return Ok("null".into());
+                }
+                let title = format!("Lignes qui portent « {marker} » ({})", lines.len());
+                Ok(format!("{{\"title\":{},\"body\":{}}}", json(&title), json(&lines.join("\n"))))
             }
             // Boucle sans fin : l'hôte l'interrompt après 5 s, Atlas reste fluide.
             "hello.loop" => {

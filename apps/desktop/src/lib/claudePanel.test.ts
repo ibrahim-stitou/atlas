@@ -19,6 +19,18 @@ describe("Mentions du panneau", () => {
     expect(findMentions("@bonjour tout le monde @src/")).toEqual([]);
   });
 
+  it("reconnaît les fournisseurs de contexte des extensions", () => {
+    const providers = new Set(["jira", "marqueurs"]);
+    expect(findMentions("vois @jira:PROJ-12, @Marqueurs et @\"jira:bug ouvert\" puis @jira:PROJ-12.", providers)).toEqual([
+      { kind: "provider", name: "jira", query: "PROJ-12" },
+      { kind: "provider", name: "marqueurs", query: "" },
+      { kind: "provider", name: "jira", query: "bug ouvert" },
+    ]);
+    // Sans l'extension, `@jira` n'est rien ; les mentions d'Atlas passent avant.
+    expect(findMentions("@jira:PROJ-12 @terminal", new Set())).toEqual([{ kind: "terminal" }]);
+    expect(findMentions("@terminal", new Set(["terminal"]))).toEqual([{ kind: "terminal" }]);
+  });
+
   it("détecte la mention en cours de saisie", () => {
     expect(mentionQuery("regarde @sr")).toEqual({ start: 8, query: "sr" });
     expect(mentionQuery("@")).toEqual({ start: 0, query: "" });

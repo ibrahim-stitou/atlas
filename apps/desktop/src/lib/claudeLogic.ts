@@ -121,7 +121,11 @@ export function testsPrompt(c: LensCode): string {
 
 // ── Mentions du panneau (@fichier, @sélection, @problèmes, @terminal) ──────────
 
-export type Mention = { kind: "selection" | "problems" | "terminal" | "changes" } | { kind: "file"; path: string };
+export type Mention =
+  | { kind: "selection" | "problems" | "terminal" | "changes" }
+  | { kind: "file"; path: string }
+  /** Fournisseur de contexte d'une extension : `@nom` ou `@nom:argument`. */
+  | { kind: "provider"; name: string; query: string };
 
 /** Mentions spéciales proposées dans la liste, avec leurs variantes acceptées à l'envoi. */
 export const SPECIAL_MENTIONS = [
@@ -135,19 +139,27 @@ const SPECIAL_BY_NAME = new Map<string, Mention["kind"]>(
   SPECIAL_MENTIONS.flatMap((m) => [m.name, ...m.aliases].map((n) => [n, m.kind] as const)),
 );
 
-/** Mentions présentes dans le texte, sans doublon. Un `@` collé à un mot (adresse e-mail) n'en est pas une. */
-export function findMentions(text: string): Mention[] {
+/**
+ * Mentions présentes dans le texte, sans doublon. Un `@` collé à un mot (adresse e-mail) n'en est pas une.
+ * `providers` : noms des fournisseurs de contexte des extensions (en minuscules).
+ */
+export function findMentions(text: string, providers: ReadonlySet<string> = new Set()): Mention[] {
   const out: Mention[] = [];
   const seen = new Set<string>();
   for (const m of text.matchAll(/(^|\s)@(?:"([^"\n]+)"|([^\s"]+))/g)) {
     const raw = m[2] ?? m[3].replace(/[.,;:!?)\]]+$/, "");
     const kind = SPECIAL_BY_NAME.get(raw.toLowerCase());
+    const colon = raw.indexOf(":");
+    const provider = (colon < 0 ? raw : raw.slice(0, colon)).toLowerCase();
     const mention: Mention | null = kind
       ? ({ kind } as Mention)
-      : /[/.]/.test(raw) && !raw.endsWith("/")
-        ? { kind: "file", path: raw }
-        : null;
-    const id = mention && (mention.kind === "file" ? `file:${mention.path}` : mention.kind);
+      : providers.has(provider)
+        ? { kind: "provider", name: provider, query: colon < 0 ? "" : raw.slice(colon + 1).trim() }
+        : /[/.]/.test(raw) && !raw.endsWith("/")
+          ? { kind: "file", path: raw }
+          : null;
+    const id =
+      mention && (mention.kind === "file" ? `file:${mention.path}` : mention.kind === "provider" ? `provider:${mention.name}:${mention.query}` : mention.kind);
     if (mention && id && !seen.has(id)) {
       seen.add(id);
       out.push(mention);

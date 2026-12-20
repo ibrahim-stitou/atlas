@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import type { Command } from "./commands";
+import { type ContextProvider, setContextProviders } from "./contextProviders";
 import { applyEditsTo, askChoice, type ExtensionDecoration, forgetExtension, openFileAt, pickFrom, runInTerminal, setDecorationsOf, setStatusOf, type TextEditJson } from "./extensionApi";
 import { extensionSettings, extensionSettingValue } from "./extensionSettings";
 import { type AccessEntry, describeAccess, describeProfile, type ExtensionProfile, sortProfiles, diagnosesLanguage, type ExtensionManifest, languageIdOf, providesFeature, projectRelative, shouldActivate, withAccess } from "./extensionsLogic";
@@ -101,6 +102,13 @@ export function setExtensionCommands(active: ExtensionManifest[], taken: Set<str
     }
   }
   setCommands(list);
+  const providers: ContextProvider[] = [];
+  for (const e of manifests.values()) {
+    for (const p of e.contextProviders) {
+      if (!providers.some((o) => o.name === p.name)) providers.push({ ...p, extension: e.id, extensionName: e.displayName, main: e.main as string });
+    }
+  }
+  setContextProviders(providers);
   setExtensionViews(
     [...manifests.values()].flatMap((e) => e.views.map((v) => ({ ...v, extension: e.id, extensionName: e.displayName }))),
   );
