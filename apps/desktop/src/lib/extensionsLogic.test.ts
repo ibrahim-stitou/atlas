@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -705,5 +705,45 @@ describe("outils Claude accordés par une extension", () => {
     expect(pluginToolAllowed("mcp__plugin_autre_docs__search", "revue", ["docs"])).toBe(false);
     expect(pluginToolAllowed("mcp__docs__search", "revue", ["docs"])).toBe(false);
     expect(pluginToolAllowed("Bash", "revue", ["docs"])).toBe(false);
+  });
+});
+
+describe("index Git des extensions", () => {
+  const sha = "ab".repeat(32);
+  const raw = {
+    extensions: [
+      {
+        id: "Acme.Hello",
+        displayName: "Bonjour",
+        description: "Exemple",
+        categories: ["Exemples"],
+        repository: "javascript:alert(1)",
+        versions: [
+          { version: "0.3.0", url: "https://x/0.3.0.atlasx", sha256: sha, engine: ">=0.3.0" },
+          { version: "0.10.0", url: "https://x/0.10.0.atlasx", sha256: sha, engine: ">=0.9.0" },
+          { version: "0.4.0", url: "https://x/0.4.0.atlasx", sha256: sha, engine: ">=0.4.0" },
+          { version: "0.5.0", url: "https://x/0.5.0.atlasx", sha256: "court" },
+        ],
+      },
+      { id: "acme.hello", versions: [{ version: "9.0.0", url: "https://x", sha256: sha }] },
+      { id: "../evil", versions: [{ version: "1.0.0", url: "https://x", sha256: sha }] },
+      { id: "acme.vide", versions: [] },
+    ],
+  };
+  it("lit les entrées valides, versions de la plus récente à la plus ancienne", () => {
+    const list = parseExtensionIndex(raw);
+    expect(list.map((e) => e.id)).toEqual(["acme.hello"]);
+    expect(list[0].versions.map((v) => v.version)).toEqual(["0.10.0", "0.4.0", "0.3.0"]);
+    expect(list[0]).toMatchObject({ publisher: "acme", displayName: "Bonjour", repository: undefined, categories: ["Exemples"] });
+    expect(parseExtensionIndex(null)).toEqual([]);
+  });
+  it("propose la plus récente version compatible", () => {
+    const [e] = parseExtensionIndex(raw);
+    expect(compareVersions("0.10.0", "0.9.1")).toBeGreaterThan(0);
+    expect(latestCompatible(e, "0.4.2")?.version).toBe("0.4.0");
+    expect(latestCompatible(e, "0.2.0")).toBeUndefined();
+    expect(indexUpdate(e, "0.3.0", "0.4.2")?.version).toBe("0.4.0");
+    expect(indexUpdate(e, "0.4.0", "0.4.2")).toBeUndefined();
+    expect(indexUpdate(e, "0.3.0", "0.9.0")?.version).toBe("0.10.0");
   });
 });

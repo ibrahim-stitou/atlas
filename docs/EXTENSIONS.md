@@ -14,6 +14,16 @@ sans code exécuté par Atlas. C'est la phase 1 du lot T du [backlog](BACKLOG.md
   sur Open VSX (30 résultats par page, triés par pertinence, avec l'éditeur, ✓ s'il est vérifié, et le nombre de
   téléchargements). Un résultat s'installe en un clic ; seules ses parties prises en charge (thèmes, snippets,
   langages, grammaires) sont actives, le reste est signalé à l'installation.
+- **Catalogue Atlas** : les extensions Atlas de l'index Git
+  [`atlas-extensions`](https://github.com/ibrahim-stitou/atlas-extensions) (un fichier par extension,
+  ajouté par pull request et vérifié en CI). La vue l'affiche sous les extensions installées, filtré par le
+  champ du haut ; une extension s'installe en un clic, dans sa version la plus récente compatible avec
+  Atlas. Atlas relit l'index, télécharge le paquet en HTTPS et le refuse si sa somme SHA-256 diffère de
+  l'index, ou si son manifeste n'annonce pas l'identifiant et la version attendus. Les droits sont
+  ensuite demandés comme pour un paquet installé à la main.
+- **Mises à jour** : une extension installée dont l'index propose une version plus récente et compatible
+  apparaît en tête de la vue, avec « Mettre à jour ». En développement, `ATLAS_EXT_INDEX` désigne un
+  autre index (URL HTTPS, ou fichier local dont les paquets peuvent alors être des chemins locaux).
 - Palette de commandes : **Extensions : installer depuis un fichier (.atlasx, .vsix)…** et
   **Extensions : gérer les extensions installées…**.
 - **Par projet** : quand un projet est ouvert, le bouton d'activation propose « dans ce projet » ou
@@ -250,6 +260,7 @@ dans les projets qui ont un `vitest.config.*`).
 | Fichier | Rôle |
 |---|---|
 | `apps/desktop/src-tauri/src/extensions.rs` | Installation (zip, chemins vérifiés, remplacement atomique), liste, désinstallation |
+| `apps/desktop/src-tauri/src/ext_index.rs` | Index Git des extensions : lecture, téléchargement, somme SHA-256 et manifeste vérifiés |
 | `apps/desktop/src/lib/claudeTools.ts` | Outils MCP des plugins d'extensions accordés sans demande |
 | `apps/desktop/src/lib/claudeActions.ts` | Actions Claude des extensions : registre, langage et framework du fichier, code lens |
 | `apps/desktop/src/lib/agentChecks.ts` | Vérifications des extensions sur le lot de Claude : registre, passage, résultats |

@@ -1085,6 +1085,74 @@ export function parseOpenVsxSearch(raw: unknown): { total: number; items: Remote
   return { total: typeof r.totalSize === "number" ? r.totalSize : items.length, items };
 }
 
+// ── Index Git des extensions Atlas ──────────────────────────────────────────
+
+/** Version publiée dans l'index ; Atlas relit l'URL (HTTPS) et la somme SHA-256 à l'installation. */
+export interface IndexVersion {
+  version: string;
+  /** Versions d'Atlas visées (`engines.atlas` du manifeste). */
+  engine?: string;
+}
+
+/** Extension de l'index `atlas-extensions`. */
+export interface IndexExtension {
+  id: string;
+  displayName: string;
+  description: string;
+  publisher: string;
+  categories: string[];
+  repository?: string;
+  /** De la plus récente à la plus ancienne. */
+  versions: IndexVersion[];
+}
+
+/** `a` est-elle plus récente que `b` (> 0), égale (0) ou plus ancienne (< 0) ? */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [parts(a), parts(b)];
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
+const VERSION = /^\d+\.\d+\.\d+([-+][\w.-]+)?$/;
+
+/** Extensions de l'index ; les entrées mal formées ou en double sont écartées. */
+export function parseExtensionIndex(raw: unknown): IndexExtension[] {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const seen = new Set<string>();
+  const out: IndexExtension[] = [];
+  for (const e of arr(r.extensions)) {
+    const id = str(e?.id).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/.test(id) || seen.has(id)) continue;
+    const versions = arr(e.versions)
+      .filter((v) => VERSION.test(str(v?.version)) && str(v?.url) !== "" && /^[0-9a-f]{64}$/i.test(str(v?.sha256)))
+      .map((v) => ({ version: str(v.version), engine: str(v.engine) || undefined }))
+      .sort((a, b) => compareVersions(b.version, a.version));
+    if (!versions.length) continue;
+    seen.add(id);
+    const repository = str(e.repository);
+    out.push({
+      id,
+      displayName: str(e.displayName).slice(0, 80) || id,
+      description: str(e.description).slice(0, 300),
+      publisher: id.split(".")[0],
+      categories: strings(e.categories).slice(0, 5),
+      repository: /^https:\/\//.test(repository) ? repository : undefined,
+      versions,
+    });
+  }
+  return out;
+}
+
+/** Version la plus récente compatible avec Atlas `app`. */
+export function latestCompatible(ext: IndexExtension, app: string): IndexVersion | undefined {
+  return ext.versions.find((v) => satisfies(app, v.engine));
+}
+
+/** Mise à jour proposée pour la version installée `current`, s'il y en a une compatible. */
+export function indexUpdate(ext: IndexExtension, current: string, app: string): IndexVersion | undefined {
+  const latest = latestCompatible(ext, app);
+  return latest && compareVersions(latest.version, current) > 0 ? latest : undefined;
+}
+
 // ── Paramètres des extensions ───────────────────────────────────────────────
 
 const MAX_NUMBER = Number.MAX_SAFE_INTEGER;

@@ -3,6 +3,7 @@ mod claude;
 mod claude_plugin;
 mod dap;
 mod ext_host;
+mod ext_index;
 mod extensions;
 mod fs;
 mod git;
@@ -184,6 +185,8 @@ pub fn run() {
             extensions::extension_uninstall,
             extensions::extension_open_vsx_info,
             extensions::extension_install_open_vsx,
+            ext_index::extension_index,
+            ext_index::extension_install_index,
             extensions::extension_open_vsx_search,
             ext_host::extension_run_command,
             ext_host::extension_activate,

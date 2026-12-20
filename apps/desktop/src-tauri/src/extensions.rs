@@ -19,7 +19,7 @@ const ATLAS_MANIFEST: &str = "atlas-extension.json";
 const VSIX_MANIFEST: &str = "extension/package.json";
 const VSIX_PREFIX: &str = "extension/";
 /// Taille maximale une fois extrait : une archive piégée ne doit pas remplir le disque.
-const MAX_SIZE: u64 = 256 * 1024 * 1024;
+pub(crate) const MAX_SIZE: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -94,6 +94,15 @@ fn component_in(root: &Path, id: &str, main: &str) -> CmdResult<PathBuf> {
     } else {
         Err(format!("composant introuvable : {main}"))
     }
+}
+
+/// Identifiant et version du paquet `bytes`, sans l'installer.
+pub(crate) fn package_identity(bytes: &[u8]) -> Result<(String, String), String> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("archive illisible : {e}"))?;
+    let (_, manifest) = read_manifest(&mut archive)?;
+    let version = manifest["version"].as_str().unwrap_or_default().to_string();
+    Ok((extension_id(&manifest)?, version))
 }
 
 /// Type et manifeste du paquet.
@@ -204,7 +213,7 @@ pub fn list(root: &Path) -> Vec<Installed> {
     out
 }
 
-fn uninstall(root: &Path, id: &str) -> Result<(), String> {
+pub(crate) fn uninstall(root: &Path, id: &str) -> Result<(), String> {
     let manifest = serde_json::json!({ "publisher": "x", "name": id });
     // Même règle que l'installation : pas de « .. » ni de séparateur.
     extension_id(&manifest)?;

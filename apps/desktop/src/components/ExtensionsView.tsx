@@ -9,6 +9,12 @@ import {
   installed,
   installFromFile,
   installFromOpenVsx,
+  appVersion,
+  extensionIndex,
+  indexError,
+  indexUpdates,
+  installFromIndex,
+  loadExtensionIndex,
   loadExtensions,
   loadRecommendations,
   recommendations,
@@ -16,7 +22,7 @@ import {
   chooseActivation,
   uninstallExtension,
 } from "../lib/extensions";
-import { matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
+import { latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
@@ -136,7 +142,7 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
 }
 
 /** Extension d'Open VSX, recommandée ou trouvée par la recherche, avec son bouton d'installation. */
-function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean }) {
+function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean; note?: string; label?: string; installTitle?: string; onInstall?: () => void }) {
   return (
     <li class="ext-item" title={[`${props.name} (${props.id})`, props.description].filter(Boolean).join("\n")}>
       <div class="ext-icon">
@@ -155,11 +161,11 @@ function RemoteItem(props: { id: string; name: string; description?: string; ver
               <span class="ext-version">{props.version}</span>
             </Show>
             {props.meta}
-            <Show when={props.unavailable}> · {tx("introuvable sur Open VSX")}</Show>
+            <Show when={props.unavailable}> · {props.note ?? tx("introuvable sur Open VSX")}</Show>
           </div>
-          <button class="ext-install" disabled={busy() === props.id || props.unavailable} title={tx("Installer depuis Open VSX")} onClick={() => void installFromOpenVsx(props.id)}>
+          <button class="ext-install" disabled={busy() === props.id || props.unavailable} title={props.installTitle ?? tx("Installer depuis Open VSX")} onClick={() => (props.onInstall ? props.onInstall() : void installFromOpenVsx(props.id))}>
             <Download size={12} />
-            <span>{busy() === props.id ? tx("Installation…") : tx("Installer")}</span>
+            <span>{busy() === props.id ? tx("Installation…") : (props.label ?? tx("Installer"))}</span>
           </button>
         </div>
       </div>
@@ -175,6 +181,7 @@ export function ExtensionsView() {
   createEffect(
     on([visible, workspace], ([v, root]) => {
       if (v) void loadExtensions().then(() => loadRecommendations(root));
+      if (v) void loadExtensionIndex();
     }),
   );
   const shown = () => installed().filter((e) => matchesFilter(e, filter()));
@@ -218,6 +225,8 @@ export function ExtensionsView() {
   );
   onCleanup(() => clearTimeout(timer));
   const remote = () => results().filter((r) => !installed().some((e) => e.id === r.id.toLowerCase()));
+  // Catalogue Atlas (index Git) : extensions non installées, filtrées comme la liste.
+  const catalog = () => extensionIndex().filter((e) => !installed().some((i) => i.id === e.id) && matchesFilter({ id: e.id, displayName: e.displayName, description: e.description, publisher: e.publisher }, filter()));
   const missing = () =>
     recommendations().filter(
       (r) => !installed().some((e) => e.id === r.id) && matchesFilter({ id: r.id, displayName: r.info?.displayName ?? "", description: r.info?.description ?? "", publisher: "" }, filter()),
@@ -231,7 +240,7 @@ export function ExtensionsView() {
           <button title={tx("Installer depuis un fichier (.atlasx, .vsix)…")} onClick={() => void installFromFile()}>
             <PackagePlus {...ICON} />
           </button>
-          <button title={tx("Relire les extensions")} onClick={() => void loadExtensions().then(() => loadRecommendations(workspace()))}>
+          <button title={tx("Relire les extensions")} onClick={() => void Promise.all([loadExtensions().then(() => loadRecommendations(workspace())), loadExtensionIndex(true)])}>
             <RefreshCw {...ICON} />
           </button>
         </div>
@@ -256,6 +265,28 @@ export function ExtensionsView() {
         </ul>
       </Show>
 
+      <Show when={indexUpdates().length}>
+        <h3 class="ext-section">
+          {tx("Mises à jour")} <span class="ext-count">{indexUpdates().length}</span>
+        </h3>
+        <ul class="ext-list">
+          <For each={indexUpdates()}>
+            {(u) => (
+              <RemoteItem
+                id={u.ext.id}
+                name={u.ext.displayName}
+                description={u.entry.description}
+                version={u.version}
+                meta={tx("installée : {version}", { version: u.ext.version })}
+                label={tx("Mettre à jour")}
+                installTitle={tx("Télécharger {version} depuis le catalogue Atlas (somme SHA-256 vérifiée)", { version: u.version })}
+                onInstall={() => void installFromIndex(u.ext.id, u.version)}
+              />
+            )}
+          </For>
+        </ul>
+      </Show>
+
       <h3 class="ext-section">
         {tx("Installées")} <span class="ext-count">{installed().length}</span>
       </h3>
@@ -269,6 +300,35 @@ export function ExtensionsView() {
       >
         <ul class="ext-list">
           <For each={shown()}>{(e) => <ExtensionItem ext={e} />}</For>
+        </ul>
+      </Show>
+
+      <Show when={catalog().length || indexError()}>
+        <h3 class="ext-section">
+          {tx("Catalogue Atlas")} <span class="ext-count">{catalog().length}</span>
+        </h3>
+        <Show when={indexError()}>
+          <p class="empty">{tx("Catalogue indisponible : {erreur}", { erreur: indexError()! })}</p>
+        </Show>
+        <ul class="ext-list">
+          <For each={catalog()}>
+            {(e) => {
+              const latest = () => latestCompatible(e, appVersion());
+              return (
+                <RemoteItem
+                  id={e.id}
+                  name={e.displayName}
+                  description={e.description}
+                  version={latest()?.version ?? e.versions[0].version}
+                  meta={[e.publisher, ...e.categories].join(" · ")}
+                  unavailable={!latest()}
+                  note={tx("demande Atlas {version}", { version: e.versions[0].engine ?? "?" })}
+                  installTitle={tx("Installer depuis le catalogue Atlas (somme SHA-256 vérifiée)")}
+                  onInstall={() => void installFromIndex(e.id, latest()!.version)}
+                />
+              );
+            }}
+          </For>
         </ul>
       </Show>
 

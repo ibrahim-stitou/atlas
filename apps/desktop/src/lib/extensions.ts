@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -322,6 +322,52 @@ export async function installFromOpenVsx(id: string) {
   setBusy(id);
   try {
     await invoke<string>("extension_install_open_vsx", { id });
+    await afterInstall(id);
+  } catch (e) {
+    notifyError(`Installation de ${id} impossible : ${e}`);
+  } finally {
+    setBusy(null);
+  }
+}
+
+// ── Index Git des extensions Atlas ─────────────────────────────────────────
+
+const [extensionIndex, setExtensionIndex] = createSignal<IndexExtension[]>([]);
+const [indexError, setIndexError] = createSignal<string | null>(null);
+const [appVersion, setAppVersion] = createSignal("0.0.0");
+export { appVersion, extensionIndex, indexError };
+let indexLoaded: Promise<void> | null = null;
+
+/** Lit l'index (une fois par session, ou à nouveau avec `force`) ; hors ligne, la vue l'indique. */
+export function loadExtensionIndex(force = false): Promise<void> {
+  if (!indexLoaded || force) {
+    indexLoaded = (async () => {
+      setAppVersion(await getVersion().catch(() => "0.0.0"));
+      try {
+        setExtensionIndex(parseExtensionIndex(JSON.parse(await invoke<string>("extension_index"))));
+        setIndexError(null);
+      } catch (e) {
+        setIndexError(String(e));
+      }
+    })();
+  }
+  return indexLoaded;
+}
+
+/** Mises à jour de l'index pour les extensions installées. */
+export function indexUpdates(): Array<{ ext: InstalledExtension; entry: IndexExtension; version: string }> {
+  return installed().flatMap((ext) => {
+    const entry = extensionIndex().find((e) => e.id === ext.id);
+    const update = entry && indexUpdate(entry, ext.version, appVersion());
+    return entry && update ? [{ ext, entry, version: update.version }] : [];
+  });
+}
+
+/** Télécharge `id` `version` d'après l'index ; Atlas vérifie la somme SHA-256 puis installe. */
+export async function installFromIndex(id: string, version: string) {
+  setBusy(id);
+  try {
+    await invoke<string>("extension_install_index", { id, version });
     await afterInstall(id);
   } catch (e) {
     notifyError(`Installation de ${id} impossible : ${e}`);
