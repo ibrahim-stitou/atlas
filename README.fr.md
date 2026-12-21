@@ -78,6 +78,12 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - Refactorisations, hiérarchies d'appels et de types, vue Structure
 - Emmet, fermeture automatique des balises et formatage à l'enregistrement
 
+### 📂 Tous les fichiers, tous les langages
+- **Visionneuse intégrée** : PDF, images (zoom, taille réelle, dimensions), audio et vidéo s'ouvrent dans un onglet ; les autres binaires montrent leur type et leurs premiers octets, avec « Ouvrir dans l'application » et « Afficher dans l'explorateur »
+- **Plus de 70 langages colorés** : SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX… ; `Dockerfile`, `Makefile`, `Gemfile`, `.env` reconnus à leur nom
+- **Serveurs de langage installables en un clic** : TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (schémas docker-compose, GitHub Actions, Kubernetes), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
+- Aperçu Markdown en direct, images locales comprises
+
 ### ☕ Java, Spring Boot et Jakarta EE
 - Serveur de langage Java (Eclipse JDT LS) installé en un clic et lancé avec votre propre JDK (Java 21 ou plus récent) ; projets Maven et Gradle importés automatiquement, Lombok compris
 - Coloration de Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML et `.properties` (configuration Spring), et JSP
@@ -143,7 +149,7 @@ Atlas se met à jour tout seul : les nouvelles versions sont téléchargées en 
 ### Premiers pas
 1. Installez [Claude Code](https://code.claude.com). Connectez-vous directement depuis le panneau Claude d'Atlas (bouton **Compte**).
 2. Lancez Atlas et ouvrez un dossier.
-3. Ouvrez un fichier : si son serveur de langage manque (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, Eclipse JDT LS pour Java, etc.), cliquez sur **Installer** dans la barre d'état.
+3. Ouvrez un fichier : si son serveur de langage manque (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, Eclipse JDT LS pour Java, `yaml-language-server`, `csharp-ls`, `sqls`, etc.), cliquez sur **Installer** dans la barre d'état.
 
 ## Vos identifiants restent chez vous
 
@@ -186,8 +192,8 @@ cargo test --workspace      # tests du cœur Rust
 Montez la version dans `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`, puis poussez un tag :
 
 ```bash
-git tag v0.5.1
-git push origin v0.5.1
+git tag v0.5.2
+git push origin v0.5.2
 ```
 
 GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans

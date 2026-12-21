@@ -6,6 +6,17 @@ Téléchargez l'installeur de votre système ci-dessous.
 
 Une fois installé, Atlas se met à jour tout seul : il télécharge les nouvelles versions en arrière-plan et propose « Redémarrer pour mettre à jour ».
 
+## Nouveautés de la 0.5.2 : tous les fichiers, tous les langages
+
+### Fichiers
+- **Visionneuse** : les PDF, images, fichiers audio et vidéo s'ouvrent dans un onglet au lieu de l'erreur « fichier binaire ». Images : ajustement, 100 %, zoom (Ctrl+molette) et dimensions. Les autres binaires (ZIP, Office, SQLite…) montrent leur type et leurs premiers octets, avec « Ouvrir dans l'application » et « Afficher dans l'explorateur ».
+- **Aperçu Markdown** : les images locales (`![](img/schema.png)`) s'affichent.
+
+### Langages
+- **Plus de 70 langages colorés** : SQL avec dialectes (PostgreSQL, MySQL, SQL Server, PL/SQL, Cassandra), Go, C et C++ avec analyse complète ; C#, Ruby, Shell, PowerShell, Dockerfile, TOML, INI/.env, Lua, Dart, Swift, R, Perl, Haskell, Elixir, Erlang, Clojure, OCaml, F#, Julia, Fortran, Protobuf, CMake, LaTeX, Jinja/Twig et d'autres. Une grammaire apportée par une extension VS Code reste prioritaire.
+- Fichiers reconnus à leur nom : `Dockerfile`, `Makefile`, `CMakeLists.txt`, `Gemfile`, `Jenkinsfile`, `.env.local`, `.gitignore`…
+- **Nouveaux serveurs de langage**, installables depuis la barre d'état : YAML (schémas docker-compose, GitHub Actions, Kubernetes…), Bash (avec les avertissements de ShellCheck), Dockerfile, SQL (sqls, téléchargé par Atlas sans Go ni compilateur), TOML (taplo), Svelte, C# (csharp-ls, version adaptée au SDK .NET installé), Ruby LSP (Ruby avec son Devkit) ; Dart et Lua détectés quand ils sont installés. Un serveur qui s'arrête au démarrage affiche ses dernières lignes d'erreur (sans les piles d'appels) ou indique comment l'installer.
+
 ## Nouveautés de la 0.5.1
 
 ### Extensions

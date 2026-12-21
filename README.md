@@ -78,6 +78,12 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - Refactorings, call and type hierarchies, and Outline view
 - Emmet, auto-closing tags, and format on save
 
+### 📂 Every File, Every Language
+- **Built-in viewer**: PDFs, images (fit, actual size, zoom, dimensions), audio and video open in a tab; other binaries show their type and first bytes, with "Open in application" and "Reveal in file explorer"
+- **70+ highlighted languages**: SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX…; `Dockerfile`, `Makefile`, `Gemfile`, `.env` recognized by name
+- **One-click language servers**: TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (docker-compose, GitHub Actions, Kubernetes schemas), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
+- Live Markdown preview, local images included
+
 ### ☕ Java, Spring Boot & Jakarta EE
 - Java language server (Eclipse JDT LS) installed in one click and run with your own JDK (Java 21 or later); Maven and Gradle projects are imported automatically, Lombok included
 - Highlighting for Java, Kotlin, Groovy (`build.gradle`), XML (`pom.xml`, `web.xml`), YAML and `.properties` (Spring configuration), and JSP
@@ -143,7 +149,7 @@ Atlas updates itself automatically: new versions are downloaded in the backgroun
 ### Getting Started
 1. Install [Claude Code](https://code.claude.com). Sign in directly from the Claude panel in Atlas (**Account** button).
 2. Launch Atlas and open a folder.
-3. Open a file: if its language server is missing (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, Eclipse JDT LS for Java, etc.), click **Install** in the status bar.
+3. Open a file: if its language server is missing (`pyright`, `intelephense`, `typescript-language-server`, `rust-analyzer`, Eclipse JDT LS for Java, `yaml-language-server`, `csharp-ls`, `sqls`, etc.), click **Install** in the status bar.
 
 ## Your Credentials Stay Local
 
@@ -188,8 +194,8 @@ The technical documentation is written in French.
 Bump the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`, then push a tag:
 
 ```bash
-git tag v0.5.1
-git push origin v0.5.1
+git tag v0.5.2
+git push origin v0.5.2
 ```
 
 GitHub Actions builds Windows, macOS, and Linux, signs the updates, and publishes the release in
