@@ -37,6 +37,7 @@ import { ProjectStats } from "./components/ProjectStats";
 import { HelpSheet } from "./components/HelpSheet";
 import { customTitleBar, TitleBar } from "./components/TitleBar";
 import { Welcome } from "./components/Welcome";
+import { FileViewer } from "./components/FileViewer";
 import { markUiReady } from "./lib/perf";
 import { BottomPanel } from "./components/BottomPanel";
 import { applyKeybindings, installShortcuts } from "./lib/commands";
@@ -57,7 +58,7 @@ import {
   sidebarWidth,
   zen,
 } from "./lib/ui";
-import { activePath, confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
+import { activePath, activeViewer, confirmQuit, mountEditor, tabs, workspace } from "./lib/workspace";
 import { windowTitle } from "./lib/windowTitleLogic";
 
 export function App() {
@@ -161,7 +162,8 @@ export function App() {
           <Breadcrumbs />
           <div class="editor-area">
             <DebugToolbar />
-            <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 }} />
+            <div class="editor" ref={editorHost} classList={{ empty: tabs.length === 0 || !!activeViewer() }} />
+            <FileViewer />
             <SecondaryPane />
             <DiffView />
             <GitLogView />

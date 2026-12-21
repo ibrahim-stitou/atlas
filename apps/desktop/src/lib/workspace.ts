@@ -49,6 +49,8 @@ import { spellChecker } from "./spell";
 import { spellLanguages } from "./spellLogic";
 import { setSettingsView } from "./ui";
 import { detectEol, type Eol, normalizeEol } from "./text";
+import { isBinaryError, isMediaPath, type ViewerInfo } from "./viewerLogic";
+import { invoke } from "@tauri-apps/api/core";
 
 export type { Eol };
 
@@ -63,6 +65,8 @@ export interface Tab {
   preview?: boolean;
   /** Fichier supprimé du disque hors d'Atlas : onglet barré, le contenu reste enregistrable. */
   deleted?: boolean;
+  /** Fichier qui n'est pas du texte (image, PDF, média, binaire), montré par la visionneuse. */
+  viewer?: ViewerInfo;
 }
 
 export const [workspace, setWorkspace] = createSignal<string | null>(null);
@@ -595,11 +599,18 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
   setError(null);
   path = tabPathOf(path);
   let replaced: string | null = null;
+  if (tabOf(path)?.viewer) {
+    if (!opts.preview) keepTab(path);
+    activate(path);
+    return;
+  }
   if (!docs.has(path)) {
+    if (isMediaPath(path)) return openViewer(path, opts);
     let text: string;
     try {
       text = await fs.readFile(path);
     } catch (e) {
+      if (isBinaryError(e)) return openViewer(path, opts);
       setError(String(e));
       return;
     }
@@ -622,11 +633,44 @@ export async function openFile(path: string, at?: { line: number; column?: numbe
   persistSession();
 }
 
+/** Ouvre `path` dans la visionneuse (image, PDF, audio, vidéo, binaire) : onglet sans texte. */
+async function openViewer(path: string, opts: { preview?: boolean }) {
+  let info: ViewerInfo;
+  try {
+    info = await invoke<ViewerInfo>("viewer_open", { path });
+  } catch (e) {
+    setError(String(e));
+    return;
+  }
+  if (!tabOf(path)) {
+    const preview = !!opts.preview && settings["workbench.editor.previewTabs"];
+    const old = preview ? tabs.findIndex((t) => t.preview && !t.dirty) : -1;
+    const tab: Tab = { path, name: baseName(path), dirty: false, eol: detectEol(""), preview: preview || undefined, viewer: info };
+    setTabs(produce((t) => (old >= 0 ? t.splice(old + 1, 0, tab) : t.push(tab))));
+    activate(path);
+    if (old >= 0) forceClose(tabs[old].path);
+  } else activate(path);
+  persistSession();
+}
+
+/** Onglet actif montré par la visionneuse (pas de texte à modifier). */
+export function activeViewer(): ViewerInfo | undefined {
+  const path = activePath();
+  return path ? tabs.find((t) => t.path === path)?.viewer : undefined;
+}
+
 export function activate(path: string) {
   if (activePath() === path) return;
   noteJump();
   if (settings["files.autoSave"] === "onFocusChange") void saveAll();
   stashActive();
+  if (tabOf(path)?.viewer) {
+    // L'éditeur, caché, ne garde pas le texte précédent : une frappe ne peut plus le modifier.
+    setActivePath(path);
+    view?.setState(EditorState.create({ extensions: extensions() }));
+    persistSession();
+    return;
+  }
   const doc = docs.get(path);
   if (!doc || !view) return;
   setActivePath(path);
@@ -842,10 +886,17 @@ export function renamePaths(from: string, to: string) {
     if (!under(old, from)) continue;
     // Les chemins viennent tous du cœur Rust, avec les mêmes séparateurs que `from`.
     const next = to + old.slice(from.length);
-    const doc = docs.get(old)!;
+    const doc = docs.get(old);
     docs.delete(old);
-    docs.set(next, doc);
+    if (doc) docs.set(next, doc);
     setTabs(i, { path: next, name: baseName(next) });
+    if (tabs[i].viewer) {
+      // La visionneuse sert le fichier par son chemin : nouvelle clé pour le nouveau chemin.
+      void invoke<ViewerInfo>("viewer_open", { path: next }).then(
+        (info) => setTabs((t) => t.path === next, "viewer", info),
+        () => {},
+      );
+    }
     if (activePath() === old) setActivePath(next);
     const side = secondary();
     if (side?.path === old) setSecondary({ ...side, path: next });
@@ -884,11 +935,18 @@ export async function restoreSession(root: string) {
   configCache.clear();
   try {
     for (const p of paths) {
+      if (tabOf(p)) continue;
       try {
-        const text = await fs.readFile(p);
+        const pinned = Array.isArray(saved.pinned) && saved.pinned.includes(p) ? true : undefined;
+        let text: string | null = null;
+        if (!isMediaPath(p)) text = await fs.readFile(p).catch((e) => (isBinaryError(e) ? null : Promise.reject(e)));
+        if (text === null) {
+          const info = await invoke<ViewerInfo>("viewer_open", { path: p });
+          setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(""), pinned, viewer: info })));
+          continue;
+        }
         if (docs.has(p)) continue;
         docs.set(p, newDoc(p, text));
-        const pinned = Array.isArray(saved.pinned) && saved.pinned.includes(p) ? true : undefined;
         setTabs(produce((t) => t.push({ path: p, name: baseName(p), dirty: false, eol: detectEol(text), pinned })));
         applyLanguage(p);
         void loadEditorConfig(p);
@@ -899,6 +957,6 @@ export async function restoreSession(root: string) {
   } finally {
     restoring = false;
   }
-  const active = typeof saved.active === "string" && docs.has(saved.active) ? saved.active : tabs[0]?.path;
+  const active = typeof saved.active === "string" && tabOf(saved.active) ? saved.active : tabs[0]?.path;
   if (active) activate(active);
 }

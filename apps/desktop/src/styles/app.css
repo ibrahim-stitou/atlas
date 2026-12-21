@@ -151,6 +151,26 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .editor-area { flex: 1; min-height: 0; position: relative; display: flex; }
 .editor { flex: 1; min-height: 0; min-width: 0; }
 .editor.empty { visibility: hidden; }
+/* Visionneuse : images, PDF, audio, vidéo, binaires */
+.file-viewer { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--bg); }
+.file-viewer-head { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--border); color: var(--fg); font-size: 12px; }
+.file-viewer-kind { color: var(--fg-strong); font-weight: 600; }
+.file-viewer-spacer { flex: 1; }
+.file-viewer-tools { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; }
+.file-viewer-tools button.on, .file-viewer-head button.on { border-color: var(--accent); color: var(--accent); }
+.file-viewer-image { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 16px;
+  background-color: var(--bg-alt); background-image: linear-gradient(45deg, color-mix(in srgb, var(--fg) 8%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--fg) 8%, transparent) 75%), linear-gradient(45deg, color-mix(in srgb, var(--fg) 8%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--fg) 8%, transparent) 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.file-viewer-image img { margin: auto; image-rendering: auto; }
+.file-viewer-image.fit img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.file-viewer-pdf { flex: 1; min-height: 0; width: 100%; border: none; background: #fff; }
+.file-viewer-center { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.file-viewer-video { max-width: 100%; max-height: 100%; background: #000; }
+.file-viewer-binary { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; color: var(--fg); }
+.file-viewer-note { color: var(--fg-muted, var(--fg)); font-size: 12px; }
+.file-viewer-hex { font-family: var(--font-code); font-size: 12px; line-height: 1.5; margin: 0; white-space: pre; }
+.file-viewer-hex .hex-offset { color: var(--accent); }
+.file-viewer-hex .hex-ascii { color: var(--fg-strong); }
 .editor .cm-editor { height: 100%; }
 .editor .cm-scroller { font-family: var(--font-code); }
 /* Écran d'accueil */

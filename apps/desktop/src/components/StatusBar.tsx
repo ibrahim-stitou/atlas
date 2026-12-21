@@ -193,7 +193,10 @@ export function StatusBar() {
         )}
       </For>
       <span class="spacer" />
-      <Show when={activeTab()}>
+      <Show when={activeTab()?.viewer}>
+        {(v) => <span class="status-item">{v().kind === "binary" ? t("Fichier binaire") : v().mime}</span>}
+      </Show>
+      <Show when={activeTab()?.viewer ? undefined : activeTab()}>
         {(tab) => (
           <>
             <Show when={lockOf(tab().path)}>

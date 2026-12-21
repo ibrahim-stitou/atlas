@@ -13,6 +13,7 @@ mod spring;
 mod system;
 mod terminal;
 mod updates;
+mod viewer;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
 
@@ -98,6 +99,12 @@ pub fn run() {
         .manage(ext_host::Panels::default())
         .register_uri_scheme_protocol("atlas-panel", |ctx, request| {
             ext_host::panel_protocol(ctx.app_handle(), &request)
+        })
+        // Fichiers de la visionneuse (images, PDF, médias) : lus hors du fil de l'interface.
+        .manage(viewer::Viewers::default())
+        .register_asynchronous_uri_scheme_protocol("atlas-file", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(viewer::file_protocol(&app, &request)));
         })
         .manage(claude::ClaudeState::default())
         .manage(claude::AssistState::default())
@@ -185,6 +192,8 @@ pub fn run() {
             claude_plugin::extension_claude_plugin,
             extensions::extension_uninstall,
             extensions::extension_open_vsx_info,
+            viewer::viewer_open,
+            viewer::viewer_system_open,
             extensions::extension_open_vsx_details,
             extensions::extension_readme,
             extensions::extension_install_open_vsx,
