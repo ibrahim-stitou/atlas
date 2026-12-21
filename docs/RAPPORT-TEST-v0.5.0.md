@@ -149,13 +149,13 @@ Textes restés en français en mode English :
 
 | # | État | Ce qui a été fait |
 | --- | --- | --- |
-| B1 | 🟡 contourné | Une extension bloquée par « droits non accordés » affiche un bouton « Accorder les droits », dans la liste et dans sa fiche. La cause du premier échec n'a pas été reproduite. |
-| B2 | ⚪ à confirmer | Le plugin de dialogue rattache la boîte à la fenêtre d'Atlas, qui est donc modale pour un utilisateur. Le pilotage par le port de débogage contourne ce blocage : c'est probablement un artefact du test. |
+| B1 | ✅ expliqué | Cause trouvée au test de la 0.5.1 (C2) : le pilotage par le port de débogage valide ou ferme la boîte « droits de l'extension » à la place de l'utilisateur. Sans l'outil de test, la boîte attend la réponse. Le bouton « Accorder les droits » reste utile après un refus. |
+| B2 | ✅ artefact du test | Confirmé au test de la 0.5.1 (C2) : la boîte est modale pour un utilisateur ; seul l'outil de test la contourne. |
 | B3 | ✅ | TypeScript 7 (compilateur natif, sans `tsserver.js`) : Atlas lance `tsc --lsp --stdio`. Sinon il utilise `typescript-language-server`, comme avant. |
 | B4 | ✅ | Un onglet dont le fichier a disparu est barré. Son infobulle indique que Ctrl+S le recrée. |
 | B5 | ✅ | Ces textes sont maintenant traduits en anglais : panneau Claude, barre d'état, bouton Exécuter, aperçu des thèmes. |
 | B6 | ✅ | Les couleurs dérivées d'un thème VS Code sont choisies opaques et assez contrastées (WCAG 4,5:1 pour le texte, 3:1 pour l'accent). |
-| B7 | 🟡 source corrigée | L'accord est corrigé dans `examples/extensions/hello`. Le paquet du catalogue sera republié avec la prochaine version de l'exemple. |
+| B7 | ✅ | Exemple `acme.hello` 0.4.1 publié dans le catalogue (« 1 fichier Markdown »). |
 | A1 | ✅ | Ctrl+H ouvre la recherche et place le curseur dans le champ « remplacer ». |
 | A2 | ✅ | Échap ferme le centre de notifications (vérifié dans l'interface). |
 | A3 | ✅ | Un appel coupé à 5 s ne produit qu'une notification, avec les actions Désactiver et Profil. |
