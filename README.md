@@ -195,8 +195,8 @@ The technical documentation is written in French.
 Bump the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`, then push a tag:
 
 ```bash
-git tag v0.5.2
-git push origin v0.5.2
+git tag v0.5.3
+git push origin v0.5.3
 ```
 
 GitHub Actions builds Windows, macOS, and Linux, signs the updates, and publishes the release in

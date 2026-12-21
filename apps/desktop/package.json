@@ -2,7 +2,7 @@
   "name": "@atlas/desktop",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "scripts": {
     "dev:web": "vite",

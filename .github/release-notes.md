@@ -6,6 +6,16 @@ Téléchargez l'installeur de votre système ci-dessous.
 
 Une fois installé, Atlas se met à jour tout seul : il télécharge les nouvelles versions en arrière-plan et propose « Redémarrer pour mettre à jour ».
 
+## Nouveautés de la 0.5.3 : frameworks détectés, prêts à lancer
+
+Le bouton **Exécuter** (Ctrl+F5) reconnaît le framework du projet et propose sa commande de lancement :
+- **Python** : Django (`runserver`, test, migrate…), FastAPI (`uvicorn` avec le module et l'application trouvés), Flask (`flask run --debug`), `pytest` ; l'interpréteur du `.venv` du projet est utilisé, ou uv et Poetry s'ils gèrent le projet.
+- **Ruby** : Rails (`bin/rails server`, tests ou RSpec, `db:migrate`, console), applications Rack.
+- **.NET** : `dotnet watch` et `dotnet run` pour chaque projet exécutable d'une solution (sans les projets de test), build, test, restore.
+- **Flutter et Dart** : `flutter run`, test, analyze, pub get.
+- **Go, Elixir/Phoenix, Symfony, Deno, Swift, CMake, sbt, Zig** et les cibles d'un **Makefile**.
+- **JavaScript** : Next.js, Nuxt, Angular, NestJS, SvelteKit, Astro, Expo… sont nommés à côté de leurs scripts npm ; `start:dev` (NestJS) et `develop` (Gatsby) sont reconnus comme lancement.
+
 ## Nouveautés de la 0.5.2 : tous les fichiers, tous les langages
 
 ### Fichiers
