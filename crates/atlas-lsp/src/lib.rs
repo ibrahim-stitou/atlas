@@ -4,6 +4,7 @@
 
 pub mod install;
 pub mod jdtls;
+pub mod sqls;
 
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Write};

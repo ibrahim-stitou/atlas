@@ -182,6 +182,7 @@ pub fn run() {
             lsp::lsp_tsserver,
             lsp::lsp_typescript_native,
             lsp::lsp_jdtls_launch,
+            lsp::lsp_sqls_path,
             lsp::java_debug_bundle,
             lsp::jdt_source_path,
             spring::spring_metadata,

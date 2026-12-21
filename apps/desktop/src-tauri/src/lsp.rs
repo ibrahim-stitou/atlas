@@ -206,11 +206,32 @@ pub fn lsp_install_plan(name: String) -> Option<String> {
             jdtls::SIZE_MB
         ));
     }
+    if name == SQLS {
+        use atlas_lsp::sqls;
+        return sqls::asset().map(|(asset, _)| {
+            format!(
+                "téléchargement de sqls {} (environ {} Mo, github.com/sqls-server) dans le dossier de données d'Atlas : {asset}",
+                sqls::VERSION,
+                sqls::SIZE_MB
+            )
+        });
+    }
     atlas_lsp::install::plan(&name).map(|p| p.display())
 }
 
 /// Nom du serveur Java dans le catalogue de l'interface.
 const JDTLS: &str = "Eclipse JDT LS";
+/// Nom du serveur SQL (sqls) dans le catalogue de l'interface.
+const SQLS: &str = "SQL";
+
+/// sqls : celui installé par Atlas, sinon celui du PATH ; `None` s'il est absent.
+#[tauri::command]
+pub fn lsp_sqls_path() -> CmdResult<Option<String>> {
+    let base = crate::fs::app_data_dir()?;
+    Ok(atlas_lsp::sqls::installed(&base)
+        .or_else(|| atlas_lsp::install::find_tool("sqls"))
+        .map(|p| p.to_string_lossy().into_owned()))
+}
 
 /// Installe le serveur `name` du catalogue ; renvoie la fin de la sortie de l'installeur.
 #[tauri::command]
@@ -227,6 +248,19 @@ pub async fn lsp_install(name: String) -> CmdResult<String> {
             "Eclipse JDT LS {} installé dans {}",
             atlas_lsp::jdtls::VERSION,
             home.display()
+        ));
+    }
+    if name == SQLS {
+        let base = crate::fs::app_data_dir()?;
+        let exe = tauri::async_runtime::spawn_blocking(move || {
+            atlas_lsp::sqls::download_and_install(&base)
+        })
+        .await
+        .map_err(err)??;
+        return Ok(format!(
+            "sqls {} installé : {}",
+            atlas_lsp::sqls::VERSION,
+            exe.display()
         ));
     }
     let plan = atlas_lsp::install::plan(&name)

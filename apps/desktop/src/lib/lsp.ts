@@ -183,18 +183,22 @@ const SERVERS: ServerSpec[] = [
   },
   { name: "Dockerfile", commands: ["docker-langserver"], args: ["--stdio"], languages: { dockerfile: "dockerfile", containerfile: "dockerfile", "@dockerfile": "dockerfile" }, install: "npm i -g dockerfile-language-server-nodejs" },
   {
-    // sqls : complétion des mots-clés et mise en forme ; avec un fichier de connexion
-    // (.sqls.yml / config.yml), complétion des tables et colonnes de la base.
+    // sqls : complétion des mots-clés et mise en forme ; avec une connexion déclarée
+    // (~/.config/sqls/config.yml), complétion des tables et colonnes de la base.
     name: "SQL",
-    commands: ["sqls"],
+    commands: [],
     args: [],
     languages: { sql: "sql", ddl: "sql", dml: "sql", pgsql: "sql", psql: "sql", mysql: "sql" },
-    install: "go install github.com/sqls-server/sqls@latest",
+    install: "téléchargement de sqls (github.com/sqls-server) dans le dossier de données d'Atlas",
+    launch: async () => {
+      const command = await invoke<string | null>("lsp_sqls_path");
+      return command ? { command, args: [] } : null;
+    },
   },
   // Le paquet npm de taplo n'inclut pas le serveur : version complète compilée avec Cargo.
   { name: "TOML", commands: ["taplo"], args: ["lsp", "stdio"], languages: { toml: "toml", "@toml": "toml" }, install: "cargo install taplo-cli --locked --features lsp" },
   { name: "Svelte", commands: ["svelteserver"], args: ["--stdio"], languages: { svelte: "svelte" }, install: "npm i -g svelte-language-server" },
-  { name: "C#", commands: ["csharp-ls"], args: [], languages: { cs: "csharp", csx: "csharp" }, install: "dotnet tool install --global csharp-ls" },
+  { name: "C#", commands: ["csharp-ls"], args: [], languages: { cs: "csharp", csx: "csharp" }, install: "dotnet tool install --global csharp-ls (SDK .NET 10 ou plus récent)" },
   { name: "Ruby LSP", commands: ["ruby-lsp"], args: [], languages: { rb: "ruby", rake: "ruby", gemspec: "ruby", ru: "ruby", "@ruby": "ruby" }, install: "gem install ruby-lsp" },
   {
     name: "Dart",
@@ -317,7 +321,7 @@ type Status = "starting" | "ready" | "missing" | "installing" | "stopped" | "fai
 /** État par serveur (nom), pour la barre d'état. */
 export const [lspStatus, setLspStatus] = createStore<Record<string, Status>>({});
 /** Dernière erreur de démarrage de chaque serveur. */
-const [lspErrors, setLspErrors] = createStore<Record<string, string>>({});
+const [lspErrors, setLspErrors] = createStore<Record<string, string | undefined>>({});
 
 export class Client {
   private nextId = 1;
@@ -454,6 +458,12 @@ export class Client {
       appendOutput(this.spec.name, msg.params.message);
   }
 
+  /** Processus terminé : les requêtes en attente (initialize compris) échouent au lieu de rester pendantes. */
+  exited(): void {
+    for (const w of this.pending.values()) w.reject(new Error("serveur arrêté"));
+    this.pending.clear();
+  }
+
   /** Arrête le serveur ; la promesse est tenue quand son processus est terminé. */
   stop(): Promise<void> {
     endJobs(`lsp:${this.spec.name}:`);
@@ -491,6 +501,7 @@ void listen<number>("lsp://exit", (e) => {
   byId.delete(e.payload);
   clients.delete(client.spec.name);
   setLspStatus(client.spec.name, "stopped");
+  client.exited();
 });
 
 /** Serveurs démarrés et prêts (recherche de symboles dans tout le projet). */
@@ -522,6 +533,7 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
       const c = (started = new Client(id, spec, root));
       byId.set(id, c);
       await c.ready;
+      setLspErrors(spec.name, undefined);
       setLspStatus(spec.name, "ready");
       appendOutput(spec.name, `${command} ${args.join(" ")} démarré dans ${root}`);
       return c;
@@ -532,7 +544,14 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
         void invoke("lsp_stop", { id: started.id });
       }
       clients.delete(spec.name);
-      const message = e instanceof Error ? e.message : String(e);
+      // Arrêté avant d'être prêt : mauvais programme sous ce nom (le taplo de npm, sans serveur
+      // de langage, par exemple) ou installation incomplète.
+      const message =
+        started && !byId.has(started.id) && String(e).includes("serveur arrêté")
+          ? t("{name} s'est arrêté pendant son démarrage : la commande trouvée n'est peut-être pas le serveur de langage. Installation conseillée : {how}", { name: spec.name, how: spec.install })
+          : e instanceof Error
+            ? e.message
+            : String(e);
       setLspErrors(spec.name, message);
       setLspStatus(spec.name, "failed");
       appendOutput(spec.name, `échec du démarrage : ${message}`);

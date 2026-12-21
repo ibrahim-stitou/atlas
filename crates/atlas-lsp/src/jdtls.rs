@@ -295,7 +295,7 @@ pub fn install_archive(base: &Path, archive: &Path) -> Result<PathBuf, String> {
 }
 
 /// Télécharge `url` dans `dest` avec `curl` (présent sous Windows 10+, macOS et Linux).
-fn download(url: &str, dest: &Path) -> Result<(), String> {
+pub(crate) fn download(url: &str, dest: &Path) -> Result<(), String> {
     let curl = crate::install::find_tool("curl")
         .ok_or("« curl » est introuvable pour télécharger le serveur")?;
     let mut cmd = Command::new(curl);

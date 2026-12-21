@@ -36,11 +36,7 @@ pub fn plan(name: &str) -> Option<InstallPlan> {
         "Bash" => npm(&["install", "-g", "bash-language-server"]),
         "Dockerfile" => npm(&["install", "-g", "dockerfile-language-server-nodejs"]),
         "Svelte" => npm(&["install", "-g", "svelte-language-server"]),
-        "C#" => InstallPlan {
-            program: "dotnet",
-            args: &["tool", "install", "--global", "csharp-ls"],
-            requires: "le SDK .NET (https://dot.net)",
-        },
+        "C#" => csharp_plan(dotnet_sdk_major()),
         "Ruby LSP" => InstallPlan {
             program: "gem",
             args: &["install", "ruby-lsp"],
@@ -50,11 +46,6 @@ pub fn plan(name: &str) -> Option<InstallPlan> {
             program: "rustup",
             args: &["component", "add", "rust-analyzer"],
             requires: "Rust (https://rustup.rs)",
-        },
-        "SQL" => InstallPlan {
-            program: "go",
-            args: &["install", "github.com/sqls-server/sqls@latest"],
-            requires: "Go (https://go.dev/dl)",
         },
         "TOML" => InstallPlan {
             program: "cargo",
@@ -68,6 +59,47 @@ pub fn plan(name: &str) -> Option<InstallPlan> {
         },
         _ => return None,
     })
+}
+
+/// csharp-ls suit la dernière version de .NET (0.29 et plus demandent .NET 11) : avec un SDK
+/// plus ancien, la dernière version qui tourne sur .NET 10 (LTS).
+pub fn csharp_plan(sdk_major: Option<u32>) -> InstallPlan {
+    let args: &'static [&'static str] = match sdk_major {
+        Some(m) if m < 11 => &[
+            "tool",
+            "install",
+            "--global",
+            "csharp-ls",
+            "--version",
+            "0.28.0",
+        ],
+        _ => &["tool", "install", "--global", "csharp-ls"],
+    };
+    InstallPlan {
+        program: "dotnet",
+        args,
+        requires: "le SDK .NET 10 ou plus récent (https://dot.net)",
+    }
+}
+
+/// Version majeure la plus récente des SDK de `dotnet --list-sdks` (`10.0.405 [C:\…]`).
+pub fn parse_sdk_major(list: &str) -> Option<u32> {
+    list.lines()
+        .filter_map(|l| l.split('.').next()?.trim().parse::<u32>().ok())
+        .max()
+}
+
+fn dotnet_sdk_major() -> Option<u32> {
+    let dotnet = find_tool("dotnet")?;
+    let mut cmd = std::process::Command::new(dotnet);
+    cmd.arg("--list-sdks");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().ok()?;
+    parse_sdk_major(&String::from_utf8_lossy(&out.stdout))
 }
 
 impl InstallPlan {
@@ -136,15 +168,30 @@ mod tests {
         assert_eq!(plan("JSON").unwrap(), plan("CSS").unwrap());
         assert_eq!(plan("rust-analyzer").unwrap().program, "rustup");
         assert!(plan("clangd").is_none());
+        assert_eq!(plan("C#").unwrap().program, "dotnet");
         assert_eq!(
-            plan("C#").unwrap().display(),
+            csharp_plan(Some(10)).display(),
+            "dotnet tool install --global csharp-ls --version 0.28.0"
+        );
+        assert_eq!(
+            csharp_plan(Some(11)).display(),
             "dotnet tool install --global csharp-ls"
         );
+        assert_eq!(
+            csharp_plan(None).display(),
+            "dotnet tool install --global csharp-ls"
+        );
+        assert_eq!(
+            parse_sdk_major("8.0.404 [C:\\dotnet\\sdk]\n10.0.405 [C:\\dotnet\\sdk]\n"),
+            Some(10)
+        );
+        assert_eq!(parse_sdk_major(""), None);
         assert_eq!(
             plan("TOML").unwrap().display(),
             "cargo install taplo-cli --locked --features lsp"
         );
-        assert_eq!(plan("SQL").unwrap().program, "go");
+        // SQL : binaire téléchargé par Atlas (module sqls), pas de commande d'installation.
+        assert!(plan("SQL").is_none());
         assert!(plan("Dart").is_none() && plan("Lua").is_none());
         // Un nom inconnu (ou une commande glissée à la place d'un nom) ne donne rien.
         assert!(plan("npm install -g evil").is_none());
