@@ -7,7 +7,7 @@ pub mod jdtls;
 pub mod sqls;
 
 use std::ffi::OsString;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
@@ -21,20 +21,22 @@ pub struct Server {
 }
 
 impl Server {
-    /// Lance `command` dans `cwd` ; `on_message` reçoit chaque message JSON, `on_exit` la fin du flux.
+    /// Lance `command` dans `cwd` ; `on_message` reçoit chaque message JSON, `on_exit` la fin du
+    /// flux avec les dernières lignes écrites par le serveur sur sa sortie d'erreur (la cause d'un
+    /// arrêt au démarrage : dépendance manquante, mauvais programme…).
     pub fn spawn(
         command: &Path,
         args: &[String],
         cwd: &Path,
         on_message: impl Fn(String) + Send + 'static,
-        on_exit: impl FnOnce() + Send + 'static,
+        on_exit: impl FnOnce(String) + Send + 'static,
     ) -> io::Result<Self> {
         let mut cmd = Command::new(command);
         cmd.args(args)
             .current_dir(cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -44,6 +46,13 @@ impl Server {
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take().expect("stdin");
         let stdout = child.stdout.take().expect("stdout");
+        let stderr = child.stderr.take().expect("stderr");
+        let (tail_tx, tail_rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("lsp-stderr".into())
+            .spawn(move || {
+                let _ = tail_tx.send(read_tail(stderr, STDERR_TAIL));
+            })?;
         std::thread::Builder::new()
             .name("lsp-reader".into())
             .spawn(move || {
@@ -51,7 +60,11 @@ impl Server {
                 while let Ok(Some(message)) = read_message(&mut reader) {
                     on_message(message);
                 }
-                on_exit();
+                // Un descendant (cmd.exe → serveur) peut garder la sortie d'erreur ouverte : on n'attend pas.
+                let tail = tail_rx
+                    .recv_timeout(std::time::Duration::from_secs(2))
+                    .unwrap_or_default();
+                on_exit(tail);
             })?;
         Ok(Self {
             child,
@@ -197,6 +210,55 @@ pub fn native_typescript(root: &Path) -> Option<PathBuf> {
 }
 
 /// Cherche un exécutable dans le PATH (avec les extensions de PATHEXT sous Windows).
+/// Octets gardés de la sortie d'erreur d'un serveur.
+const STDERR_TAIL: usize = 4096;
+
+/// Ligne de pile d'appels (`from …` de Ruby, `at …` de Java/Node, `File "…"` de Python) :
+/// des dizaines par erreur, qui cacheraient le message.
+fn is_stack_frame(line: &str) -> bool {
+    let rest = line.trim_start();
+    rest.len() < line.len()
+        && (rest.starts_with("from ") || rest.starts_with("at ") || rest.starts_with("File \""))
+        || rest.starts_with("... ") && rest.ends_with(" more")
+}
+
+/// Lit `input` jusqu'au bout (sans le laisser se bloquer sur un tuyau plein) et rend ses
+/// dernières lignes, hors lignes de pile, dans la limite de `max` octets.
+fn read_tail(input: impl Read, max: usize) -> String {
+    let mut reader = BufReader::new(input);
+    let mut lines: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+    let mut size = 0;
+    let mut raw = Vec::new();
+    loop {
+        raw.clear();
+        match reader.read_until(b'\n', &mut raw) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        let line = String::from_utf8_lossy(&raw).trim_end().to_string();
+        if line.trim().is_empty() || is_stack_frame(&line) {
+            continue;
+        }
+        // Une ligne démesurée (sans retour) ne garde que sa fin.
+        let line = match line.len().checked_sub(max) {
+            Some(cut) if cut > 0 => {
+                let mut at = cut;
+                while !line.is_char_boundary(at) {
+                    at += 1;
+                }
+                line[at..].to_string()
+            }
+            _ => line,
+        };
+        size += line.len() + 1;
+        lines.push_back(line);
+        while size > max {
+            size -= lines.pop_front().map_or(0, |l| l.len() + 1);
+        }
+    }
+    Vec::from(lines).join("\n")
+}
+
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     which_in(name, std::env::split_paths(&path))
@@ -226,6 +288,32 @@ pub fn which_in(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Option<P
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn garde_la_fin_de_la_sortie_d_erreur() {
+        let text: String = (0..2000).map(|i| format!("ligne {i}\n")).collect();
+        let tail = super::read_tail(text.as_bytes(), 64);
+        assert!(tail.ends_with("ligne 1999"));
+        assert!(tail.len() <= 64);
+        assert_eq!(super::read_tail("court  \n\n".as_bytes(), 64), "court");
+        let ruby =
+            "Installing prism\nextconf.rb failed\n\tfrom a.rb:1:in 'x'\n\tfrom b.rb:2:in 'y'\n";
+        assert_eq!(
+            super::read_tail(ruby.as_bytes(), 4096),
+            "Installing prism\nextconf.rb failed"
+        );
+        let java = "Exception in thread main\n    at A.b(A.java:1)\n    ... 12 more\n";
+        assert_eq!(
+            super::read_tail(java.as_bytes(), 4096),
+            "Exception in thread main"
+        );
+        let long = "é".repeat(100);
+        assert!(
+            super::read_tail(long.as_bytes(), 9)
+                .chars()
+                .all(|c| c == 'é')
+        );
+    }
+
     #[test]
     fn local_typescript_wins() {
         let dir = tempfile::tempdir().unwrap();
@@ -297,7 +385,7 @@ mod tests {
             &[],
             &std::env::temp_dir(),
             move |m| tx.send(m).unwrap(),
-            || {},
+            |_| {},
         )
         .unwrap();
         server

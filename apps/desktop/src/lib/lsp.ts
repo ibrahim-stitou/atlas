@@ -5,6 +5,7 @@ import { type Completion, type CompletionContext, type CompletionResult, snippet
 import { notify, notifyError, notifyInfo, notifyWarning } from "./notify";
 import { appendOutput, setOutputChannel } from "./output";
 import { t } from "./i18n";
+import { lastUsefulLines } from "./serverOutput";
 import { lspSnippetToCodeMirror } from "./completionLogic";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { highlightingFor } from "@codemirror/language";
@@ -458,8 +459,12 @@ export class Client {
       appendOutput(this.spec.name, msg.params.message);
   }
 
+  /** Fin de la sortie d'erreur du processus, quand il s'est terminé. */
+  stderr = "";
+
   /** Processus terminé : les requêtes en attente (initialize compris) échouent au lieu de rester pendantes. */
-  exited(): void {
+  exited(stderr: string): void {
+    this.stderr = stderr;
     for (const w of this.pending.values()) w.reject(new Error("serveur arrêté"));
     this.pending.clear();
   }
@@ -495,13 +500,14 @@ void listen<{ id: number; message: string }>("lsp://message", (e) => {
     /* message illisible : ignoré */
   }
 });
-void listen<number>("lsp://exit", (e) => {
-  const client = byId.get(e.payload);
+void listen<{ id: number; stderr: string }>("lsp://exit", (e) => {
+  const client = byId.get(e.payload.id);
   if (!client) return;
-  byId.delete(e.payload);
+  byId.delete(e.payload.id);
   clients.delete(client.spec.name);
   setLspStatus(client.spec.name, "stopped");
-  client.exited();
+  if (e.payload.stderr) appendOutput(client.spec.name, e.payload.stderr);
+  client.exited(e.payload.stderr);
 });
 
 /** Serveurs démarrés et prêts (recherche de symboles dans tout le projet). */
@@ -546,10 +552,13 @@ function clientFor(spec: ServerSpec): Promise<Client | null> {
       clients.delete(spec.name);
       // Arrêté avant d'être prêt : mauvais programme sous ce nom (le taplo de npm, sans serveur
       // de langage, par exemple) ou installation incomplète.
-      const message =
-        started && !byId.has(started.id) && String(e).includes("serveur arrêté")
-          ? t("{name} s'est arrêté pendant son démarrage : la commande trouvée n'est peut-être pas le serveur de langage. Installation conseillée : {how}", { name: spec.name, how: spec.install })
-          : e instanceof Error
+      const died = started && !byId.has(started.id) && String(e).includes("serveur arrêté");
+      const lastLines = died ? lastUsefulLines(started!.stderr) : "";
+      const message = died
+        ? lastLines
+          ? t("{name} s'est arrêté pendant son démarrage. Dernières lignes du serveur :\n{lines}", { name: spec.name, lines: lastLines })
+          : t("{name} s'est arrêté pendant son démarrage : la commande trouvée n'est peut-être pas le serveur de langage. Installation conseillée : {how}", { name: spec.name, how: spec.install })
+        : e instanceof Error
             ? e.message
             : String(e);
       setLspErrors(spec.name, message);

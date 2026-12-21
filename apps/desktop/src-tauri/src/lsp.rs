@@ -21,6 +21,13 @@ impl LspServers {
     }
 }
 
+/// Fin d'un serveur, avec la fin de sa sortie d'erreur.
+#[derive(Clone, Serialize)]
+struct Exit {
+    id: u32,
+    stderr: String,
+}
+
 #[derive(Clone, Serialize)]
 struct Message {
     id: u32,
@@ -122,9 +129,9 @@ pub fn lsp_start(
         move |message| {
             let _ = msg_app.emit("lsp://message", Message { id, message });
         },
-        move || {
+        move |stderr| {
             app.state::<LspServers>().open.lock().unwrap().remove(&id);
-            let _ = app.emit("lsp://exit", id);
+            let _ = app.emit("lsp://exit", Exit { id, stderr });
         },
     )
     .map_err(err)?;

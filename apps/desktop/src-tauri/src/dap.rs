@@ -47,7 +47,7 @@ pub fn dap_start(
         move |message| {
             let _ = msg_app.emit("dap://message", Message { id, message });
         },
-        move || {
+        move |_stderr| {
             app.state::<DapSessions>().open.lock().unwrap().remove(&id);
             let _ = app.emit("dap://exit", id);
         },

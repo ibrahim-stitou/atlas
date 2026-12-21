@@ -157,6 +157,7 @@ export const en: Record<string, string> = {
   "organiser les imports": "organize imports",
   "rechercher / remplacer dans le fichier": "find / replace in file",
   "remplacer dans le fichier": "replace in file",
+  "{name} s'est arrêté pendant son démarrage. Dernières lignes du serveur :\n{lines}": "{name} stopped while starting. Last lines from the server:\n{lines}",
   "{name} s'est arrêté pendant son démarrage : la commande trouvée n'est peut-être pas le serveur de langage. Installation conseillée : {how}":
     "{name} stopped while starting: the command found may not be the language server. Suggested install: {how}",
   "Visionneuse": "Viewer",
