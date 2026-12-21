@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenVsxDetails, claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { autoUpdatable, indexCategories, manifestCategories, parseOpenVsxDetails, claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, contrastRatio, parseHex, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -838,5 +838,47 @@ describe("parseOpenVsxDetails", () => {
     expect(d.icon).toBeUndefined();
     expect(d.manifest).toBeNull();
     expect(() => parseOpenVsxDetails("acme.x", { meta: { error: "introuvable" } })).toThrow("introuvable");
+  });
+});
+
+describe("catégories", () => {
+  it("classe une extension installée d'après ce qu'elle apporte", () => {
+    const theme = parseManifest("a.t", "vsix", { contributes: { themes: [{ label: "T", path: "t.json" }], snippets: [{ language: "js", path: "s.json" }] } });
+    expect(manifestCategories(theme)).toEqual(["themes", "snippets"]);
+    const code = parseManifest("a.c", "atlas", { main: "c.wasm", contributes: { languages: [{ id: "x", extensions: [".x"] }], contextProviders: [{ name: "m", description: "d", command: "a.mention" }] } });
+    expect(manifestCategories(code)).toEqual(["languages", "claude", "code"]);
+    expect(manifestCategories(parseManifest("a.v", "vsix", {}))).toEqual([]);
+  });
+
+  it("classe une extension du catalogue d'après ses catégories et son inventaire Claude", () => {
+    const base = { id: "a.b", displayName: "B", description: "", publisher: "a", versions: [{ version: "1.0.0" }] };
+    expect(indexCategories({ ...base, categories: ["Thèmes", "Langages"] })).toEqual(["themes", "languages"]);
+    expect(indexCategories({ ...base, categories: ["Exemples"], claude: { mcpServers: [], skills: ["s"], commands: [], agents: [] } })).toEqual(["claude"]);
+    expect(indexCategories({ ...base, categories: ["Exemples"] })).toEqual([]);
+  });
+});
+
+describe("autoUpdatable", () => {
+  const atlas = (raw: object) => parseManifest("a.b", "atlas", raw);
+  const next = (permissions: string[], main = true, contributes: string[] = []) => ({ permissions, main, contributes });
+
+  it("met à jour sans demander quand rien de nouveau n'est demandé", () => {
+    const e = atlas({ main: "x.wasm", permissions: ["workspace:read"] });
+    expect(autoUpdatable(e, ["workspace:read"], next(["workspace:read"]))).toBe(true);
+    expect(autoUpdatable(atlas({}), undefined, next([], false))).toBe(true);
+  });
+
+  it("attend la fiche pour un nouveau droit, un code jamais autorisé ou des serveurs de langage", () => {
+    const e = atlas({ main: "x.wasm", permissions: ["workspace:read"] });
+    expect(autoUpdatable(e, ["workspace:read"], next(["workspace:read", "net:example.com"]))).toBe(false);
+    expect(autoUpdatable(e, undefined, next([]))).toBe(false);
+    expect(autoUpdatable(e, ["workspace:read"], next(["workspace:read"], true, ["languageServers"]))).toBe(false);
+    const server = atlas({ contributes: { languageServers: [{ name: "s", command: "s", languages: { x: "x" } }] } });
+    expect(autoUpdatable(server, [], next([], false))).toBe(false);
+  });
+
+  it("met à jour une extension VS Code d'Open VSX", () => {
+    expect(autoUpdatable(parseManifest("a.t", "vsix", { contributes: { themes: [{ label: "T", path: "t.json" }] } }), undefined, null)).toBe(true);
+    expect(autoUpdatable(atlas({ main: "x.wasm" }), [], null)).toBe(false);
   });
 });

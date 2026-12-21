@@ -26,7 +26,7 @@ import {
   uninstallExtension,
   grantPermissions,
 } from "../lib/extensions";
-import { claudeSummary, type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
+import { claudeSummary, EXT_CATEGORIES, type ExtCategory, type IndexExtension, indexCategories, latestCompatible, manifestCategories, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
 import { type DetailTarget, ExtensionDetail } from "./ExtensionDetail";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
@@ -213,6 +213,10 @@ const compact = () => new Intl.NumberFormat(settings["workbench.language"], { no
 
 export function ExtensionsView() {
   const [filter, setFilter] = createSignal("");
+  // Catégorie choisie : filtre la liste, et la recherche Open VSX quand la catégorie y existe.
+  const [category, setCategory] = createSignal<ExtCategory | null>(null);
+  const vsxCategory = () => EXT_CATEGORIES.find((c) => c.id === category())?.openVsx ?? null;
+  const inCategory = (cats: ExtCategory[]) => !category() || cats.includes(category()!);
   // Fiche ouverte : extension du catalogue, d'Open VSX ou installée.
   const [selected, setSelected] = createSignal<DetailTarget | null>(null);
   const visible = () => sidebarVisible() && sidebarView() === "extensions";
@@ -222,7 +226,7 @@ export function ExtensionsView() {
       if (v) void loadExtensionIndex();
     }),
   );
-  const shown = () => installed().filter((e) => matchesFilter(e, filter()));
+  const shown = () => installed().filter((e) => matchesFilter(e, filter()) && inCategory(manifestCategories(e)));
 
   // Recherche sur Open VSX, 400 ms après la dernière frappe ; une réponse dépassée est ignorée.
   const [results, setResults] = createSignal<RemoteExtension[]>([]);
@@ -236,7 +240,7 @@ export function ExtensionsView() {
     setSearching(true);
     setSearchError(null);
     try {
-      const r = await searchOpenVsx(query, offset);
+      const r = await searchOpenVsx(query, offset, vsxCategory());
       if (n !== seq) return;
       setResults(offset ? [...results(), ...r.items] : r.items);
       setTotal(r.total);
@@ -246,11 +250,13 @@ export function ExtensionsView() {
       if (n === seq) setSearching(false);
     }
   };
+  // Open VSX : avec un texte d'au moins 2 caractères, ou pour parcourir une catégorie qui y existe.
+  const searchable = () => filter().trim().length >= 2 || (!filter().trim() && !!vsxCategory());
   createEffect(
-    on(filter, (q) => {
+    on([filter, category], ([q]) => {
       clearTimeout(timer);
       const query = q.trim();
-      if (query.length < 2) {
+      if (!searchable() || (category() && !vsxCategory())) {
         seq++;
         setResults([]);
         setTotal(0);
@@ -258,7 +264,7 @@ export function ExtensionsView() {
         setSearchError(null);
         return;
       }
-      timer = setTimeout(() => void search(query, 0), 400);
+      timer = setTimeout(() => void search(query, 0), query ? 400 : 0);
     }),
   );
   onCleanup(() => clearTimeout(timer));
@@ -267,13 +273,14 @@ export function ExtensionsView() {
   // apportent des serveurs MCP ou des compétences à Claude Code ont leur propre section.
   const available = () =>
     extensionIndex().filter(
-      (e) => !installed().some((i) => i.id === e.id) && matchesFilter({ id: e.id, displayName: e.displayName, description: [e.description, e.claude ? claudeSummary(e.claude) : ""].join(" "), publisher: e.publisher }, filter()),
+      (e) => !installed().some((i) => i.id === e.id) && inCategory(indexCategories(e)) && matchesFilter({ id: e.id, displayName: e.displayName, description: [e.description, e.claude ? claudeSummary(e.claude) : ""].join(" "), publisher: e.publisher }, filter()),
     );
   const catalog = () => available().filter((e) => !e.claude);
   const forClaude = () => available().filter((e) => e.claude);
+  // Recommandations : leur catégorie n'est pas connue, elles s'effacent devant un filtre de catégorie.
   const missing = () =>
     recommendations().filter(
-      (r) => !installed().some((e) => e.id === r.id) && matchesFilter({ id: r.id, displayName: r.info?.displayName ?? "", description: r.info?.description ?? "", publisher: "" }, filter()),
+      (r) => !category() && !installed().some((e) => e.id === r.id) && matchesFilter({ id: r.id, displayName: r.info?.displayName ?? "", description: r.info?.description ?? "", publisher: "" }, filter()),
     );
 
   return (
@@ -294,6 +301,18 @@ export function ExtensionsView() {
       </Show>
       <Show when={!selected()}>
       <input class="outline-filter" placeholder={tx("Filtrer, ou chercher sur Open VSX")} value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
+      <div class="ext-categories" role="group" aria-label={tx("Catégories")}>
+        <button classList={{ on: !category() }} aria-pressed={!category()} onClick={() => setCategory(null)}>
+          {tx("Toutes")}
+        </button>
+        <For each={EXT_CATEGORIES}>
+          {(c) => (
+            <button classList={{ on: category() === c.id }} aria-pressed={category() === c.id} title={c.openVsx ? tx("Aussi les plus téléchargées sur Open VSX") : tx("Seulement les extensions Atlas")} onClick={() => setCategory(category() === c.id ? null : c.id)}>
+              {tx(c.label)}
+            </button>
+          )}
+        </For>
+      </div>
 
       <Show when={missing().length}>
         <h3 class="ext-section">{tx("Recommandées pour ce projet")}</h3>
@@ -319,7 +338,7 @@ export function ExtensionsView() {
           {tx("Mises à jour")} <span class="ext-count">{indexUpdates().length + openVsxUpdates().length}</span>
         </h3>
         <ul class="ext-list">
-          <For each={indexUpdates()}>
+          <For each={indexUpdates().filter((u) => inCategory(manifestCategories(u.ext)))}>
             {(u) => (
               <RemoteItem
                 id={u.ext.id}
@@ -334,7 +353,7 @@ export function ExtensionsView() {
               />
             )}
           </For>
-          <For each={openVsxUpdates()}>
+          <For each={openVsxUpdates().filter((u) => inCategory(manifestCategories(u.ext)))}>
             {(u) => (
               <RemoteItem
                 id={u.ext.id}
@@ -389,9 +408,12 @@ export function ExtensionsView() {
         </ul>
       </Show>
 
-      <Show when={filter().trim().length >= 2}>
+      <Show when={searchable() && (!category() || vsxCategory())}>
         <h3 class="ext-section">
           Open VSX <span class="ext-count">{total()}</span>
+          <Show when={!filter().trim()}>
+            {" "}· <span class="ext-section-note">{tx("les plus téléchargées")}</span>
+          </Show>
         </h3>
         <Show when={searchError()}>
           <p class="empty">{tx("Recherche impossible : {erreur}", { erreur: searchError()! })}</p>

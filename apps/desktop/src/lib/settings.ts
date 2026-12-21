@@ -25,6 +25,8 @@ export interface Settings {
   "extensions.projects": Record<string, { enabled?: string[]; disabled?: string[] }>;
   /** Droits accordés aux extensions avec code, par identifiant. */
   "extensions.granted": Record<string, string[]>;
+  /** Nouvelles versions installées sans demander, quand elles ne demandent rien de nouveau. */
+  "extensions.autoUpdate": boolean;
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
   "editor.lineNumbers": boolean;
@@ -133,6 +135,7 @@ export const DEFAULTS: Settings = {
   "extensions.disabled": [],
   "extensions.projects": {},
   "extensions.granted": {},
+  "extensions.autoUpdate": false,
   "editor.tabSize": 2,
   "editor.wordWrap": false,
   "editor.lineNumbers": true,

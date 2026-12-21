@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { openVsxPending, type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, type OpenVsxDetails, parseOpenVsxDetails, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { openVsxPending, type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, autoUpdatable, type OpenVsxDetails, parseOpenVsxDetails, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -18,7 +18,7 @@ import { setExtensionSnippets } from "./snippets";
 import { setExtensionIconThemes } from "./iconThemes";
 import { setGrammars } from "./textmate";
 import { type ColorTheme, setExtensionThemes, THEMES } from "./themes";
-import { openPick } from "./ui";
+import { openPick, showSidebar } from "./ui";
 import { workspace } from "./workspace";
 import { t as tx } from "./i18n";
 
@@ -102,9 +102,9 @@ export async function loadExtensions() {
     return { ...manifest, dir: item.dir, activation: state, enabled: state === "enabled" || state === "projectEnabled", blocked, source: item.source ?? undefined };
   });
   setInstalled(all);
-  void loadOpenVsxUpdates();
-  // L'index (et sa liste de blocage) se lit en arrière-plan, sans retarder le démarrage.
-  void loadExtensionIndex();
+  // L'index (et sa liste de blocage) se lit en arrière-plan, sans retarder le démarrage ; les
+  // mises à jour automatiques (option) suivent.
+  void Promise.all([loadOpenVsxUpdates(), loadExtensionIndex()]).then(() => autoUpdateExtensions());
   const active = all.filter((e) => e.enabled && !e.blocked);
 
   const themes = await Promise.all(active.flatMap((e) => e.themes.map((t) => loadTheme(e, t))));
@@ -357,11 +357,11 @@ export async function loadOpenVsxUpdates(force = false) {
 export const openVsxUpdates = () => openVsxPending(installed(), openVsxLatest());
 
 /** Télécharge et installe la dernière version de `id` depuis Open VSX. */
-export async function installFromOpenVsx(id: string) {
+export async function installFromOpenVsx(id: string, auto = false) {
   setBusy(id);
   try {
     await invoke<string>("extension_install_open_vsx", { id });
-    await afterInstall(id);
+    await afterInstall(id, auto);
   } catch (e) {
     notifyError(`Installation de ${id} impossible : ${e}`);
   } finally {
@@ -442,11 +442,11 @@ export function indexUpdates(): Array<{ ext: InstalledExtension; entry: IndexExt
 }
 
 /** Télécharge `id` `version` d'après l'index ; Atlas vérifie la somme SHA-256 puis installe. */
-export async function installFromIndex(id: string, version: string) {
+export async function installFromIndex(id: string, version: string, auto = false) {
   setBusy(id);
   try {
     await invoke<string>("extension_install_index", { id, version });
-    await afterInstall(id);
+    await afterInstall(id, auto);
   } catch (e) {
     notifyError(`Installation de ${id} impossible : ${e}`);
   } finally {
@@ -472,9 +472,10 @@ export function installedReadme(id: string): Promise<string> {
   return invoke<string>("extension_readme", { id });
 }
 
-/** Recherche `query` sur Open VSX, 30 résultats à partir de `offset`. */
-export async function searchOpenVsx(query: string, offset = 0) {
-  return parseOpenVsxSearch(JSON.parse(await invoke<string>("extension_open_vsx_search", { query, offset })));
+/** Recherche `query` sur Open VSX, 30 résultats à partir de `offset`, dans la catégorie Open VSX
+ * `category` s'il y en a une (sans texte : les plus téléchargées de la catégorie). */
+export async function searchOpenVsx(query: string, offset = 0, category: string | null = null) {
+  return parseOpenVsxSearch(JSON.parse(await invoke<string>("extension_open_vsx_search", { query, offset, category })));
 }
 
 /** Installe un paquet `.atlasx` ou `.vsix` choisi sur le disque. */
@@ -493,7 +494,7 @@ export async function installFromFile() {
 }
 
 /** Après une installation : autorisation des serveurs de langage, puis résumé. */
-async function afterInstall(id: string) {
+async function afterInstall(id: string, auto = false) {
   // Mise à jour : l'ancienne version chargée dans le moteur est oubliée.
   unloadExtension(id);
   await loadExtensions();
@@ -515,7 +516,7 @@ async function afterInstall(id: string) {
     else await setEnabled(id, false);
   }
   const final = installed().find((e) => e.id === id) ?? ext;
-  const parts = [`${final.displayName} ${final.version} installée : ${contributions(final)}.`];
+  const parts = [auto ? `${final.displayName} mise à jour automatiquement en ${final.version}.` : `${final.displayName} ${final.version} installée : ${contributions(final)}.`];
   if (final.unsupported.length) parts.push(`Pas encore pris en charge : ${final.unsupported.join(", ")}.`);
   if (final.blocked) parts.push(`Non chargée : ${final.blocked}.`);
   if (!final.enabled) parts.push("Désactivée.");
@@ -524,6 +525,41 @@ async function afterInstall(id: string) {
       ? [{ label: "Choisir le thème", run: () => void updateSetting("workbench.colorTheme", final.themes[0].id) }]
       : undefined;
   (final.blocked || final.unsupported.length ? notifyWarning : notifyInfo)(parts.join(" "), actions);
+}
+
+// Versions déjà essayées par la mise à jour automatique (une tentative par session).
+const autoTried = new Set<string>();
+let autoRunning = false;
+
+/**
+ * Mise à jour automatique (`extensions.autoUpdate`) : nouvelles versions du catalogue puis d'Open
+ * VSX, une à la fois. Celles qui demanderaient quelque chose (nouveaux droits, serveurs de langage)
+ * sont signalées et restent à faire depuis la fiche.
+ */
+export async function autoUpdateExtensions() {
+  if (!settings["extensions.autoUpdate"] || autoRunning) return;
+  autoRunning = true;
+  const held: string[] = [];
+  try {
+    for (const u of indexUpdates()) {
+      const key = `${u.ext.id}@${u.version}`;
+      if (autoTried.has(key)) continue;
+      autoTried.add(key);
+      const next = await indexDetails(u.ext.id).catch(() => null);
+      if (next && autoUpdatable(u.ext, settings["extensions.granted"][u.ext.id], next)) await installFromIndex(u.ext.id, u.version, true);
+      else held.push(`${u.ext.displayName} ${u.version}`);
+    }
+    for (const u of openVsxUpdates()) {
+      const key = `${u.ext.id}@${u.version}`;
+      if (autoTried.has(key)) continue;
+      autoTried.add(key);
+      if (autoUpdatable(u.ext, settings["extensions.granted"][u.ext.id], null)) await installFromOpenVsx(u.ext.id, true);
+      else held.push(`${u.ext.displayName} ${u.version}`);
+    }
+  } finally {
+    autoRunning = false;
+  }
+  if (held.length) notifyInfo(`Mise à jour à faire depuis la fiche (droits ou programmes à autoriser) : ${held.join(", ")}.`, [{ label: "Extensions", run: () => showSidebar("extensions") }]);
 }
 
 /** Liste des extensions installées, puis actions sur celle choisie. */

@@ -163,6 +163,8 @@ Textes restés en français en mode English :
 | A5 | ✅ | Les suggestions en ligne demandent l'accord une fois. Aucun code n'est envoyé, et aucun processus lancé, avant cet accord. |
 | A6 | ⏳ | Nécessite un certificat de signature de code. |
 | A7 | ✅ | Deux MSI sont produits : `fr-FR` et `en-US`. La mise à jour automatique utilise l'installeur NSIS, qui ne change pas. |
+| A8 | ✅ | Option « Mettre à jour les extensions automatiquement » (désactivée par défaut). Au démarrage, Atlas installe les nouvelles versions, sauf celles qui demandent de nouveaux droits ou qui lancent des serveurs de langage : elles sont signalées et se mettent à jour depuis leur fiche. Vérifié : Tokyo Night 1.0.0 → 1.1.2. |
+| A9 | ✅ | Filtre par catégorie (Thèmes, Langages, Snippets, Claude, Commandes), d'après ce qu'apporte chaque extension. Sans texte, les catégories Thèmes, Langages et Snippets montrent les extensions les plus téléchargées d'Open VSX. |
 | A10 | ✅ | Un clic sur n'importe quelle extension ouvre sa fiche (voir ci-dessous). |
 
 ### Fiche avant installation

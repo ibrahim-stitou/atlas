@@ -278,6 +278,14 @@ export const SCHEMA: SettingSpec[] = [
     description: "Droits accordés à chaque extension avec code, à l'installation ou à l'activation. Retirer une extension de la liste lui fera redemander ses droits.",
     control: { type: "json" },
   },
+  {
+    key: "extensions.autoUpdate",
+    category: "extensions",
+    label: "Mettre à jour les extensions automatiquement",
+    description:
+      "Au démarrage, installe les nouvelles versions des extensions du catalogue Atlas (somme SHA-256 et éditeur vérifiés) et d'Open VSX. Une version qui demande de nouveaux droits, ou une extension qui lance des serveurs de langage, reste à mettre à jour depuis sa fiche.",
+    control: bool,
+  },
   // Claude
   {
     key: "editor.inlineSuggest",

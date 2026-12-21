@@ -1234,6 +1234,60 @@ export interface IndexExtension {
   versions: IndexVersion[];
 }
 
+/**
+ * La mise à jour de `ext` peut-elle se faire sans demander ? Non si l'extension lance des serveurs
+ * de langage (programmes autorisés à chaque installation), ni si la nouvelle version demande un droit
+ * pas encore accordé. `next` : fiche du catalogue de la nouvelle version ; null pour Open VSX, dont
+ * les extensions VS Code n'ont ni code ni droits.
+ */
+export function autoUpdatable(ext: ExtensionManifest, granted: string[] | undefined, next: { permissions: string[]; contributes: string[]; main: boolean } | null): boolean {
+  if (ext.servers.length) return false;
+  if (!next) return ext.kind === "vsix" && !ext.main && !ext.claudePlugin && !ext.permissions.length;
+  if (next.contributes.includes("languageServers")) return false;
+  if (!next.main && !next.permissions.length) return true;
+  return missingPermissions(next.permissions, granted ?? []).length === 0 && (granted !== undefined || !next.main);
+}
+
+// ── Catégories de la vue Extensions ─────────────────────────────────────────
+
+/** Catégories du filtre : d'après ce qu'une extension apporte, et non ce qu'elle déclare. */
+export type ExtCategory = "themes" | "languages" | "snippets" | "claude" | "code";
+export const EXT_CATEGORIES: ReadonlyArray<{ id: ExtCategory; label: string; openVsx: string | null }> = [
+  { id: "themes", label: "Thèmes", openVsx: "Themes" },
+  { id: "languages", label: "Langages", openVsx: "Programming Languages" },
+  { id: "snippets", label: "Snippets", openVsx: "Snippets" },
+  { id: "claude", label: "Claude", openVsx: null },
+  // Code exécuté par Atlas (WebAssembly) : les extensions VS Code n'en ont jamais.
+  { id: "code", label: "Commandes", openVsx: null },
+];
+
+/** Catégories d'une extension installée, d'après son manifeste. */
+export function manifestCategories(m: ExtensionManifest): ExtCategory[] {
+  const out: ExtCategory[] = [];
+  if (m.themes.length || m.iconThemes.length) out.push("themes");
+  const f = m.languageFeatures;
+  if (m.languages.length || m.grammars.length || m.servers.length || f.completion.length || f.hover.length || f.codeActions.length || f.formatting.length) out.push("languages");
+  if (m.snippets.length) out.push("snippets");
+  if (m.claudePlugin || m.contextProviders.length || m.agentChecks.length || m.claudeActions.length) out.push("claude");
+  if (m.main) out.push("code");
+  return out;
+}
+
+const CATEGORY_WORDS: Array<[ExtCategory, RegExp]> = [
+  ["themes", /th[eè]me/i],
+  ["languages", /lang/i],
+  ["snippets", /snippet/i],
+  ["claude", /claude|mcp|\bai\b|\bia\b/i],
+];
+
+/** Catégories d'une extension du catalogue : ses catégories libres et son inventaire Claude. */
+export function indexCategories(e: IndexExtension): ExtCategory[] {
+  const out = new Set<ExtCategory>();
+  for (const c of e.categories) for (const [id, re] of CATEGORY_WORDS) if (re.test(c)) out.add(id);
+  if (e.claude) out.add("claude");
+  return [...out];
+}
+
 /** `a` est-elle plus récente que `b` (> 0), égale (0) ou plus ancienne (< 0) ? */
 export function compareVersions(a: string, b: string): number {
   const [x, y] = [parts(a), parts(b)];

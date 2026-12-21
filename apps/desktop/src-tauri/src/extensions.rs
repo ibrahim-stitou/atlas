@@ -404,16 +404,39 @@ fn url_encode(s: &str) -> String {
         .collect()
 }
 
+/// Adresse de recherche Open VSX : 30 résultats à partir de `offset`, dans la catégorie
+/// `category` (« Themes », « Programming Languages »…) ; sans texte, les plus téléchargées.
+fn open_vsx_search_url(query: &str, offset: u32, category: Option<&str>) -> Result<String, String> {
+    let query: String = query.trim().chars().take(200).collect();
+    let mut url = format!(
+        "{OPEN_VSX}/api/-/search?query={}&size=30&offset={}&sortBy={}&sortOrder=desc",
+        url_encode(&query),
+        offset.min(10_000),
+        if query.is_empty() {
+            "downloadCount"
+        } else {
+            "relevance"
+        }
+    );
+    if let Some(c) = category.map(str::trim).filter(|c| !c.is_empty()) {
+        if c.len() > 40 || !c.chars().all(|ch| ch.is_ascii_alphabetic() || ch == ' ') {
+            return Err(format!("catégorie invalide : {c}"));
+        }
+        url.push_str("&category=");
+        url.push_str(&url_encode(c));
+    }
+    Ok(url)
+}
+
 /// Recherche sur Open VSX, 30 résultats à partir de `offset`, JSON brut.
 #[tauri::command]
-pub async fn extension_open_vsx_search(query: String, offset: u32) -> CmdResult<String> {
+pub async fn extension_open_vsx_search(
+    query: String,
+    offset: u32,
+    category: Option<String>,
+) -> CmdResult<String> {
     blocking(move || {
-        let query: String = query.trim().chars().take(200).collect();
-        let url = format!(
-            "{OPEN_VSX}/api/-/search?query={}&size=30&offset={}&sortBy=relevance&sortOrder=desc",
-            url_encode(&query),
-            offset.min(10_000)
-        );
+        let url = open_vsx_search_url(&query, offset, category.as_deref())?;
         let out = crate::spring::curl_site(&["--max-time", "30", &url], "open-vsx.org")?;
         String::from_utf8(out.stdout).map_err(|e| format!("réponse d'Open VSX illisible : {e}"))
     })
@@ -451,6 +474,23 @@ pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn adresse_de_recherche_open_vsx() {
+        let url = open_vsx_search_url(" tokyo night ", 30, None).unwrap();
+        assert!(
+            url.ends_with("query=tokyo%20night&size=30&offset=30&sortBy=relevance&sortOrder=desc")
+        );
+        let url = open_vsx_search_url("", 0, Some("Programming Languages")).unwrap();
+        assert!(url.contains("query=&size=30&offset=0&sortBy=downloadCount"));
+        assert!(url.ends_with("&category=Programming%20Languages"));
+        assert!(open_vsx_search_url("x", 0, Some("a&b=c")).is_err());
+        assert!(
+            !open_vsx_search_url("x", 0, Some(" "))
+                .unwrap()
+                .contains("category")
+        );
+    }
 
     #[test]
     fn readme_de_l_extension_installee() {

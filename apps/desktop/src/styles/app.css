@@ -1179,6 +1179,11 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .ext-install:hover:not(:disabled) { filter: brightness(1.1); }
 .ext-install:disabled { cursor: default; opacity: 0.5; }
 .ext-more { display: block; margin: 6px auto 10px; }
+.ext-categories { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
+.ext-categories button { padding: 1px 8px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--fg); font-size: 11px; cursor: pointer; }
+.ext-categories button:hover { color: var(--fg-strong); }
+.ext-categories button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ext-section-note { text-transform: none; font-weight: normal; opacity: 0.7; }
 
 /* Fiche d'une extension du catalogue */
 .ext-item.clickable { cursor: pointer; }
