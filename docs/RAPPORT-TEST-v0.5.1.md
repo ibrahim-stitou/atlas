@@ -9,7 +9,7 @@ Elle corrige et complète la 0.5.0 (voir [RAPPORT-TEST-v0.5.0.md](RAPPORT-TEST-v
 - **Binaire testé** : `Atlas_0.5.1_x64_en-US.msi` (nouveau MSI en anglais), téléchargé depuis la release et extrait sans installation (`msiexec /a`). L'installation existante d'Atlas n'est pas touchée.
 - **Isolement** : paramètres et extensions (`ATLAS_USER_DIR`), cache (`ATLAS_EXT_CACHE`) et profil WebView2 dans des dossiers jetables.
 - **Réseau réel** : catalogue GitHub `atlas-extensions`, Open VSX, hôte `atlas-ext-host` 0.5.1 téléchargé depuis la release.
-- **Pilotage** : interface réelle par le port de débogage de WebView2.
+- **Pilotage** : interface réelle par le port de débogage de WebView2 ; boîtes de dialogue du système pilotées par UI Automation (le pilotage par le port de débogage valide une boîte laissée ouverte : voir C2).
 
 ## Vérification de la release
 
@@ -41,7 +41,7 @@ Elle corrige et complète la 0.5.0 (voir [RAPPORT-TEST-v0.5.0.md](RAPPORT-TEST-v
 
 ## Points relevés
 
-| # | Gravité | Constat | Proposition |
+| # | Gravité | Suite | Constat |
 | --- | --- | --- | --- |
-| C1 | faible | `latest.json` : l'entrée `windows-x86_64-msi` pointe vers le MSI **en-US**. Une installation faite par le MSI français se mettrait à jour avec l'installeur anglais. Cela ne change que la langue des fenêtres de l'installeur, pas Atlas. | Garder une seule langue pour l'entrée MSI (fr-FR) dans le workflow, ou laisser tel quel. |
-| C2 | à confirmer | Installer depuis la fiche accorde d'emblée tous les droits listés (`extensions.granted`), sans boîte de confirmation distincte : la fiche tient lieu de consentement. | Vérifier que c'est voulu ; sinon, une confirmation qui récapitule les droits sensibles (terminal, secrets, réseau). |
+| C1 | faible | ✅ corrigé | `latest.json` : l'entrée `windows-x86_64-msi` pointait vers le MSI **en-US** (tauri-action garde le dernier MSI envoyé). Une installation faite par le MSI français se serait mise à jour avec l'installeur anglais (langue des fenêtres de l'installeur seulement). Le workflow remet désormais le MSI français, avec sa signature, à partir de la prochaine version. |
+| C2 | — | ✅ pas un bug | Les droits semblaient accordés sans confirmation. En réalité, la boîte « Atlas — droits de l'extension » s'affiche bien ; c'est l'outil de test (connecté par le port de débogage de WebView2) qui la valide au bout de quelques secondes. Sans lui, la boîte reste ouverte jusqu'à la réponse, et « Ne pas activer » laisse l'extension désactivée, sans aucun droit. |

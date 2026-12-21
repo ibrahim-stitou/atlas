@@ -173,6 +173,26 @@ jobs:
         run: |
           if [ "$PRERELEASE" = true ]; then latest=false; else latest=true; fi
           gh api -X PATCH "repos/$RELEASES_REPO/releases/$ID" -F draft=false -F prerelease="$PRERELEASE" -f make_latest="$latest" --jq .html_url
+      # Deux MSI (fr-FR, en-US) : tauri-action garde le dernier envoyé dans `latest.json`. La mise à
+      # jour d'une installation faite par MSI repasse par l'installeur français, comme avant la 0.5.1.
+      - name: Mise à jour par MSI (installeur français)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          tag=$(gh api "repos/$RELEASES_REPO/releases/$ID" --jq .tag_name)
+          msi="Atlas_${tag#v}_x64_fr-FR.msi"
+          mkdir msi && cd msi
+          gh release download "$tag" --repo "$RELEASES_REPO" --pattern latest.json --pattern "$msi.sig"
+          python3 - "$msi" "https://github.com/$RELEASES_REPO/releases/download/$tag/$msi" <<'PY'
+          import json, sys
+          msi, url = sys.argv[1], sys.argv[2]
+          data = json.load(open("latest.json", encoding="utf8"))
+          if "windows-x86_64-msi" in data["platforms"]:
+              data["platforms"]["windows-x86_64-msi"] = {"signature": open(msi + ".sig", encoding="utf8").read(), "url": url}
+              json.dump(data, open("latest.json", "w", encoding="utf8"), indent=2)
+          PY
+          gh release upload "$tag" latest.json --repo "$RELEASES_REPO" --clobber
       - name: Canal « Préversions »
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
