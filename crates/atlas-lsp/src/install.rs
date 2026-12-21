@@ -32,9 +32,33 @@ pub fn plan(name: &str) -> Option<InstallPlan> {
         "Pyright" => npm(&["install", "-g", "pyright"]),
         "Intelephense" => npm(&["install", "-g", "intelephense"]),
         "CSS" | "HTML" | "JSON" => npm(&["install", "-g", "vscode-langservers-extracted"]),
+        "YAML" => npm(&["install", "-g", "yaml-language-server"]),
+        "Bash" => npm(&["install", "-g", "bash-language-server"]),
+        "Dockerfile" => npm(&["install", "-g", "dockerfile-language-server-nodejs"]),
+        "Svelte" => npm(&["install", "-g", "svelte-language-server"]),
+        "C#" => InstallPlan {
+            program: "dotnet",
+            args: &["tool", "install", "--global", "csharp-ls"],
+            requires: "le SDK .NET (https://dot.net)",
+        },
+        "Ruby LSP" => InstallPlan {
+            program: "gem",
+            args: &["install", "ruby-lsp"],
+            requires: "Ruby (https://www.ruby-lang.org)",
+        },
         "rust-analyzer" => InstallPlan {
             program: "rustup",
             args: &["component", "add", "rust-analyzer"],
+            requires: "Rust (https://rustup.rs)",
+        },
+        "SQL" => InstallPlan {
+            program: "go",
+            args: &["install", "github.com/sqls-server/sqls@latest"],
+            requires: "Go (https://go.dev/dl)",
+        },
+        "TOML" => InstallPlan {
+            program: "cargo",
+            args: &["install", "taplo-cli", "--locked", "--features", "lsp"],
             requires: "Rust (https://rustup.rs)",
         },
         "gopls" => InstallPlan {
@@ -72,6 +96,8 @@ pub fn tool_dirs() -> Vec<PathBuf> {
     if let Some(h) = home() {
         dirs.push(h.join(".cargo").join("bin"));
         dirs.push(h.join("go").join("bin"));
+        // Outils globaux .NET (`dotnet tool install --global`).
+        dirs.push(h.join(".dotnet").join("tools"));
         if !cfg!(windows) {
             dirs.push(h.join(".local").join("bin"));
             dirs.push(h.join(".npm-global").join("bin"));
@@ -110,6 +136,16 @@ mod tests {
         assert_eq!(plan("JSON").unwrap(), plan("CSS").unwrap());
         assert_eq!(plan("rust-analyzer").unwrap().program, "rustup");
         assert!(plan("clangd").is_none());
+        assert_eq!(
+            plan("C#").unwrap().display(),
+            "dotnet tool install --global csharp-ls"
+        );
+        assert_eq!(
+            plan("TOML").unwrap().display(),
+            "cargo install taplo-cli --locked --features lsp"
+        );
+        assert_eq!(plan("SQL").unwrap().program, "go");
+        assert!(plan("Dart").is_none() && plan("Lua").is_none());
         // Un nom inconnu (ou une commande glissée à la place d'un nom) ne donne rien.
         assert!(plan("npm install -g evil").is_none());
     }

@@ -31,7 +31,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { extensionOf } from "./languages";
+import { extensionOf, languageByName } from "./languages";
 import { onExtensionSettingChange } from "./extensionSettings";
 import { configurationSection } from "./extensionsLogic";
 import { norm, relativeTo } from "./paths";
@@ -165,7 +165,59 @@ const SERVERS: ServerSpec[] = [
   { name: "CSS", commands: ["vscode-css-language-server"], args: ["--stdio"], languages: { css: "css", scss: "scss", less: "less" }, install: "npm i -g vscode-langservers-extracted" },
   { name: "HTML", commands: ["vscode-html-language-server"], args: ["--stdio"], languages: { html: "html", htm: "html" }, install: "npm i -g vscode-langservers-extracted" },
   { name: "JSON", commands: ["vscode-json-language-server"], args: ["--stdio"], languages: { json: "json", jsonc: "jsonc" }, install: "npm i -g vscode-langservers-extracted" },
+  {
+    name: "YAML",
+    commands: ["yaml-language-server"],
+    args: ["--stdio"],
+    languages: { yml: "yaml", yaml: "yaml" },
+    install: "npm i -g yaml-language-server",
+    // Schémas du catalogue SchemaStore : docker-compose, GitHub Actions, Kubernetes, OpenAPI…
+    settings: { yaml: { validate: true, hover: true, completion: true, format: { enable: true }, schemaStore: { enable: true } } },
+  },
+  {
+    name: "Bash",
+    commands: ["bash-language-server"],
+    args: ["start"],
+    languages: { sh: "shellscript", bash: "shellscript", zsh: "shellscript", ksh: "shellscript", "@shell": "shellscript" },
+    install: "npm i -g bash-language-server",
+  },
+  { name: "Dockerfile", commands: ["docker-langserver"], args: ["--stdio"], languages: { dockerfile: "dockerfile", containerfile: "dockerfile", "@dockerfile": "dockerfile" }, install: "npm i -g dockerfile-language-server-nodejs" },
+  {
+    // sqls : complétion des mots-clés et mise en forme ; avec un fichier de connexion
+    // (.sqls.yml / config.yml), complétion des tables et colonnes de la base.
+    name: "SQL",
+    commands: ["sqls"],
+    args: [],
+    languages: { sql: "sql", ddl: "sql", dml: "sql", pgsql: "sql", psql: "sql", mysql: "sql" },
+    install: "go install github.com/sqls-server/sqls@latest",
+  },
+  // Le paquet npm de taplo n'inclut pas le serveur : version complète compilée avec Cargo.
+  { name: "TOML", commands: ["taplo"], args: ["lsp", "stdio"], languages: { toml: "toml", "@toml": "toml" }, install: "cargo install taplo-cli --locked --features lsp" },
+  { name: "Svelte", commands: ["svelteserver"], args: ["--stdio"], languages: { svelte: "svelte" }, install: "npm i -g svelte-language-server" },
+  { name: "C#", commands: ["csharp-ls"], args: [], languages: { cs: "csharp", csx: "csharp" }, install: "dotnet tool install --global csharp-ls" },
+  { name: "Ruby LSP", commands: ["ruby-lsp"], args: [], languages: { rb: "ruby", rake: "ruby", gemspec: "ruby", ru: "ruby", "@ruby": "ruby" }, install: "gem install ruby-lsp" },
+  {
+    name: "Dart",
+    commands: ["dart"],
+    args: ["language-server", "--protocol=lsp"],
+    languages: { dart: "dart" },
+    install: "SDK Dart ou Flutter (https://dart.dev/get-dart) : la commande « dart » contient le serveur",
+    manual: true,
+  },
+  {
+    name: "Lua",
+    commands: ["lua-language-server"],
+    args: [],
+    languages: { lua: "lua" },
+    install: "winget install LuaLS.lua-language-server (ou le paquet lua-language-server de votre système)",
+    manual: true,
+  },
 ];
+
+/** Clé de langage d'un fichier pour les serveurs : son nom (`Dockerfile`, `Gemfile`), sinon son extension. */
+export function lspKey(path: string): string {
+  return languageByName(path) ?? extensionOf(path);
+}
 
 /** Serveurs de settings.json (prioritaires), puis le catalogue. */
 function allSpecs(): ServerSpec[] {
@@ -196,7 +248,7 @@ onExtensionSettingChange((extension) => {
 const isLibrarySource = (path: string) => /[\\/]jdt-sources[\\/]/.test(path);
 
 const specFor = (path: string) =>
-  settings["lsp.enabled"] && !isLibrarySource(path) ? allSpecs().find((s) => extensionOf(path) in s.languages) : undefined;
+  settings["lsp.enabled"] && !isLibrarySource(path) ? allSpecs().find((s) => lspKey(path) in s.languages) : undefined;
 
 // ── Positions ───────────────────────────────────────────────────────────────
 
@@ -389,7 +441,8 @@ export class Client {
     }
     if (msg.id !== undefined) {
       // Requête du serveur : réponses minimales et neutres.
-      const config = this.spec.configuration?.();
+      // Réglages des extensions, sinon ceux du catalogue (le serveur YAML les lit ainsi).
+      const config = this.spec.configuration?.() ?? (this.spec.settings as Record<string, unknown> | undefined);
       const result =
         msg.method === "workspace/configuration" ? (msg.params?.items ?? []).map((item: any) => (config ? configurationSection(config, item?.section) : null)) : null;
       void this.send({ jsonrpc: "2.0", id: msg.id, result }).catch(() => {});
@@ -551,7 +604,7 @@ async function didOpen(path: string, text: string) {
   if (!client.opened.has(uri)) {
     client.opened.set(uri, 1);
     client.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId: spec.languages[extensionOf(path)], version: 1, text },
+      textDocument: { uri, languageId: spec.languages[lspKey(path)], version: 1, text },
     });
   }
   return client;
