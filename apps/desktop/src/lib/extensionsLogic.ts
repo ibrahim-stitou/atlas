@@ -1123,6 +1123,66 @@ export function parseOpenVsxSearch(raw: unknown): { total: number; items: Remote
   return { total: typeof r.totalSize === "number" ? r.totalSize : items.length, items };
 }
 
+/** Fiche d'une extension d'Open VSX, lue avant de l'installer. */
+export interface OpenVsxDetails {
+  id: string;
+  displayName: string;
+  description: string;
+  version: string;
+  publisher: string;
+  verified: boolean;
+  license: string;
+  downloads: number;
+  /** Note moyenne (sur 5) et nombre d'avis, si l'extension en a. */
+  rating?: number;
+  reviews: number;
+  repository: string;
+  homepage: string;
+  categories: string[];
+  /** Date de publication de la dernière version (ISO 8601). */
+  published: string;
+  /** Versions publiées, de la plus récente à la plus ancienne (20 au plus). */
+  versions: string[];
+  /** Icône servie par Open VSX (HTTPS), lue par Atlas. */
+  icon?: string;
+  readme: string;
+  /** Le paquet tel qu'Atlas l'installerait : contributions utilisables et ignorées ; null si son
+   * `package.json` est illisible. */
+  manifest: ExtensionManifest | null;
+}
+
+const https = (v: unknown) => (typeof v === "string" && /^https:\/\//i.test(v) ? v : "");
+
+export function parseOpenVsxDetails(id: string, raw: unknown): OpenVsxDetails {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const m = (r.meta && typeof r.meta === "object" ? r.meta : {}) as Record<string, any>;
+  if (typeof m.error === "string") throw new Error(m.error);
+  const versions = Object.keys(m.allVersions && typeof m.allVersions === "object" ? m.allVersions : {})
+    .filter((v) => /^\d+\.\d+/.test(v))
+    .sort((a, b) => compareVersions(b, a))
+    .slice(0, 20);
+  return {
+    id,
+    displayName: str(m.displayName) || str(m.name, id),
+    description: str(m.description),
+    version: str(m.version),
+    publisher: str(m.namespaceDisplayName) || str(m.namespace),
+    verified: m.verified === true,
+    license: str(m.license),
+    downloads: typeof m.downloadCount === "number" ? m.downloadCount : 0,
+    rating: typeof m.averageRating === "number" ? m.averageRating : undefined,
+    reviews: typeof m.reviewCount === "number" ? m.reviewCount : 0,
+    repository: https(m.repository?.replace?.(/\.git$/, "")),
+    homepage: https(m.homepage),
+    categories: strings(m.categories).slice(0, 10),
+    published: str(m.timestamp),
+    versions,
+    icon: str(m.files?.icon).startsWith("https://open-vsx.org/") ? m.files.icon : undefined,
+    readme: str(r.readme),
+    manifest: r.manifest && typeof r.manifest === "object" ? parseManifest(id, "vsix", r.manifest) : null,
+  };
+}
+
 // ── Index Git des extensions Atlas ──────────────────────────────────────────
 
 /** Version publiée dans l'index ; Atlas relit l'URL (HTTPS) et la somme SHA-256 à l'installation. */

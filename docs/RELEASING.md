@@ -37,7 +37,7 @@ create-release ──► build (Windows) ──┐
 
    | Machine | Fichiers produits |
    |---|---|
-   | `windows-latest` | `Atlas_x.y.z_x64-setup.exe` (NSIS), `Atlas_x.y.z_x64_fr-FR.msi` |
+   | `windows-latest` | `Atlas_x.y.z_x64-setup.exe` (NSIS), `Atlas_x.y.z_x64_fr-FR.msi`, `Atlas_x.y.z_x64_en-US.msi` |
    | `macos-latest` | `Atlas_x.y.z_universal.dmg`, `Atlas_universal.app.tar.gz` (binaire universel Intel + Apple Silicon) |
    | `ubuntu-22.04` | `.AppImage`, `.deb`, `.rpm` |
 

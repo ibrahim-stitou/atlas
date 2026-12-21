@@ -185,6 +185,8 @@ pub fn run() {
             claude_plugin::extension_claude_plugin,
             extensions::extension_uninstall,
             extensions::extension_open_vsx_info,
+            extensions::extension_open_vsx_details,
+            extensions::extension_readme,
             extensions::extension_install_open_vsx,
             ext_index::extension_index,
             ext_index::extension_install_index,

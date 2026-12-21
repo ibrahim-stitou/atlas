@@ -1,5 +1,6 @@
-// Vue Extensions : extensions installées (activer, désactiver, désinstaller, choisir un thème)
-// extensions recommandées par le projet, et recherche sur Open VSX avec installation en un clic.
+// Vue Extensions : extensions installées (activer, désactiver, désinstaller, choisir un thème),
+// extensions recommandées par le projet, catalogue Atlas et recherche sur Open VSX. Un clic sur
+// une extension ouvre sa fiche ; on n'installe que depuis la fiche, après avoir vu ses détails.
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import {
   busy,
@@ -26,7 +27,7 @@ import {
   grantPermissions,
 } from "../lib/extensions";
 import { claudeSummary, type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
-import { ExtensionDetail } from "./ExtensionDetail";
+import { type DetailTarget, ExtensionDetail } from "./ExtensionDetail";
 import { t as tx } from "../lib/i18n";
 import { settings, updateSetting } from "../lib/settings";
 import { setPreviewTheme } from "../lib/theme";
@@ -50,8 +51,6 @@ function CatalogItem(props: { entry: IndexExtension; onOpen: () => void }) {
       meta={[e.publisher, ...e.categories, e.claude ? claudeSummary(e.claude) : ""].filter(Boolean).join(" · ")}
       unavailable={!latest()}
       note={tx("demande Atlas {version}", { version: e.versions[0].engine ?? "?" })}
-      installTitle={tx("Installer depuis le catalogue Atlas (somme SHA-256 vérifiée)")}
-      onInstall={() => void installFromIndex(e.id, latest()!.version)}
       onOpen={props.onOpen}
     />
   );
@@ -91,7 +90,7 @@ async function showClaudePlugin(e: InstalledExtension) {
   }
 }
 
-function ExtensionItem(props: { ext: InstalledExtension }) {
+function ExtensionItem(props: { ext: InstalledExtension; onOpen: () => void }) {
   const e = () => props.ext;
   const state = () =>
     e().blocked
@@ -99,7 +98,12 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
       : { enabled: null, disabled: tx("désactivée"), projectDisabled: tx("désactivée dans ce projet"), projectEnabled: tx("activée dans ce projet") }[e().activation];
   const themeActive = () => e().themes.some((t) => t.id === settings["workbench.colorTheme"]);
   return (
-    <li class="ext-item" classList={{ disabled: !e().enabled || !!e().blocked }} title={[`${e().displayName} (${e().id})`, e().description].filter(Boolean).join("\n")}>
+    <li
+      class="ext-item clickable"
+      classList={{ disabled: !e().enabled || !!e().blocked }}
+      onClick={(ev) => !(ev.target as HTMLElement).closest("button") && props.onOpen()}
+      title={[`${e().displayName} (${e().id})`, e().description, tx("Cliquer pour voir la fiche")].filter(Boolean).join("\n")}
+    >
       <div class="ext-icon">
         <Puzzle size={20} stroke-width={1.5} />
       </div>
@@ -170,10 +174,11 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
   );
 }
 
-/** Extension d'Open VSX, recommandée ou trouvée par la recherche, avec son bouton d'installation. */
-function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean; note?: string; label?: string; installTitle?: string; onInstall?: () => void; onOpen?: () => void }) {
+/** Extension non installée (catalogue, Open VSX, recommandation) ou mise à jour : un clic ouvre
+ * sa fiche, seul endroit d'où l'on installe. Une mise à jour garde son bouton (`onInstall`). */
+function RemoteItem(props: { id: string; name: string; description?: string; version?: string; meta: string; unavailable?: boolean; note?: string; label?: string; installTitle?: string; onInstall?: () => void; onOpen: () => void }) {
   return (
-    <li class="ext-item" classList={{ clickable: !!props.onOpen }} onClick={(e) => props.onOpen && !(e.target as HTMLElement).closest("button") && props.onOpen()} title={[`${props.name} (${props.id})`, props.description].filter(Boolean).join("\n")}>
+    <li class="ext-item clickable" onClick={(e) => !(e.target as HTMLElement).closest("button") && props.onOpen()} title={[`${props.name} (${props.id})`, props.description, tx("Cliquer pour voir la fiche")].filter(Boolean).join("\n")}>
       <div class="ext-icon">
         <Puzzle size={20} stroke-width={1.5} />
       </div>
@@ -192,10 +197,12 @@ function RemoteItem(props: { id: string; name: string; description?: string; ver
             {props.meta}
             <Show when={props.unavailable}> · {props.note ?? tx("introuvable sur Open VSX")}</Show>
           </div>
-          <button class="ext-install" disabled={busy() === props.id || props.unavailable} title={props.installTitle ?? tx("Installer depuis Open VSX")} onClick={() => (props.onInstall ? props.onInstall() : void installFromOpenVsx(props.id))}>
-            <Download size={12} />
-            <span>{busy() === props.id ? tx("Installation…") : (props.label ?? tx("Installer"))}</span>
-          </button>
+          <Show when={props.onInstall}>
+            <button class="ext-install" disabled={busy() === props.id || props.unavailable} title={props.installTitle} onClick={() => props.onInstall!()}>
+              <Download size={12} />
+              <span>{busy() === props.id ? tx("Installation…") : props.label}</span>
+            </button>
+          </Show>
         </div>
       </div>
     </li>
@@ -206,8 +213,8 @@ const compact = () => new Intl.NumberFormat(settings["workbench.language"], { no
 
 export function ExtensionsView() {
   const [filter, setFilter] = createSignal("");
-  // Fiche ouverte depuis le catalogue ou les mises à jour.
-  const [selected, setSelected] = createSignal<IndexExtension | null>(null);
+  // Fiche ouverte : extension du catalogue, d'Open VSX ou installée.
+  const [selected, setSelected] = createSignal<DetailTarget | null>(null);
   const visible = () => sidebarVisible() && sidebarView() === "extensions";
   createEffect(
     on([visible, workspace], ([v, root]) => {
@@ -282,7 +289,9 @@ export function ExtensionsView() {
           </button>
         </div>
       </div>
-      <Show when={selected()}>{(e) => <ExtensionDetail entry={e()} onBack={() => setSelected(null)} />}</Show>
+      <Show when={selected()} keyed>
+        {(target) => <ExtensionDetail target={target} onBack={() => setSelected(null)} />}
+      </Show>
       <Show when={!selected()}>
       <input class="outline-filter" placeholder={tx("Filtrer, ou chercher sur Open VSX")} value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
 
@@ -298,6 +307,7 @@ export function ExtensionsView() {
                 version={r.info?.version}
                 meta={r.id}
                 unavailable={r.info === null}
+                onOpen={() => setSelected({ kind: "openvsx", id: r.id, name: r.info?.displayName })}
               />
             )}
           </For>
@@ -320,7 +330,7 @@ export function ExtensionsView() {
                 label={tx("Mettre à jour")}
                 installTitle={tx("Télécharger {version} depuis le catalogue Atlas (somme SHA-256 vérifiée)", { version: u.version })}
                 onInstall={() => void installFromIndex(u.ext.id, u.version)}
-                onOpen={() => setSelected(u.entry)}
+                onOpen={() => setSelected({ kind: "index", entry: u.entry })}
               />
             )}
           </For>
@@ -335,6 +345,7 @@ export function ExtensionsView() {
                 label={tx("Mettre à jour")}
                 installTitle={tx("Télécharger {version} depuis Open VSX", { version: u.version })}
                 onInstall={() => void installFromOpenVsx(u.ext.id)}
+                onOpen={() => setSelected({ kind: "openvsx", id: u.ext.id, name: u.ext.displayName })}
               />
             )}
           </For>
@@ -353,7 +364,7 @@ export function ExtensionsView() {
         }
       >
         <ul class="ext-list">
-          <For each={shown()}>{(e) => <ExtensionItem ext={e} />}</For>
+          <For each={shown()}>{(e) => <ExtensionItem ext={e} onOpen={() => setSelected({ kind: "installed", id: e.id })} />}</For>
         </ul>
       </Show>
 
@@ -365,7 +376,7 @@ export function ExtensionsView() {
           <p class="empty">{tx("Catalogue indisponible : {erreur}", { erreur: indexError()! })}</p>
         </Show>
         <ul class="ext-list">
-          <For each={catalog()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected(e)} />}</For>
+          <For each={catalog()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected({ kind: "index", entry: e })} />}</For>
         </ul>
       </Show>
 
@@ -374,7 +385,7 @@ export function ExtensionsView() {
           {tx("Pour Claude Code")} <span class="ext-count">{forClaude().length}</span>
         </h3>
         <ul class="ext-list">
-          <For each={forClaude()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected(e)} />}</For>
+          <For each={forClaude()}>{(e) => <CatalogItem entry={e} onOpen={() => setSelected({ kind: "index", entry: e })} />}</For>
         </ul>
       </Show>
 
@@ -397,6 +408,7 @@ export function ExtensionsView() {
                 description={r.description}
                 version={r.version}
                 meta={`${r.publisher}${r.verified ? " ✓" : ""} · ${tx("{n} téléchargements", { n: compact().format(r.downloads) })}`}
+                onOpen={() => setSelected({ kind: "openvsx", id: r.id, name: r.displayName })}
               />
             )}
           </For>

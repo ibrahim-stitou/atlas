@@ -59,12 +59,17 @@ export async function showProfile() {
   });
 }
 
+const disableActions = (extension: string) => [
+  { label: "Désactiver", run: () => void import("./extensions").then((m) => m.setEnabled(extension, false)) },
+  { label: "Profil", run: () => void showProfile() },
+];
+
 function proposeDisable(extension: string, message: string) {
-  notifyWarning(message, [
-    { label: "Désactiver", run: () => void import("./extensions").then((m) => m.setEnabled(extension, false)) },
-    { label: "Profil", run: () => void showProfile() },
-  ]);
+  notifyWarning(message, disableActions(extension));
 }
+
+/** Durée maximale d'un appel dans l'hôte (CALL_LIMIT, atlas-ext-host) : au-delà, il est interrompu. */
+const CALL_LIMIT_MS = 5000;
 
 /** Extensions déjà signalées lentes depuis le lancement (une alerte chacune). */
 const warnedSlow = new Set<string>();
@@ -154,7 +159,9 @@ async function track<T>(extension: string, call: () => Promise<T>, quiet = false
     return result;
   } catch (e) {
     const name = names.get(extension) ?? extension;
-    if (!quiet || isCrash(e)) notifyError(`${name} : ${String(e)}`);
+    // Arrêt (durée, mémoire) : une seule notification, avec les actions de l'alerte « lente ».
+    if (isCrash(e)) notifyError(`${name} : ${String(e)}`, disableActions(extension));
+    else if (!quiet) notifyError(`${name} : ${String(e)}`);
     if (!isCrash(e)) return undefined;
     const n = (crashes.get(extension) ?? 0) + 1;
     crashes.set(extension, n);
@@ -401,6 +408,8 @@ void listen<HostMessage>("ext-host://message", ({ payload }) => {
   // Appel lent (plus d'une seconde dans le code de l'extension) : désactivation proposée, une fois.
   if (payload.method === "slowCall") {
     const { extension, label, codeMs } = payload.params;
+    // Appel coupé à la limite : l'erreur d'interruption le signale déjà, avec les mêmes actions.
+    if ((codeMs ?? 0) >= CALL_LIMIT_MS) return;
     if (warnedSlow.has(extension)) return;
     warnedSlow.add(extension);
     const seconds = ((codeMs ?? 0) / 1000).toFixed(1).replace(".", ",");

@@ -4,7 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
-import { openVsxPending, type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { openVsxPending, type IndexDetails, parseIndexDetails, type BlockedExtension, blockReason, parseBlocklist, type IndexExtension, indexUpdate, parseExtensionIndex, type Activation, activation, type ClaudePluginInventory, consentMessage, missingPermissions, atlasTheme, type ExtensionManifest, isAtlasTheme, type LanguageData, languageData, parseOpenVsxSearch, type OpenVsxDetails, parseOpenVsxDetails, mergeVsThemes, type PackageKind, parseManifest, parseRecommendations, satisfies, type ThemeContribution, type VsTheme, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { refreshClaudeActionsRoot, setClaudeActions } from "./claudeActions";
 import { setPluginTools } from "./claudeTools";
 import { fs } from "./ipc";
@@ -452,6 +452,24 @@ export async function installFromIndex(id: string, version: string) {
   } finally {
     setBusy(null);
   }
+}
+
+const vsxDetailsCache = new Map<string, Promise<OpenVsxDetails>>();
+
+/** Fiche complète de `id` sur Open VSX : métadonnées, contributions et README (une fois par session). */
+export function openVsxDetails(id: string): Promise<OpenVsxDetails> {
+  let p = vsxDetailsCache.get(id);
+  if (!p) {
+    p = invoke<string>("extension_open_vsx_details", { id }).then((text) => parseOpenVsxDetails(id, JSON.parse(text)));
+    p.catch(() => vsxDetailsCache.delete(id));
+    vsxDetailsCache.set(id, p);
+  }
+  return p;
+}
+
+/** README de l'extension installée `id` ; vide si elle n'en a pas. */
+export function installedReadme(id: string): Promise<string> {
+  return invoke<string>("extension_readme", { id });
 }
 
 /** Recherche `query` sur Open VSX, 30 résultats à partir de `offset`. */

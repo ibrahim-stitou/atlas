@@ -200,7 +200,9 @@ impl Guest for Hello {
             // Fichiers du projet : compte les fichiers Markdown.
             "hello.find" => {
                 let files = workspace::find_files("*.md", 1000)?;
-                show_message(Level::Info, &format!("{} fichiers Markdown", files.len()));
+                let n = files.len();
+                let s = if n > 1 { "s" } else { "" };
+                show_message(Level::Info, &format!("{n} fichier{s} Markdown"));
                 Ok(format!("{}", files.len()))
             }
             // Droit `terminal` : commande lancée dans un terminal d'Atlas, visible de l'utilisateur.

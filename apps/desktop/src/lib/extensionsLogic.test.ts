@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
+import { parseOpenVsxDetails, claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
 import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, contrastRatio, parseHex, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
@@ -800,5 +800,43 @@ describe("serveurs MCP et compétences du catalogue", () => {
     expect(claudeSummary(inv)).toBe("MCP : docs · compétences : a · commandes : /revue:rapide");
     expect(parseClaudeInventory({ skills: [] })).toBeUndefined();
     expect(parseClaudeInventory("x")).toBeUndefined();
+  });
+});
+
+describe("parseOpenVsxDetails", () => {
+  it("lit la fiche et ce qu'Atlas utiliserait du paquet", () => {
+    const d = parseOpenVsxDetails("acme.theme", {
+      meta: {
+        displayName: "Thème Acme",
+        description: "Un thème",
+        version: "1.2.0",
+        namespace: "acme",
+        verified: true,
+        license: "MIT",
+        downloadCount: 1234,
+        averageRating: 4.5,
+        reviewCount: 3,
+        repository: "https://github.com/acme/theme.git",
+        homepage: "javascript:alert(1)",
+        categories: ["Themes"],
+        timestamp: "2026-01-02T03:04:05Z",
+        allVersions: { latest: "", "1.1.0": "", "1.10.0": "", "1.2.0": "" },
+        files: { icon: "https://open-vsx.org/api/acme/theme/1.2.0/file/icon.png" },
+      },
+      manifest: { name: "theme", publisher: "acme", main: "./out/extension.js", contributes: { themes: [{ label: "Acme", uiTheme: "vs-dark", path: "./themes/acme.json" }] } },
+      readme: "# Acme",
+    });
+    expect(d).toMatchObject({ displayName: "Thème Acme", publisher: "acme", verified: true, downloads: 1234, rating: 4.5, repository: "https://github.com/acme/theme", homepage: "", versions: ["1.10.0", "1.2.0", "1.1.0"], readme: "# Acme" });
+    expect(d.icon).toContain("icon.png");
+    expect(d.manifest?.themes).toHaveLength(1);
+    expect(d.manifest?.unsupported).toContain("code de l'extension");
+  });
+
+  it("garde la fiche sans manifeste ni icône douteuse", () => {
+    const d = parseOpenVsxDetails("acme.x", { meta: { name: "x", files: { icon: "https://ailleurs.example/i.png" } }, manifest: null });
+    expect(d.displayName).toBe("x");
+    expect(d.icon).toBeUndefined();
+    expect(d.manifest).toBeNull();
+    expect(() => parseOpenVsxDetails("acme.x", { meta: { error: "introuvable" } })).toThrow("introuvable");
   });
 });

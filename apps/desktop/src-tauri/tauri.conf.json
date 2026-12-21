@@ -52,7 +52,10 @@
         "installerIcon": "icons/icon.ico"
       },
       "wix": {
-        "language": "fr-FR"
+        "language": [
+          "fr-FR",
+          "en-US"
+        ]
       }
     },
     "macOS": {

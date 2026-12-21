@@ -316,6 +316,81 @@ pub async fn extension_open_vsx_info(id: String) -> CmdResult<String> {
     blocking(move || open_vsx_metadata(&id).map(|v| v.to_string())).await?
 }
 
+/// Taille maximale d'un README lu pour une fiche.
+const README_MAX: usize = 512 * 1024;
+
+/// Texte UTF-8 (lossy) des `README_MAX` premiers octets.
+fn readme_text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(&bytes[..bytes.len().min(README_MAX)]).into_owned()
+}
+
+/// Fiche complète d'une extension d'Open VSX, lue avant de l'installer : métadonnées,
+/// `package.json` (contributions, code) et README, en JSON. Seuls les fichiers servis par
+/// Open VSX sont lus ; un manifeste ou un README illisible est laissé vide.
+#[tauri::command]
+pub async fn extension_open_vsx_details(id: String) -> CmdResult<String> {
+    blocking(move || {
+        let meta = open_vsx_metadata(&id)?;
+        if let Some(e) = meta["error"].as_str() {
+            return Err(format!("Open VSX : {e}"));
+        }
+        let file = |key: &str, max: usize| -> Option<Vec<u8>> {
+            let url = meta["files"][key]
+                .as_str()
+                .filter(|u| u.starts_with(&format!("{OPEN_VSX}/")))?;
+            let limit = max.to_string();
+            crate::spring::curl_site(
+                &["--max-time", "30", "--max-filesize", &limit, url],
+                "open-vsx.org",
+            )
+            .ok()
+            .map(|o| o.stdout)
+        };
+        let manifest = file("manifest", 2 * 1024 * 1024)
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .unwrap_or(serde_json::Value::Null);
+        let readme = file("readme", README_MAX)
+            .map(|b| readme_text(&b))
+            .unwrap_or_default();
+        Ok(serde_json::json!({ "meta": meta, "manifest": manifest, "readme": readme }).to_string())
+    })
+    .await?
+}
+
+/// README de l'extension installée `id` (`README.md`, `readme.md`…) ; vide s'il n'y en a pas.
+#[tauri::command]
+pub async fn extension_readme(id: String) -> CmdResult<String> {
+    let root = root()?;
+    blocking(move || readme_in(&root, &id)).await?
+}
+
+fn readme_in(root: &Path, id: &str) -> Result<String, String> {
+    extension_id(&serde_json::json!({ "publisher": "x", "name": id }))?;
+    let dir = root.join(id);
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(String::new());
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| {
+            matches!(
+                n.to_lowercase().as_str(),
+                "readme.md" | "readme.markdown" | "readme.txt" | "readme"
+            )
+        })
+        .collect();
+    // Markdown d'abord, puis par nom (résultat stable).
+    names.sort_by_key(|n| (!n.to_lowercase().ends_with(".md"), n.clone()));
+    match names.first() {
+        Some(name) => std::fs::read(dir.join(name))
+            .map(|b| readme_text(&b))
+            .map_err(|e| format!("{name} : {e}")),
+        None => Ok(String::new()),
+    }
+}
+
 /// `s` encodé pour une URL : seuls les caractères non réservés (RFC 3986) restent tels quels.
 fn url_encode(s: &str) -> String {
     s.bytes()
@@ -376,6 +451,23 @@ pub async fn extension_install_open_vsx(id: String) -> CmdResult<String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn readme_de_l_extension_installee() {
+        let root = std::env::temp_dir().join(format!("atlas-ext-readme-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("acme.doc")).unwrap();
+        std::fs::create_dir_all(root.join("acme.vide")).unwrap();
+        std::fs::write(root.join("acme.doc/readme.txt"), "texte").unwrap();
+        std::fs::write(root.join("acme.doc/README.md"), "# Doc").unwrap();
+        assert_eq!(readme_in(&root, "acme.doc").unwrap(), "# Doc");
+        assert_eq!(readme_in(&root, "acme.vide").unwrap(), "");
+        assert_eq!(readme_in(&root, "acme.absente").unwrap(), "");
+        assert!(readme_in(&root, "../acme").is_err());
+        let big = "é".repeat(README_MAX);
+        std::fs::write(root.join("acme.vide/README.md"), &big).unwrap();
+        assert!(readme_in(&root, "acme.vide").unwrap().len() <= README_MAX + 3);
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn composant_dans_son_dossier() {

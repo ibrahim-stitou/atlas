@@ -145,6 +145,40 @@ Textes restés en français en mode English :
 | A10 | Fiche détaillée pour les résultats Open VSX (README, versions). | Faible |
 | A11 | Mémoire : WebView2 représente ≈ 540 Mo sur ≈ 590 Mo. Mesurer après fermeture des vues inutilisées, et décharger les grammaires et les vues cachées. | Faible |
 
+## Suivi des corrections (après le test)
+
+| # | État | Ce qui a été fait |
+| --- | --- | --- |
+| B1 | 🟡 contourné | Une extension bloquée par « droits non accordés » affiche un bouton « Accorder les droits », dans la liste et dans sa fiche. La cause du premier échec n'a pas été reproduite. |
+| B2 | ⚪ à confirmer | Le plugin de dialogue rattache la boîte à la fenêtre d'Atlas, qui est donc modale pour un utilisateur. Le pilotage par le port de débogage contourne ce blocage : c'est probablement un artefact du test. |
+| B3 | ✅ | TypeScript 7 (compilateur natif, sans `tsserver.js`) : Atlas lance `tsc --lsp --stdio`. Sinon il utilise `typescript-language-server`, comme avant. |
+| B4 | ✅ | Un onglet dont le fichier a disparu est barré. Son infobulle indique que Ctrl+S le recrée. |
+| B5 | ✅ | Ces textes sont maintenant traduits en anglais : panneau Claude, barre d'état, bouton Exécuter, aperçu des thèmes. |
+| B6 | ✅ | Les couleurs dérivées d'un thème VS Code sont choisies opaques et assez contrastées (WCAG 4,5:1 pour le texte, 3:1 pour l'accent). |
+| B7 | 🟡 source corrigée | L'accord est corrigé dans `examples/extensions/hello`. Le paquet du catalogue sera republié avec la prochaine version de l'exemple. |
+| A1 | ✅ | Ctrl+H ouvre la recherche et place le curseur dans le champ « remplacer ». |
+| A2 | ✅ | Échap ferme le centre de notifications (vérifié dans l'interface). |
+| A3 | ✅ | Un appel coupé à 5 s ne produit qu'une notification, avec les actions Désactiver et Profil. |
+| A4 | ✅ | Une boîte native demande confirmation avant de désinstaller (vérifié : « Annuler » garde l'extension). |
+| A5 | ✅ | Les suggestions en ligne demandent l'accord une fois. Aucun code n'est envoyé, et aucun processus lancé, avant cet accord. |
+| A6 | ⏳ | Nécessite un certificat de signature de code. |
+| A7 | ✅ | Deux MSI sont produits : `fr-FR` et `en-US`. La mise à jour automatique utilise l'installeur NSIS, qui ne change pas. |
+| A10 | ✅ | Un clic sur n'importe quelle extension ouvre sa fiche (voir ci-dessous). |
+
+### Fiche avant installation
+
+Une extension s'installe désormais **seulement depuis sa fiche**. Les lignes de la liste n'ont plus de bouton « Installer » ; seules les mises à jour d'extensions déjà installées gardent le leur.
+
+- **Catalogue Atlas** : droits, points d'attention, contributions, captures, versions, README.
+- **Open VSX** (recherche, recommandations du projet) :
+  - éditeur (vérifié ou non), licence, téléchargements, note ;
+  - ce qu'Atlas utilisera du paquet, lu dans son `package.json` ;
+  - ce qu'Atlas ignore (le code d'une extension VS Code n'est pas exécuté) ;
+  - catégories, versions, README.
+- **Extension installée** : état, provenance, droits (ceux qui ne sont pas accordés sont signalés), contributions, README du dossier, ainsi que les actions mettre à jour, accorder les droits, activer/désactiver et désinstaller.
+
+Vérifié dans l'interface : recherche « tokyo night », clic, fiche, installation depuis la fiche, puis fiche de l'extension installée.
+
 ## Limites du test
 
 - **Mise à jour automatique** 0.4.0 → 0.5.0 non testée. Il aurait fallu installer la 0.4.0 sur la machine. Seul `latest.json` a été vérifié.
