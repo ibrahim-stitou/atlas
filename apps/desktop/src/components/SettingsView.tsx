@@ -267,9 +267,9 @@ function ThemeSwatch(props: { theme: ColorTheme }) {
         <span style={{ color: t.syntax.keyword }}>const</span> <span style={{ color: t.syntax.variable }}>total</span>{" "}
         <span style={{ color: t.syntax.operator }}>=</span> <span style={{ color: t.syntax.func }}>sum</span>(
         <span style={{ color: t.syntax.number }}>42</span>);{"\n"}
-        <span style={{ color: t.syntax.comment, "font-style": "italic" }}>// {t.name}</span>
+        <span style={{ color: t.syntax.comment, "font-style": "italic" }}>// {tr(t.name)}</span>
         {"\n"}
-        <span style={{ color: t.syntax.type }}>type</span> <span style={{ color: t.syntax.string }}>"texte"</span>
+        <span style={{ color: t.syntax.type }}>type</span> <span style={{ color: t.syntax.string }}>"{tr("texte")}"</span>
       </pre>
     </div>
   );

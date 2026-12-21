@@ -49,6 +49,8 @@ export interface Settings {
   "editor.semanticHighlighting": boolean;
   /** Suggestions de Claude en texte fantôme pendant la saisie (Tab pour accepter). */
   "editor.inlineSuggest": boolean;
+  /** Accord donné une fois pour envoyer le code autour du curseur à Claude (suggestions en ligne). */
+  "editor.inlineSuggestConsent": boolean;
   "editor.codeLens": boolean;
   /** Pause de frappe avant de demander une suggestion (ms). */
   "editor.inlineSuggestDelay": number;
@@ -151,6 +153,7 @@ export const DEFAULTS: Settings = {
   "editor.inlayHints": true,
   "editor.semanticHighlighting": true,
   "editor.inlineSuggest": true,
+  "editor.inlineSuggestConsent": false,
   "editor.codeLens": true,
   "editor.inlineSuggestDelay": 500,
   "files.autoSave": "off",

@@ -296,6 +296,18 @@ export const commands: Command[] = [
   { id: "text.title", title: "Texte : casse de titre", run: () => withView((v) => transformText(v, titleCase)) },
   { id: "editor.find", title: "Éditeur : rechercher / remplacer dans le fichier", keys: "Ctrl+F", run: () => withView(openSearchPanel) },
   {
+    id: "editor.replace",
+    title: "Éditeur : remplacer dans le fichier",
+    keys: "Ctrl+H",
+    matches: (e) => key(e, "h"),
+    run: () =>
+      withView((v) => {
+        openSearchPanel(v);
+        // Le panneau de CodeMirror a deux champs : on place le curseur sur le remplacement.
+        requestAnimationFrame(() => v.dom.querySelector<HTMLInputElement>(".cm-search input[name=replace]")?.focus());
+      }),
+  },
+  {
     id: "editor.wordWrap",
     title: "Éditeur : retour à la ligne automatique",
     keys: "Alt+Z",

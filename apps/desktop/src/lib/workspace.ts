@@ -61,6 +61,8 @@ export interface Tab {
   pinned?: boolean;
   /** Onglet d'aperçu (simple clic dans l'explorateur), remplacé par l'aperçu suivant ; en italique. */
   preview?: boolean;
+  /** Fichier supprimé du disque hors d'Atlas : onglet barré, le contenu reste enregistrable. */
+  deleted?: boolean;
 }
 
 export const [workspace, setWorkspace] = createSignal<string | null>(null);
@@ -749,6 +751,7 @@ export async function saveDoc(path: string): Promise<boolean> {
   const current = state.doc;
   try {
     await fs.writeFile(path, current.sliceString(0, current.length, tab.eol));
+    if (tab.deleted) setTabs((t) => t.path === path, "deleted", false);
     for (const hook of editorHooks.saved) hook(path, current.toString(), doc.saved.toString());
     doc.saved = current;
     markDirty(path, !(stateOf(path)?.doc.eq(current) ?? true));
@@ -798,16 +801,22 @@ export function setEol(path: string, eol: Eol) {
 // ── Synchronisation avec le disque ──────────────────────────────────────────
 
 /** Recharge depuis le disque les onglets non modifiés (après une action de Claude par ex.). */
+/** Erreur de lecture due à un fichier absent (Windows : os error 2 ou 3 ; Unix : 2). */
+export const isMissingFileError = (e: unknown) => /os error [23]\b|not found|introuvable|cannot find/i.test(String(e));
+
 export async function reloadCleanTabs() {
   for (const tab of [...tabs]) {
     const doc = docs.get(tab.path);
-    if (!doc || tab.dirty) continue;
+    if (!doc) continue;
     let raw: string;
     try {
       raw = await fs.readFile(tab.path);
-    } catch {
+    } catch (e) {
+      if (isMissingFileError(e) && !tab.deleted) setTabs((t) => t.path === tab.path, "deleted", true);
       continue;
     }
+    if (tab.deleted) setTabs((t) => t.path === tab.path, "deleted", false);
+    if (tab.dirty) continue;
     const text = normalizeEol(raw);
     if (text === doc.saved.toString()) continue;
     const isActive = activePath() === tab.path && view;

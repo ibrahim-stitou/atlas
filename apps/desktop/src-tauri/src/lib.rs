@@ -173,6 +173,7 @@ pub fn run() {
             lsp::lsp_install_plan,
             lsp::lsp_install,
             lsp::lsp_tsserver,
+            lsp::lsp_typescript_native,
             lsp::lsp_jdtls_launch,
             lsp::java_debug_bundle,
             lsp::jdt_source_path,

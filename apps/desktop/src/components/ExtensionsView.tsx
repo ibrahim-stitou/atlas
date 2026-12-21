@@ -23,6 +23,7 @@ import {
   searchOpenVsx,
   chooseActivation,
   uninstallExtension,
+  grantPermissions,
 } from "../lib/extensions";
 import { claudeSummary, type IndexExtension, latestCompatible, matchesFilter, type RemoteExtension } from "../lib/extensionsLogic";
 import { ExtensionDetail } from "./ExtensionDetail";
@@ -32,7 +33,7 @@ import { setPreviewTheme } from "../lib/theme";
 import { openPick, sidebarView, sidebarVisible } from "../lib/ui";
 import { workspace } from "../lib/workspace";
 import { notifyError } from "../lib/notify";
-import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, Sparkles, Trash2 } from "./Icons";
+import { Download, PackagePlus, Palette, Power, Puzzle, RefreshCw, Shapes, ShieldCheck, Sparkles, Trash2 } from "./Icons";
 
 const ICON = { size: 14, "stroke-width": 1.75 };
 
@@ -124,6 +125,11 @@ function ExtensionItem(props: { ext: InstalledExtension }) {
         </Show>
       </div>
       <div class="ext-actions">
+        <Show when={e().enabled && e().blocked === "droits non accordés"}>
+          <button class="ext-grant" title={tx("Accorder les droits demandés par l'extension")} disabled={busy() === e().id} onClick={() => void grantPermissions(e())}>
+            <ShieldCheck {...ICON} />
+          </button>
+        </Show>
         <Show when={e().enabled && !e().blocked && e().themes.length}>
           <button
             classList={{ active: themeActive() }}

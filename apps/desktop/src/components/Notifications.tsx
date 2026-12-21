@@ -1,5 +1,5 @@
 // Bulles de notification et historique (ouvert depuis la cloche de la barre d'état).
-import { For, type JSX, Show } from "solid-js";
+import { For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import {
   centerOpen,
   clearHistory,
@@ -84,9 +84,23 @@ export function Toasts() {
 
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+/** Échap ferme le centre (écoute en phase de capture : passe avant les raccourcis de l'éditeur). */
+function CloseOnEscape() {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    setCenterOpen(false);
+  };
+  onMount(() => window.addEventListener("keydown", onKey, true));
+  onCleanup(() => window.removeEventListener("keydown", onKey, true));
+  return null;
+}
+
 export function NotificationCenter() {
   return (
     <Show when={centerOpen()}>
+      <CloseOnEscape />
       <section class="notice-center" aria-label="Notifications">
         <header>
           <strong>Notifications</strong>

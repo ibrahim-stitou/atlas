@@ -121,7 +121,7 @@ export function StatusBar() {
             <Show when={shown("changes")}>
               <button class="status-item" title="Contrôle de code source (Ctrl+Shift+G)" onClick={() => showSidebar("git")}>
                 {r().ahead || r().behind ? `↑${r().ahead} ↓${r().behind} · ` : ""}
-                {r().files.length} modif.
+                {t("{n} modif.", { n: r().files.length })}
               </button>
             </Show>
           </>

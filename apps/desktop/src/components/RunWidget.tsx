@@ -1,12 +1,13 @@
 import { createEffect, on, Show } from "solid-js";
 import { pickRunConfiguration, refreshRunChoices, restartProject, runChoices, running, runProject, stopProject } from "../lib/run";
+import { t } from "../lib/i18n";
 import { workspace } from "../lib/workspace";
 import { ChevronDown, Play, RotateCcw, Square } from "./Icons";
 
 /** Bouton Exécuter : ▶ lance l'application du projet, ■ l'arrête, ↻ la relance, ▾ change de configuration. */
 export function RunWidget() {
   createEffect(on(workspace, () => void refreshRunChoices()));
-  const label = () => running()?.task.label ?? runChoices()[0]?.label ?? "Exécuter";
+  const label = () => running()?.task.label ?? runChoices()[0]?.label ?? t("Exécuter");
   return (
     <Show when={workspace()}>
       <div class="run-widget" classList={{ active: !!running() }}>

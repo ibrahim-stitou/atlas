@@ -5,10 +5,11 @@ import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetT
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { canSuggestAt, cleanCompletion, completionPrompt, nextWord } from "./aiLogic";
 import { AssistPool } from "./assist";
+import { t } from "./i18n";
 import { languageName } from "./languages";
-import { notifyWarning } from "./notify";
+import { notifyInfo, notifyWarning } from "./notify";
 import { baseName, parentOf, relativeTo } from "./paths";
-import { settings } from "./settings";
+import { settings, updateSetting } from "./settings";
 import { activePath, docPath, editorHooks, tabs, workspace } from "./workspace";
 
 interface Suggestion {
@@ -98,6 +99,27 @@ const dismiss = (view: EditorView) => {
 const pool = new AssistPool("complete", 12);
 let warned = false;
 
+let consentAsked = false;
+
+/**
+ * Les suggestions envoient le code autour du curseur à Claude : rien ne part (et aucun processus
+ * n'est lancé) avant un accord explicite, demandé une fois par une notification.
+ */
+function consented(): boolean {
+  if (settings["editor.inlineSuggestConsent"]) return true;
+  if (!consentAsked) {
+    consentAsked = true;
+    notifyInfo(
+      t("Suggestions en ligne : Claude peut proposer la suite du code pendant la saisie. Le code autour du curseur est alors envoyé à Claude par votre Claude Code."),
+      [
+        { label: t("Activer"), run: () => void updateSetting("editor.inlineSuggestConsent", true) },
+        { label: t("Désactiver"), run: () => void updateSetting("editor.inlineSuggest", false) },
+      ],
+    );
+  }
+  return false;
+}
+
 const plugin = ViewPlugin.define((view) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | null = null;
@@ -155,6 +177,7 @@ const plugin = ViewPlugin.define((view) => {
       if (!settings["editor.inlineSuggest"] || !u.docChanged || kept) return;
       if (u.transactions.some((tr) => tr.annotation(accepting))) return;
       if (!u.transactions.some((tr) => tr.isUserEvent("input") || tr.isUserEvent("delete"))) return;
+      if (!consented()) return;
       timer = setTimeout(() => void request(), settings["editor.inlineSuggestDelay"]);
     },
     destroy: abort,
@@ -187,7 +210,7 @@ editorHooks.extensions.push(inlineSuggest());
 createRoot(() => {
   // Processus lancé dès l'ouverture d'un fichier : la première suggestion n'attend pas le démarrage.
   createEffect(
-    on([() => settings["editor.inlineSuggest"], activePath, workspace, () => settings["claude.completionModel"]] as const, ([enabled, path, root, model]) => {
+    on([() => settings["editor.inlineSuggest"] && settings["editor.inlineSuggestConsent"], activePath, workspace, () => settings["claude.completionModel"]] as const, ([enabled, path, root, model]) => {
       if (!enabled) return stopInlineSuggest();
       if (path) pool.warm({ cwd: root ?? parentOf(path), model });
     }),

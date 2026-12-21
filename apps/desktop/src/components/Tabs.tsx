@@ -104,6 +104,7 @@ export function Tabs() {
               active: activePath() === tab.path,
               preview: !!tab.preview,
               pinned: !!tab.pinned,
+              deleted: !!tab.deleted,
               dragging: drag()?.from === index(),
               shifting: !!drag() && drag()!.from !== index() && !settling(),
             }}
@@ -127,7 +128,7 @@ export function Tabs() {
                 { label: "Afficher dans l'explorateur du système", run: () => reveal(tab.path) },
               ])
             }
-            title={tab.preview ? `${tab.path} — ${t("aperçu")}` : tab.path}
+            title={tab.deleted ? `${tab.path} — ${t("supprimé du disque (Ctrl+S le recrée)")}` : tab.preview ? `${tab.path} — ${t("aperçu")}` : tab.path}
           >
             <FileIcon name={tab.name} size={14} />
             <span>{tab.name}</span>

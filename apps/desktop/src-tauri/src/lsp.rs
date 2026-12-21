@@ -33,6 +33,13 @@ pub fn lsp_tsserver(root: PathBuf) -> Option<String> {
     atlas_lsp::global_tsserver(&root).map(|p| p.to_string_lossy().into_owned())
 }
 
+/// `tsc` de TypeScript 7 ou plus, serveur de langage natif (`--lsp --stdio`), si c'est le seul
+/// TypeScript disponible pour le projet.
+#[tauri::command]
+pub fn lsp_typescript_native(root: PathBuf) -> Option<String> {
+    atlas_lsp::native_typescript(&root).map(|p| p.to_string_lossy().into_owned())
+}
+
 /// Commande qui lance Eclipse JDT LS pour le projet `root`, ou `None` s'il n'est pas installé.
 #[derive(Serialize)]
 pub struct Launch {

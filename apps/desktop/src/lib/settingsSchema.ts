@@ -287,6 +287,13 @@ export const SCHEMA: SettingSpec[] = [
     control: bool,
   },
   {
+    key: "editor.inlineSuggestConsent",
+    category: "claude",
+    label: "Suggestions en ligne : envoi du code accepté",
+    description: "Accord donné pour envoyer à Claude le code autour du curseur. Tant qu'il manque, Atlas le demande une fois et n'envoie rien.",
+    control: bool,
+  },
+  {
     key: "editor.inlineSuggestDelay",
     category: "claude",
     label: "Délai des suggestions",

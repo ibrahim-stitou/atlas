@@ -608,9 +608,47 @@ export function scopeColor(theme: VsTheme, scope: string): string | undefined {
 }
 
 /** Convertit un thème de couleurs VS Code en thème Atlas, à partir du thème intégré `base` pour les manques. */
+/** Couleur `#rgb`, `#rrggbb` ou `#rrggbbaa` en composantes 0–255 et opacité 0–1 (null : autre format). */
+export function parseHex(color: string): { r: number; g: number; b: number; a: number } | null {
+  const m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(color.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length <= 4) h = [...h].map((x) => x + x).join("");
+  const n = (i: number) => parseInt(h.slice(i, i + 2), 16);
+  return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
+}
+
+/** Rapport de contraste WCAG entre deux couleurs opaques (1 à 21 ; 1 si illisibles). */
+export function contrastRatio(a: string, b: string): number {
+  const ca = parseHex(a);
+  const cb = parseHex(b);
+  if (!ca || !cb) return 1;
+  const lum = ({ r, g, b }: { r: number; g: number; b: number }) => {
+    const ch = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+  };
+  const [hi, lo] = [lum(ca), lum(cb)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 export function vsThemeToAtlas(theme: VsTheme, contribution: Pick<ThemeContribution, "id" | "label" | "dark">, base: ColorTheme): ColorTheme {
   const c = theme.colors ?? {};
   const pick = (...keys: string[]) => keys.map((k) => c[k]).find((v) => typeof v === "string" && v.length > 0);
+  const bg = pick("editor.background") ?? base.ui.bg;
+  /**
+   * Couleur de texte ou d'accent : la première, parmi `keys`, presque opaque et assez contrastée
+   * sur le fond (beaucoup de thèmes donnent `focusBorder` transparent, illisible comme accent).
+   */
+  const readable = (min: number, fallback: string, ...keys: string[]) => {
+    const ok = (v: string) => {
+      const p = parseHex(v);
+      return !!p && p.a >= 0.9 && contrastRatio(v.slice(0, 7), bg.slice(0, 7)) >= min;
+    };
+    return keys.map((k) => c[k]).find((v): v is string => typeof v === "string" && ok(v)) ?? (ok(fallback) ? fallback : (pick(...keys) ?? fallback));
+  };
   const syntax = { ...base.syntax };
   for (const key of Object.keys(SCOPES) as (keyof ColorTheme["syntax"])[]) {
     const color = SCOPES[key].map((s) => scopeColor(theme, s)).find(Boolean);
@@ -623,13 +661,13 @@ export function vsThemeToAtlas(theme: VsTheme, contribution: Pick<ThemeContribut
     name: contribution.label,
     dark: contribution.dark,
     ui: {
-      bg: pick("editor.background") ?? base.ui.bg,
+      bg,
       bgAlt: pick("sideBar.background", "activityBar.background", "panel.background") ?? base.ui.bgAlt,
       bgHover: pick("list.hoverBackground", "editor.lineHighlightBackground") ?? base.ui.bgHover,
       border: pick("panel.border", "sideBar.border", "editorGroup.border", "contrastBorder") ?? base.ui.border,
-      fg: pick("sideBar.foreground", "foreground", "editor.foreground") ?? base.ui.fg,
-      fgStrong: editorFg ?? base.ui.fgStrong,
-      accent: pick("focusBorder", "button.background", "activityBarBadge.background", "textLink.foreground") ?? base.ui.accent,
+      fg: readable(4.5, base.ui.fg, "sideBar.foreground", "foreground", "editor.foreground"),
+      fgStrong: readable(4.5, base.ui.fgStrong, "editor.foreground", "foreground"),
+      accent: readable(3, base.ui.accent, "focusBorder", "button.background", "activityBarBadge.background", "textLink.foreground"),
       ok: pick("gitDecoration.addedResourceForeground", "terminal.ansiGreen") ?? base.ui.ok,
       err: pick("errorForeground", "editorError.foreground", "terminal.ansiRed") ?? base.ui.err,
       warn: pick("editorWarning.foreground", "terminal.ansiYellow") ?? base.ui.warn,

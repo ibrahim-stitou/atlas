@@ -259,7 +259,22 @@ export function reloadForWorkspace() {
 const [busy, setBusy] = createSignal<string | null>(null);
 export { busy };
 
+/**
+ * Redemande les droits d'une extension bloquée faute d'accord (demande fermée sans réponse,
+ * droits retirés dans les paramètres, ou mise à jour qui en demande de nouveaux).
+ */
+export async function grantPermissions(ext: InstalledExtension) {
+  if (await askPermissions(ext)) await loadExtensions();
+}
+
 export async function uninstallExtension(ext: InstalledExtension) {
+  const sure = await ask(`Désinstaller ${ext.displayName} ${ext.version} ?\n\nSes fichiers et les droits accordés seront supprimés.`, {
+    title: "Atlas — extensions",
+    kind: "warning",
+    okLabel: "Désinstaller",
+    cancelLabel: "Annuler",
+  });
+  if (!sure) return;
   setBusy(ext.id);
   try {
     await invoke("extension_uninstall", { id: ext.id });

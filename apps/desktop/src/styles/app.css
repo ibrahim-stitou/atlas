@@ -142,6 +142,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .tab-close { background: none; border: none; padding: 0 4px; opacity: 0.6; }
 .tab-close.dirty { color: var(--accent); opacity: 1; }
 .tab.preview > span { font-style: italic; }
+.tab.deleted > span { text-decoration: line-through; color: var(--err); }
 .tab-pin { display: flex; align-items: center; opacity: 0.75; }
 .tab { position: relative; }
 .tab.shifting { transition: transform 150ms ease; }

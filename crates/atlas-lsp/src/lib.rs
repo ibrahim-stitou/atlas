@@ -151,6 +151,50 @@ pub fn global_tsserver(root: &Path) -> Option<PathBuf> {
     })
 }
 
+/// Version majeure d'un paquet `typescript` (dossier contenant son `package.json`).
+fn typescript_major(package: &Path) -> Option<u32> {
+    // Lecture minimale du champ « version », sans analyseur JSON pour ce seul champ.
+    let text = std::fs::read_to_string(package.join("package.json")).ok()?;
+    let after = &text[text.find("\"version\"")? + 9..];
+    let value = after
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start()
+        .strip_prefix('"')?;
+    value.split('.').next()?.parse().ok()
+}
+
+/// `tsc` de TypeScript 7 ou plus (compilateur natif) : il est aussi serveur de langage
+/// (`tsc --lsp --stdio`) mais n'a plus de `tsserver.js` pour `typescript-language-server`.
+/// Celui du projet d'abord, puis l'installation globale ; `None` si TypeScript est en version 6
+/// ou moins (`typescript-language-server` s'en charge) ou absent.
+pub fn native_typescript(root: &Path) -> Option<PathBuf> {
+    let local = root.join("node_modules").join("typescript");
+    if local.is_dir() {
+        if typescript_major(&local)? < 7 {
+            return None;
+        }
+        let bin = root.join("node_modules").join(".bin");
+        return which_in("tsc", [bin]);
+    }
+    if global_tsserver(root).is_some() {
+        return None;
+    }
+    let tsc = which("tsc")?;
+    #[cfg(unix)]
+    let tsc = std::fs::canonicalize(&tsc).unwrap_or(tsc);
+    let package = tsc.ancestors().skip(1).take(4).find_map(|dir| {
+        [
+            dir.join("node_modules").join("typescript"),
+            dir.join("lib").join("node_modules").join("typescript"),
+            dir.to_path_buf(),
+        ]
+        .into_iter()
+        .find(|p| p.join("package.json").is_file() && p.ends_with("typescript"))
+    })?;
+    (typescript_major(&package)? >= 7).then_some(tsc)
+}
+
 /// Cherche un exécutable dans le PATH (avec les extensions de PATHEXT sous Windows).
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
@@ -188,6 +232,22 @@ mod tests {
         std::fs::create_dir_all(&lib).unwrap();
         std::fs::write(lib.join("tsserver.js"), "").unwrap();
         assert_eq!(super::global_tsserver(dir.path()), None);
+    }
+
+    #[test]
+    fn typescript_natif_du_projet() {
+        let dir = tempfile::tempdir().unwrap();
+        let ts = dir.path().join("node_modules/typescript");
+        std::fs::create_dir_all(&ts).unwrap();
+        std::fs::write(ts.join("package.json"), r#"{"version":"5.6.3"}"#).unwrap();
+        // TypeScript 5 : typescript-language-server s'en charge.
+        assert_eq!(super::native_typescript(dir.path()), None);
+        std::fs::write(ts.join("package.json"), r#"{"version":"7.0.2"}"#).unwrap();
+        let bin = dir.path().join("node_modules/.bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let tsc = bin.join(if cfg!(windows) { "tsc.cmd" } else { "tsc" });
+        std::fs::write(&tsc, "").unwrap();
+        assert!(super::native_typescript(dir.path()).is_some());
     }
 
     #[test]

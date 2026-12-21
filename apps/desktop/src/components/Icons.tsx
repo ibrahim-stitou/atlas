@@ -45,6 +45,7 @@ export { default as X } from "lucide-solid/icons/x";
 export { default as Palette } from "lucide-solid/icons/palette";
 export { default as Download } from "lucide-solid/icons/download";
 export { default as PackagePlus } from "lucide-solid/icons/package-plus";
+export { default as ShieldCheck } from "lucide-solid/icons/shield-check";
 export { default as Power } from "lucide-solid/icons/power";
 export { default as Puzzle } from "lucide-solid/icons/puzzle";
 export { default as Trash2 } from "lucide-solid/icons/trash";

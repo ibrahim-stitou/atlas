@@ -109,6 +109,13 @@ const SERVERS: ServerSpec[] = [
     args: ["--stdio"],
     languages: { ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescriptreact", js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascriptreact" },
     install: "npm i -g typescript-language-server typescript",
+    // TypeScript 7 (compilateur natif) n'a plus de tsserver.js : son `tsc` sert lui-même de serveur.
+    launch: async (root) => {
+      const native = await invoke<string | null>("lsp_typescript_native", { root });
+      if (native) return { command: native, args: ["--lsp", "--stdio"] };
+      const command = await invoke<string | null>("lsp_find", { names: ["typescript-language-server"] });
+      return command ? { command, args: ["--stdio"] } : null;
+    },
     // Sans TypeScript dans le projet, le serveur refuse de démarrer : on lui donne celui installé globalement.
     initializationOptions: async (root) => {
       const path = await invoke<string | null>("lsp_tsserver", { root });

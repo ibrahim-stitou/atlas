@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { claudeSummary, parseClaudeInventory, openVsxPending, parseIndexDetails, blockReason, parseBlocklist, compareVersions, indexUpdate, latestCompatible, parseExtensionIndex, pluginToolAllowed, applyTextEdits, checksPrompt, claudeActionApplies, fillClaudePrompt, parseClaudeActions, MAX_FINDINGS, parseAgentChecks, parseFindings, MAX_PROVIDED_CHARS, parseContextProviders, providedContext, claudePluginLines, claudePluginRunsPrograms, consentMessage, parseLanguageFeatures, parseViews, providesFeature } from "./extensionsLogic";
-import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
+import { ACCESS_LOG_SIZE, activation, describeAccess, describeProfile, sortProfiles, diagnosesLanguage, withAccess, projectRelative, atlasTheme, contrastRatio, parseHex, describePermission, languageIdOf, missingPermissions, parseActivationEvents, shouldActivate, checkSettingValue, configurationSection, nestSettings, settingLabel, parseOpenVsxSearch, iconFor, isAtlasTheme, matchesFilter, mergeVsThemes, parseIconTheme, parseManifest, parseRecommendations, resolveRelative, safeRelative, satisfies, includedScopes, languageData, scopeColor, scopeToTag, vsThemeToAtlas, withProjectChoice, projectKey } from "./extensionsLogic";
 import { THEMES } from "./themes";
 
 describe("manifestes d'extension", () => {
@@ -109,6 +109,16 @@ describe("thèmes VS Code", () => {
     expect(t.syntax.type).toBe("#ff79c6"); // storage.type
     expect(t.syntax.variable).toBe("#f8f8f2"); // pas de règle : couleur du texte
     expect(t.syntax.number).toBe(THEMES[0].syntax.number); // manque : thème de base
+  });
+
+  it("écarte un accent transparent ou peu contrasté", () => {
+    // Tokyo Night : focusBorder presque transparent.
+    const tokyo = { colors: { "editor.background": "#24283b", focusBorder: "#545c7e33", "button.background": "#3d59a1dd", "textLink.foreground": "#7aa2f7", foreground: "#787c99", "editor.foreground": "#a9b1d6" } };
+    const t = vsThemeToAtlas(tokyo, { id: "ext:e/tn", label: "Tokyo", dark: true }, THEMES[0]);
+    expect(t.ui.accent).toBe("#7aa2f7");
+    expect(contrastRatio(t.ui.fg, t.ui.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(parseHex("#545c7e33")?.a).toBeCloseTo(0.2, 1);
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 0);
   });
 
   it("applique le thème inclus avant le thème lui-même", () => {

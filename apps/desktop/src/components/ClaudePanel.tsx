@@ -113,7 +113,7 @@ function AssistantText(props: { text: string }) {
                 <span class="code-lang">{segment.lang || "code"}</span>
                 <span class="spacer" />
                 <button
-                  title="Copier le code"
+                  title={t("Copier le code")}
                   onClick={() =>
                     void navigator.clipboard.writeText(segment.code).then(() => {
                       setCopied(i());
@@ -124,14 +124,14 @@ function AssistantText(props: { text: string }) {
                   {copied() === i() ? "Copié" : "Copier"}
                 </button>
                 <button
-                  title="Insérer à la place de la sélection de l'éditeur"
+                  title={t("Insérer à la place de la sélection de l'éditeur")}
                   onClick={() => insertAtCursor(segment.code) || notifyInfo("Ouvrez un fichier dans l'éditeur d'abord.")}
                 >
                   Insérer
                 </button>
                 <Show when={segment.closed}>
                   <button
-                    title="Claude intègre ce code au fichier ouvert (ou à la sélection) ; vous revoyez le diff dans l'éditeur"
+                    title={t("Claude intègre ce code au fichier ouvert (ou à la sélection) ; vous revoyez le diff dans l'éditeur")}
                     onClick={() => withEditor((v) => applySnippet(v, segment.code, segment.lang))}
                   >
                     Appliquer
@@ -527,7 +527,7 @@ export function ClaudePanel() {
   const shownSession = () => resume() || currentSession();
   const shownName = () => {
     const id = shownSession();
-    if (!id) return "Nouvelle conversation";
+    if (!id) return t("Nouvelle conversation");
     const s = sessions().find((x) => x.id === id);
     return names()[id] ?? (s ? sessionName(s) : "Conversation en cours");
   };
@@ -557,7 +557,7 @@ export function ClaudePanel() {
       placeholder: "Rechercher une conversation de ce dossier",
       current: shownSession() || "new",
       items: [
-        { id: "new", label: "Nouvelle conversation" },
+        { id: "new", label: t("Nouvelle conversation") },
         ...sessions().map((s) => ({
           id: s.id,
           label: sessionName(s),
@@ -693,7 +693,7 @@ export function ClaudePanel() {
             <span>{shownName()}</span>
           </button>
           <Show when={shownSession()}>
-            <button class="icon" title="Renommer la conversation" onClick={() => void rename()}>
+            <button class="icon" title={t("Renommer la conversation")} onClick={() => void rename()}>
               <Pencil size={12} />
             </button>
           </Show>
@@ -702,19 +702,19 @@ export function ClaudePanel() {
           value={mode()}
           disabled={status() !== "stopped"}
           onChange={(e) => setMode(e.currentTarget.value as PermissionMode)}
-          title="Mode de permissions"
+          title={t("Mode de permissions")}
         >
-          <option value="default">Demander à chaque action</option>
-          <option value="acceptEdits">Accepter les modifications</option>
-          <option value="plan">Plan uniquement</option>
+          <option value="default">{t("Demander à chaque action")}</option>
+          <option value="acceptEdits">{t("Accepter les modifications")}</option>
+          <option value="plan">{t("Plan uniquement")}</option>
         </select>
         <Show when={status() === "busy"}>
-          <button title="Interrompre la réponse en cours (la conversation continue)" onClick={() => void interrupt().catch(() => {})}>
+          <button title={t("Interrompre la réponse en cours (la conversation continue)")} onClick={() => void interrupt().catch(() => {})}>
             Interrompre
           </button>
         </Show>
         <Show when={status() !== "stopped"}>
-          <button onClick={stop}>Arrêter</button>
+          <button onClick={stop}>{t("Arrêter")}</button>
         </Show>
         <button title={t("Serveurs MCP : état, activation, ajout")} onClick={() => setMcpSheetOpen(true)}>
           MCP
@@ -743,8 +743,7 @@ export function ClaudePanel() {
       <div class="claude-messages" ref={scroller}>
         <Show when={items.length === 0}>
           <p class="hint">
-            Atlas utilise votre installation de Claude Code et la connexion que vous y avez faite. Rien n'est
-            stocké par Atlas.
+            {t("Atlas utilise votre installation de Claude Code et la connexion que vous y avez faite. Rien n'est stocké par Atlas.")}
           </p>
         </Show>
         <For each={items}>
@@ -793,11 +792,11 @@ export function ClaudePanel() {
                 Vérifier
               </button>
             </Show>
-            <button title="Garder toutes les modifications" onClick={() => [...claudeChanges].forEach(keepChange)}>
+            <button title={t("Garder toutes les modifications")} onClick={() => [...claudeChanges].forEach(keepChange)}>
               Tout garder
             </button>
             <button
-              title="Rétablir tous les fichiers tels qu'avant Claude"
+              title={t("Rétablir tous les fichiers tels qu'avant Claude")}
               onClick={async () => {
                 const ok = await ask(`Annuler les modifications de Claude dans ${claudeChanges.length} fichier(s) ?`, {
                   title: "Atlas",
@@ -815,7 +814,7 @@ export function ClaudePanel() {
           <Show when={checkRun()}>
             {(run) => (
               <div class="claude-checks">
-                <Show when={!run().running} fallback={<div class="claude-check muted">Vérifications en cours…</div>}>
+                <Show when={!run().running} fallback={<div class="claude-check muted">{t("Vérifications en cours…")}</div>}>
                   <For each={run().results}>
                     {(r) => {
                       const findings = () => r.findings.filter((f) => batchFiles().has(f.path));
@@ -848,7 +847,7 @@ export function ClaudePanel() {
                     }}
                   </For>
                   <Show when={checksText()}>
-                    <button class="claude-checks-fix" title="Préparer, dans le champ de saisie, une demande de correction à Claude" onClick={askFix}>
+                    <button class="claude-checks-fix" title={t("Préparer, dans le champ de saisie, une demande de correction à Claude")} onClick={askFix}>
                       Demander une correction
                     </button>
                   </Show>
@@ -863,16 +862,16 @@ export function ClaudePanel() {
                 <span class="claude-change-dir">{rel(path).split("/").slice(0, -1).join("/")}</span>
                 <span class="spacer" />
                 <Show when={findingsOf(path)}>
-                  <span class="claude-change-findings" title="Constats des vérifications">
+                  <span class="claude-change-findings" title={t("Constats des vérifications")}>
                     {findingsOf(path)}
                   </span>
                 </Show>
-                <button class="icon" title="Garder" onClick={(e) => (e.stopPropagation(), keepChange(path))}>
+                <button class="icon" title={t("Garder")} onClick={(e) => (e.stopPropagation(), keepChange(path))}>
                   ✓
                 </button>
                 <button
                   class="icon"
-                  title="Annuler (rétablir l'original)"
+                  title={t("Annuler (rétablir l'original)")}
                   onClick={(e) => {
                     e.stopPropagation();
                     void revertChange(path).catch((err) => setError(String(err)));
@@ -900,17 +899,17 @@ export function ClaudePanel() {
             </Show>
             <div class="claude-permission-actions">
               <Show when={p.path && p.tool !== "NotebookEdit"}>
-                <button onClick={() => setDiffTarget({ kind: "proposed", path: p.path!, request: p.id })}>Voir la modification</button>
+                <button onClick={() => setDiffTarget({ kind: "proposed", path: p.path!, request: p.id })}>{t("Voir la modification")}</button>
               </Show>
               <button class="primary" onClick={() => void decide(p.id, "allow")}>
                 Autoriser
               </button>
               <Show when={p.suggestions}>
-                <button title="Autoriser et ne plus demander pour ce type d'action pendant la session" onClick={() => void decide(p.id, "always")}>
+                <button title={t("Autoriser et ne plus demander pour ce type d'action pendant la session")} onClick={() => void decide(p.id, "always")}>
                   Toujours
                 </button>
               </Show>
-              <button onClick={() => void decide(p.id, "deny")}>Refuser</button>
+              <button onClick={() => void decide(p.id, "deny")}>{t("Refuser")}</button>
             </div>
           </div>
         )}
@@ -981,7 +980,7 @@ export function ClaudePanel() {
               {(image, i) => (
                 <div class="attachment">
                   <img src={image.url} alt="Image collée" />
-                  <button title="Retirer l'image" onClick={() => setImages((list) => list.filter((_, j) => j !== i()))}>
+                  <button title={t("Retirer l'image")} onClick={() => setImages((list) => list.filter((_, j) => j !== i()))}>
                     ×
                   </button>
                 </div>
@@ -992,7 +991,7 @@ export function ClaudePanel() {
         <textarea
           ref={textarea}
           placeholder={
-            workspace() ? "Demandez à Claude… @ pour joindre un fichier, la sélection, les problèmes ou le terminal" : "Ouvrez un dossier pour commencer"
+            workspace() ? t("Demandez à Claude… @ pour joindre un fichier, la sélection, les problèmes ou le terminal") : t("Ouvrez un dossier pour commencer")
           }
           disabled={!workspace() || status() === "busy" || status() === "starting"}
           value={input()}
@@ -1058,7 +1057,7 @@ export function ClaudePanel() {
               <For each={effortLevels()}>{(level) => <option value={level} selected={level === effort()}>{t("Effort : {level}", { level: t(EFFORT_LABELS[level] ?? level) })}</option>}</For>
             </select>
           </Show>
-          <span class="claude-status">{{ stopped: "Arrêté", starting: "Démarrage…", idle: "Prêt", busy: "Claude travaille…" }[status()]}</span>
+          <span class="claude-status">{t({ stopped: "Arrêté", starting: "Démarrage…", idle: "Prêt", busy: "Claude travaille…" }[status()])}</span>
         </div>
       </footer>
     </aside>
