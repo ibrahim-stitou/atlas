@@ -113,7 +113,8 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 
 ### 🧩 Extensions & Marketplace
 - **Extensions** view (`Ctrl+Shift+X`): install `.atlasx` packages or VS Code `.vsix` extensions (color and icon themes, snippets, languages, TextMate grammars, settings), enable or disable them globally or per project
-- **Open VSX** in one click: search it, install the project's recommendations, and get updates for what you installed from it
+- **Open VSX** in one click: search it, browse the most downloaded themes, languages and snippets, install the project's recommendations, and get updates for what you installed from it
+- **Detail page before installing** any extension (catalog, Open VSX or installed): README, publisher, license, versions, requested permissions, and what Atlas will actually use; filter by category; optional automatic updates (never for new permissions)
 - **Atlas catalog** from the public Git index [atlas-extensions](https://github.com/ibrahim-stitou/atlas-extensions): every package **signed** by its publisher (minisign, key pinned on first install), SHA-256 checked, blocklist that disables withdrawn extensions; detail page with README, screenshots, requested permissions, versions and compatibility, and the points flagged by the **automatic analysis** of each package (unexpected binaries, broad permissions, known vulnerable dependencies)
 - **Extensions with code** in an isolated **WebAssembly** sandbox (Rust or TypeScript, versioned `atlas:api`): commands, views, settings, language features; network, programs, secrets and terminal only with your consent, with an access log and a profiler
 - **Extensions for Claude**: an extension can bring a Claude Code plugin (commands, agents, skills, MCP servers, hooks), `@` context providers, checks run on Claude's change set, custom code lens actions, and MCP tools allowed without asking; community MCP servers and skills have their own section
@@ -187,8 +188,8 @@ The technical documentation is written in French.
 Bump the version in `apps/desktop/src-tauri/tauri.conf.json` and `Cargo.toml`, then push a tag:
 
 ```bash
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.5.1
+git push origin v0.5.1
 ```
 
 GitHub Actions builds Windows, macOS, and Linux, signs the updates, and publishes the release in

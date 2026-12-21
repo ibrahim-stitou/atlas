@@ -113,7 +113,8 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 
 ### 🧩 Extensions et place de marché
 - Vue **Extensions** (`Ctrl+Shift+X`) : installez des paquets `.atlasx` ou des extensions VS Code `.vsix` (thèmes de couleurs et d'icônes, snippets, langages, grammaires TextMate, paramètres), activez-les ou désactivez-les partout ou par projet
-- **Open VSX** en un clic : recherche, recommandations du projet, et mises à jour de ce que vous en avez installé
+- **Open VSX** en un clic : recherche, les thèmes, langages et snippets les plus téléchargés, recommandations du projet, et mises à jour de ce que vous en avez installé
+- **Fiche avant installation** pour toute extension (catalogue, Open VSX ou installée) : README, éditeur, licence, versions, droits demandés et ce qu'Atlas utilisera vraiment ; filtre par catégorie ; mises à jour automatiques en option (jamais pour de nouveaux droits)
 - **Catalogue Atlas** tiré de l'index Git public [atlas-extensions](https://github.com/ibrahim-stitou/atlas-extensions) : chaque paquet **signé** par son éditeur (minisign, clé retenue à la première installation), somme SHA-256 vérifiée, liste de blocage qui désactive les extensions retirées ; fiche avec README, captures, droits demandés, versions et compatibilité, et les points relevés par l'**analyse automatique** de chaque paquet (binaires inattendus, droits étendus, dépendances vulnérables connues)
 - **Extensions avec code** dans un bac à sable **WebAssembly** isolé (Rust ou TypeScript, API versionnée `atlas:api`) : commandes, vues, paramètres, fonctions de langage ; réseau, programmes, secrets et terminal seulement avec votre accord, avec un journal des accès et un profileur
 - **Extensions pour Claude** : une extension peut apporter un plugin Claude Code (commandes, agents, compétences, serveurs MCP, hooks), des mentions `@`, des vérifications du lot de modifications de Claude, des actions de code lens, et des outils MCP accordés sans demande ; les serveurs MCP et compétences de la communauté ont leur section
@@ -185,8 +186,8 @@ cargo test --workspace      # tests du cœur Rust
 Montez la version dans `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`, puis poussez un tag :
 
 ```bash
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.5.1
+git push origin v0.5.1
 ```
 
 GitHub Actions construit Windows, macOS et Linux, signe les mises à jour et publie la release dans

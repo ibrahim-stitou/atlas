@@ -6,6 +6,22 @@ Téléchargez l'installeur de votre système ci-dessous.
 
 Une fois installé, Atlas se met à jour tout seul : il télécharge les nouvelles versions en arrière-plan et propose « Redémarrer pour mettre à jour ».
 
+## Nouveautés de la 0.5.1
+
+### Extensions
+- **Fiche avant installation** : un clic sur une extension (catalogue Atlas, Open VSX ou installée) ouvre sa fiche : README, éditeur vérifié, licence, téléchargements, versions, droits demandés et ce qu'Atlas utilisera vraiment. L'installation se fait depuis la fiche.
+- **Filtre par catégorie** : Thèmes, Langages, Snippets, Claude, Commandes. Sans texte, les extensions les plus téléchargées d'Open VSX dans la catégorie.
+- **Mises à jour automatiques** (option, désactivée par défaut) : au démarrage, sauf pour une version qui demande de nouveaux droits ou une extension qui lance des serveurs de langage.
+- Confirmation avant de désinstaller, bouton pour accorder les droits manquants, une seule alerte quand une extension met trop de temps à répondre.
+
+### Éditeur
+- **TypeScript 7** : le serveur de langage natif (`tsc --lsp`) est utilisé quand le projet l'installe.
+- Les **suggestions en ligne** demandent votre accord avant d'envoyer du code à Claude.
+- Ctrl+H ouvre le remplacement dans le fichier ; un onglet dont le fichier a été supprimé l'indique au lieu d'afficher une erreur.
+- Thèmes VS Code : les couleurs trop peu contrastées sont corrigées.
+- Échap ferme le centre de notifications ; textes de l'interface anglaise complétés.
+- **Windows** : installeur MSI en anglais en plus du français.
+
 ## Nouveautés de la 0.5.0 : extensions et place de marché
 
 ### Extensions
