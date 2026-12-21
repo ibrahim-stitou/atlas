@@ -83,6 +83,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - **Plus de 70 langages colorés** : SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX… ; `Dockerfile`, `Makefile`, `Gemfile`, `.env` reconnus à leur nom
 - **Serveurs de langage installables en un clic** : TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (schémas docker-compose, GitHub Actions, Kubernetes), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
 - Aperçu Markdown en direct, images locales comprises
+- **Frameworks détectés, prêts à lancer** : Django, Flask, FastAPI (avec le `.venv` du projet, uv ou Poetry), Rails, .NET (chaque projet exécutable d'une solution, `dotnet watch`), Flutter et Dart, Go, Phoenix, Symfony, Deno, Swift, CMake, sbt, Zig et les cibles d'un Makefile ; Next.js, Nuxt, Angular, NestJS, SvelteKit, Astro, Expo… sont nommés à côté de leurs scripts npm
 
 ### ☕ Java, Spring Boot et Jakarta EE
 - Serveur de langage Java (Eclipse JDT LS) installé en un clic et lancé avec votre propre JDK (Java 21 ou plus récent) ; projets Maven et Gradle importés automatiquement, Lombok compris
@@ -107,7 +108,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 
 ### 🖥️ Terminal, tâches et tests
 - Terminaux à onglets et divisés, avec les profils PowerShell, Git Bash, WSL et cmd
-- Détection automatique des tâches `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle et `docker compose`
+- Détection automatique des tâches `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle et `docker compose`, ainsi que Python, Ruby, .NET, Flutter/Dart, Go, Elixir, Deno, Swift, CMake, sbt, Zig et `make`
 - **Bouton Exécuter** (Ctrl+F5) pour lancer, arrêter et relancer l'application du projet
 - Explorateur de tests (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`, JUnit par Maven ou Gradle) avec la couverture dans la marge
 - Panneau inférieur à onglets : **Terminal**, **Problèmes** (filtres par gravité, texte ou fichier actif, avec *Corriger avec Claude*), **Sortie du serveur de langage** et **Console de débogage**

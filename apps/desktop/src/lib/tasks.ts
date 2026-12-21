@@ -7,6 +7,7 @@ import { fs } from "./ipc";
 import { diagnostics, type LspDiagnostic, setTaskDiagnostics } from "./lsp";
 import { notifyInfo, notifyWarning } from "./notify";
 import { absoluteFrom, relativeTo } from "./paths";
+import { type DotnetProject, frameworkTasks, isDotnetProject, jsFramework, NESTED_FILES, ROOT_FILES } from "./frameworkLogic";
 import {
   artisanTasks,
   cargoTasks,
@@ -23,6 +24,7 @@ import {
   parseProblems,
   type Task,
   tasksJsonTasks,
+  taskTitle,
 } from "./taskLogic";
 import { closePane, defaultProfile, loadProfiles, openTerminal, type Pane } from "./terminals";
 import { openPick, showPanel } from "./ui";
@@ -38,28 +40,59 @@ function composeFile(names: string[]): string | null {
   return COMPOSE_FILES.find((f) => names.includes(f)) ?? names.find((n) => /^(docker-)?compose\.[\w.-]+\.ya?ml$/.test(n)) ?? null;
 }
 
+/** Projets .NET à la racine, ou à un ou deux niveaux sous une solution (src/Api/Api.csproj). */
+async function dotnetProjects(root: string, files: string[], dirs: string[]): Promise<DotnetProject[]> {
+  const at = (n: string) => `${root}${sep(root)}${n.replace(/\//g, sep(root))}`;
+  const rootProjects = files.filter(isDotnetProject);
+  const paths = [...rootProjects];
+  if (!rootProjects.length && files.some((f) => /\.slnx?$/.test(f))) {
+    const candidates = dirs.filter((d) => !d.startsWith(".") && !/^(bin|obj|node_modules)$/.test(d)).slice(0, 40);
+    for (const dir of candidates) {
+      const entries = await fs.listDir(at(dir)).catch(() => []);
+      paths.push(...entries.filter((e) => !e.isDir && isDotnetProject(e.name)).map((e) => `${dir}/${e.name}`));
+      if (dir === "src" || dir === "apps")
+        for (const sub of entries.filter((e) => e.isDir).slice(0, 40)) {
+          const inner = await fs.listDir(sub.path).catch(() => []);
+          paths.push(...inner.filter((e) => !e.isDir && isDotnetProject(e.name)).map((e) => `${dir}/${sub.name}/${e.name}`));
+        }
+    }
+  }
+  const out: DotnetProject[] = [];
+  for (const path of paths.slice(0, 40)) out.push({ path, text: (await read(at(path))) ?? "" });
+  return out;
+}
+
 export async function detectTasks(root: string): Promise<Task[]> {
-  const names = (await fs.listDir(root).catch(() => [])).filter((e) => !e.isDir).map((e) => e.name);
+  const entries = await fs.listDir(root).catch(() => []);
+  const names = entries.filter((e) => !e.isDir).map((e) => e.name);
   const at = (n: string) => `${root}${sep(root)}${n}`;
+  // Environnements virtuels Python : reconnus à leur pyvenv.cfg, même ignorés par git (donc absents de la liste).
+  const VENVS = [".venv", "venv", "env"];
+  const dirs = entries.filter((e) => e.isDir && !VENVS.includes(e.name)).map((e) => e.name);
+  for (const venv of VENVS) if ((await read(at(`${venv}${sep(root)}pyvenv.cfg`))) !== null) dirs.push(venv);
   const out: Task[] = [];
   for (const dir of [".atlas", ".vscode"]) {
     const text = await read(at(`${dir}${sep(root)}tasks.json`));
     if (text) out.push(...tasksJsonTasks(text, root, `${dir}/tasks.json`));
   }
-  if (names.includes("package.json")) {
-    const text = await read(at("package.json"));
-    if (text) out.push(...npmTasks(text, packageManager(names)));
+  const text: Record<string, string> = {};
+  for (const f of ROOT_FILES) if (names.includes(f)) text[f] = (await read(at(f))) ?? "";
+  for (const f of NESTED_FILES) if (dirs.includes(f.split("/")[0])) {
+    const content = await read(at(f.replace("/", sep(root))));
+    if (content !== null) text[f] = content;
   }
-  if (names.includes("composer.json")) {
-    const text = await read(at("composer.json"));
-    if (text) out.push(...composerTasks(text));
+  if (text["package.json"]) {
+    const framework = jsFramework(text["package.json"]) ?? undefined;
+    out.push(...npmTasks(text["package.json"], packageManager(names)).map((t) => (framework ? { ...t, framework } : t)));
   }
+  if (text["composer.json"]) out.push(...composerTasks(text["composer.json"]));
   if (names.includes("artisan")) out.push(...artisanTasks());
   if (names.includes("Cargo.toml")) out.push(...cargoTasks());
   const windows = /win/i.test(navigator.platform);
   if (names.includes("pom.xml")) out.push(...mavenTasks((await read(at("pom.xml"))) ?? "", mavenCommand(names, windows)));
   const gradleBuild = names.find((n) => n === "build.gradle" || n === "build.gradle.kts");
   if (gradleBuild) out.push(...gradleTasks((await read(at(gradleBuild))) ?? "", gradleCommand(names, windows)));
+  out.push(...frameworkTasks({ files: names, dirs, text, windows }, await dotnetProjects(root, names, dirs)));
   const compose = composeFile(names);
   if (compose) out.push(...composeTasks(compose, composeServices((await read(at(compose))) ?? "")));
   return out;
@@ -168,11 +201,11 @@ export async function pickTask(group?: Task["group"]) {
     return notifyInfo(
       group
         ? `Aucune tâche de ${group === "build" ? "compilation" : "test"} trouvée.`
-        : "Aucune tâche trouvée : package.json, composer.json, Cargo.toml, pom.xml, build.gradle, artisan, docker compose ou .vscode/tasks.json.",
+        : "Aucune tâche trouvée : package.json, pom.xml, build.gradle, Cargo.toml, manage.py, pyproject.toml, Gemfile, .csproj, pubspec.yaml, go.mod, mix.exs, Makefile, docker compose ou .vscode/tasks.json.",
     );
   openPick({
     placeholder: group ? `Tâche de ${group === "build" ? "compilation" : "test"}` : "Tâche à lancer",
-    items: tasks.map((t, i) => ({ id: String(i), label: `${t.source} : ${t.label}`, detail: t.command })),
+    items: tasks.map((t, i) => ({ id: String(i), label: taskTitle(t), detail: t.command })),
     current: lastTask ? String(tasks.findIndex((t) => t.command === lastTask!.command && t.label === lastTask!.label)) : undefined,
     onAccept: (id) => void runTask(tasks[+id]),
   });

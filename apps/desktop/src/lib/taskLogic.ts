@@ -10,7 +10,12 @@ export interface Task {
   /** run : lancement de l'application (bouton Exécuter). */
   group?: "build" | "test" | "run";
   isDefault?: boolean;
+  /** Framework détecté (Next.js, Django…), affiché à côté de l'origine. */
+  framework?: string;
 }
+
+/** Libellé d'une tâche dans les listes de choix. */
+export const taskTitle = (t: Task) => `${t.source}${t.framework ? ` (${t.framework})` : ""} : ${t.label}`;
 
 export interface TaskProblem {
   /** Tel qu'écrit dans la sortie : relatif ou absolu. */
@@ -40,7 +45,7 @@ export function packageManager(files: string[]): PackageManager {
 }
 
 const groupOf = (name: string): Task["group"] =>
-  /^(build|compile)(:|$)/.test(name) ? "build" : /^test(:|$)/.test(name) ? "test" : /^(dev|start|serve)$/.test(name) ? "run" : undefined;
+  /^(build|compile)(:|$)/.test(name) ? "build" : /^test(:|$)/.test(name) ? "test" : /^(dev|start|serve|develop|start:dev|serve:dev)$/.test(name) ? "run" : undefined;
 
 export function npmTasks(packageJson: string, pm: PackageManager): Task[] {
   let scripts: Record<string, unknown> = {};
@@ -150,7 +155,7 @@ export function tomcatTask(pom: string, mvn: string, port = 8080): Task {
 /** Configurations du bouton Exécuter, la plus probable d'abord ; la dernière lancée reste en tête. */
 export function runTasks(tasks: readonly Task[], last?: string): Task[] {
   const rank = (t: Task) => {
-    const i = ["spring-boot:run", "bootRun", "quarkus:dev", "dev", "serve", "start"].indexOf(t.label);
+    const i = ["spring-boot:run", "bootRun", "quarkus:dev", "runserver", "server", "phx.server", "watch", "dev", "start:dev", "develop", "serve", "start"].indexOf(t.label);
     return i < 0 ? 10 : i;
   };
   const key = (t: Task) => `${t.source}:${t.label}`;

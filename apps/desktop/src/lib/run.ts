@@ -2,6 +2,7 @@
 import { createSignal } from "solid-js";
 import { notifyInfo } from "./notify";
 import { runTasks } from "./taskLogic";
+import { taskTitle } from "./taskLogic";
 import type { Task } from "./taskLogic";
 import { detectTasks, runTask, stopTask } from "./tasks";
 import type { Pane } from "./terminals";
@@ -66,7 +67,7 @@ export async function pickRunConfiguration() {
   if (!list.length) return runProject();
   openPick({
     placeholder: "Configuration à exécuter",
-    items: list.map((t, i) => ({ id: String(i), label: `${t.source} : ${t.label}`, detail: t.command })),
+    items: list.map((t, i) => ({ id: String(i), label: taskTitle(t), detail: t.command })),
     onAccept: (id) => void runProject(list[+id]),
   });
 }

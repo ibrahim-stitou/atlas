@@ -83,6 +83,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - **70+ highlighted languages**: SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX…; `Dockerfile`, `Makefile`, `Gemfile`, `.env` recognized by name
 - **One-click language servers**: TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (docker-compose, GitHub Actions, Kubernetes schemas), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
 - Live Markdown preview, local images included
+- **Frameworks detected, ready to run**: Django, Flask, FastAPI (with the project's `.venv`, uv or Poetry), Rails, .NET (each runnable project of a solution, `dotnet watch`), Flutter and Dart, Go, Phoenix, Symfony, Deno, Swift, CMake, sbt, Zig and Makefile targets; Next.js, Nuxt, Angular, NestJS, SvelteKit, Astro, Expo… are named next to their npm scripts
 
 ### ☕ Java, Spring Boot & Jakarta EE
 - Java language server (Eclipse JDT LS) installed in one click and run with your own JDK (Java 21 or later); Maven and Gradle projects are imported automatically, Lombok included
@@ -107,7 +108,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 
 ### 🖥️ Terminal, Tasks & Tests
 - Tabbed and split terminals with PowerShell, Git Bash, WSL, and cmd profiles
-- Automatic detection of `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle, and `docker compose` tasks
+- Automatic detection of `npm`, `composer`, `cargo`, `artisan`, Maven, Gradle, and `docker compose` tasks, plus Python, Ruby, .NET, Flutter/Dart, Go, Elixir, Deno, Swift, CMake, sbt, Zig and `make`
 - **Run button** (Ctrl+F5) to start, stop, and restart the project's application
 - Test explorer (`pytest`, `PHPUnit`/`Pest`, `vitest`/`jest`, `cargo test`, JUnit via Maven or Gradle) with gutter coverage indicators
 - Tabbed bottom panel: **Terminal**, **Problems** (filter by severity, text, or active file, with *Fix with Claude*), **Language Server Output**, and **Debug Console**
