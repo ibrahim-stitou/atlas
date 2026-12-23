@@ -82,7 +82,7 @@ The result: an app that launches fast, uses minimal resources, and leaves room f
 - **Built-in viewer**: PDFs, images (fit, actual size, zoom, dimensions), audio and video open in a tab; other binaries show their type and first bytes, with "Open in application" and "Reveal in file explorer"
 - **70+ highlighted languages**: SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX…; `Dockerfile`, `Makefile`, `Gemfile`, `.env` recognized by name
 - **One-click language servers**: TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (docker-compose, GitHub Actions, Kubernetes schemas), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
-- Live Markdown preview, local images included
+- Live Markdown preview: local images, HTTPS images and badges (downloaded by Atlas, never loaded by the window itself); live SVG preview with zoom (Ctrl+Shift+V)
 - **Frameworks detected, ready to run**: Django, Flask, FastAPI (with the project's `.venv`, uv or Poetry), Rails, .NET (each runnable project of a solution, `dotnet watch`), Flutter and Dart, Go, Phoenix, Symfony, Deno, Swift, CMake, sbt, Zig and Makefile targets; Next.js, Nuxt, Angular, NestJS, SvelteKit, Astro, Expo… are named next to their npm scripts
 
 ### ☕ Java, Spring Boot & Jakarta EE

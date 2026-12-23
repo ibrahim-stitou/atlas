@@ -292,22 +292,41 @@ pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Image SVG : la balise `<svg` dans le premier kilo-octet (après un en-tête XML ou des commentaires).
+pub fn is_svg(bytes: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]).to_lowercase();
+    let start = head.trim_start_matches('\u{feff}').trim_start();
+    start.starts_with('<') && head.contains("<svg")
+}
+
+/// Image distante en `data:` : la fenêtre n'affiche pas d'image distante elle-même, pour
+/// qu'un contenu injecté (réponse de Claude, README) ne puisse rien envoyer à un serveur.
+fn image_data_url(url: &str, svg: bool) -> Result<String, String> {
+    use base64::Engine;
+    if !is_https(url) {
+        return Err(format!("adresse refusée (HTTPS seulement) : {url}"));
+    }
+    let bytes = fetch(url, 3 * 1024 * 1024, false, 30)?;
+    let mime = image_type(&bytes)
+        .or_else(|| (svg && is_svg(&bytes)).then_some("image/svg+xml"))
+        .ok_or("ce fichier n'est pas une image reconnue")?;
+    Ok(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&bytes)
+    ))
+}
+
 /// Capture d'écran d'une fiche, en `data:` (le panneau n'affiche pas d'image distante).
 #[tauri::command]
 pub async fn extension_index_image(url: String) -> CmdResult<String> {
-    use base64::Engine;
-    blocking(move || {
-        if !is_https(&url) {
-            return Err(format!("adresse refusée (HTTPS seulement) : {url}"));
-        }
-        let bytes = fetch(&url, 3 * 1024 * 1024, false, 30)?;
-        let mime = image_type(&bytes).ok_or("ce fichier n'est pas une image reconnue")?;
-        Ok(format!(
-            "data:{mime};base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(&bytes)
-        ))
-    })
-    .await?
+    blocking(move || image_data_url(&url, false)).await?
+}
+
+/// Image HTTPS de l'aperçu Markdown (badges SVG compris), en `data:`. Dans une balise
+/// `<img>`, un SVG n'exécute pas de script.
+#[tauri::command]
+pub async fn markdown_image(url: String) -> CmdResult<String> {
+    blocking(move || image_data_url(&url, true)).await?
 }
 
 /// L'index des extensions, JSON brut.
@@ -452,6 +471,17 @@ mod tests {
         assert!(e.contains("SHA-256"));
         assert!(check_package(&bytes, "acme.autre", "0.4.0", &sha).is_err());
         assert!(check_package(&bytes, "acme.hello", "0.5.0", &sha).is_err());
+    }
+
+    #[test]
+    fn reconnait_un_svg() {
+        assert!(is_svg(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"));
+        assert!(is_svg(
+            "\u{feff}<?xml version=\"1.0\"?>\n<!-- badge -->\n<SVG width=\"20\">".as_bytes()
+        ));
+        assert!(!is_svg(b"<html><body>404</body></html>"));
+        assert!(!is_svg(b"texte <svg> plus loin"));
+        assert!(!is_svg(b"\x89PNG\r\n\x1a\n"));
     }
 
     #[test]

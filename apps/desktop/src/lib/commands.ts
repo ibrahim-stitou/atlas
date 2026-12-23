@@ -417,7 +417,7 @@ export const commands: Command[] = [
   },
   {
     id: "view.markdownPreview",
-    title: "Affichage : aperçu Markdown",
+    title: "Affichage : aperçu Markdown ou SVG",
     keys: "Ctrl+Shift+V",
     matches: (e) => key(e, "v", true),
     run: () => (secondary()?.kind === "preview" ? closeSecondary() : openSecondary("preview")),

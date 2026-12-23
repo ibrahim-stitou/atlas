@@ -18,6 +18,10 @@ name: Release
 # - TAURI_SIGNING_PRIVATE_KEY : contenu de la clé privée de mise à jour
 #   (`pnpm tauri signer generate`), dont la clé publique est dans tauri.conf.json ;
 # - TAURI_SIGNING_PRIVATE_KEY_PASSWORD : son mot de passe (peut être vide).
+#
+# Signature du code Windows (facultative, voir docs/SIGNATURE-WINDOWS.md) : active quand les
+# secrets AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET et les variables
+# ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE sont définis.
 
 on:
   push:
@@ -118,11 +122,39 @@ jobs:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
+      # Signature Windows par Azure Artifact Signing (ex-Trusted Signing) : l'exécutable et les
+      # installeurs sont signés avant le calcul des signatures de mise à jour. Sans configuration,
+      # l'étape ne fait rien et les installeurs restent non signés (alerte SmartScreen).
+      - name: Signature du code Windows
+        id: winsign
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          HAS_SECRET: ${{ secrets.AZURE_CLIENT_SECRET != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' }}
+        run: |
+          if [ -z "$ENDPOINT" ] || [ -z "$ACCOUNT" ] || [ -z "$PROFILE" ] || [ "$HAS_SECRET" != "true" ]; then
+            echo "::notice::Signature Windows non configurée : installeurs non signés."
+            exit 0
+          fi
+          cargo install trusted-signing-cli --locked
+          node -e '
+            const [endpoint, account, profile] = process.argv.slice(1);
+            const signCommand = `trusted-signing-cli -e ${endpoint} -a ${account} -c ${profile} -d Atlas %1`;
+            require("fs").writeFileSync("apps/desktop/src-tauri/tauri.sign.json", JSON.stringify({ bundle: { windows: { signCommand } } }));
+          ' "$ENDPOINT" "$ACCOUNT" "$PROFILE"
+          echo "args=--config src-tauri/tauri.sign.json" >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Identifiants Azure lus par trusted-signing-cli (inutilisés si la signature est désactivée).
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_SECRET || '' }}
           # Signature macOS : quand un compte Apple Developer sera disponible, ajouter ici
           # APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
           # APPLE_ID, APPLE_PASSWORD et APPLE_TEAM_ID depuis les secrets du dépôt.
@@ -134,7 +166,7 @@ jobs:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           # Windows : mise à jour par l'installeur NSIS (installation par utilisateur).
           updaterJsonPreferNsis: true
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ steps.winsign.outputs.args }}
       # Moteur des extensions avec code : téléchargé par Atlas à la demande (pas dans l'installeur),
       # signé avec la clé des mises à jour ; Atlas refuse un binaire dont la signature ne correspond pas.
       - name: Moteur des extensions (atlas-ext-host)

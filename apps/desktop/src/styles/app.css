@@ -496,6 +496,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .secondary-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 2px 10px; font-size: 12px; border-bottom: 1px solid var(--border); background: var(--bg-alt); }
 .secondary-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .split-editor { flex: 1; min-height: 0; }
+.svg-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.svg-preview-bar { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--border); color: var(--fg); font-size: 12px; }
+.svg-preview-bar > span:first-child { flex: 1; }
+.svg-preview-stage { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 16px; background-color: #fff; background-image: linear-gradient(45deg, #e6e6e6 25%, transparent 25%, transparent 75%, #e6e6e6 75%), linear-gradient(45deg, #e6e6e6 25%, transparent 25%, transparent 75%, #e6e6e6 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.svg-preview-stage img { margin: auto; max-width: none; }
 .markdown-preview { flex: 1; min-height: 0; overflow: auto; padding: 16px 28px; font-family: var(--font-ui); font-size: 14px; line-height: 1.6; color: var(--fg-strong); }
 .markdown-preview h1, .markdown-preview h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
 .markdown-preview a { color: var(--accent); }

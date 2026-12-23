@@ -82,7 +82,7 @@ Résultat : une application qui démarre vite, consomme peu, et laisse la place 
 - **Visionneuse intégrée** : PDF, images (zoom, taille réelle, dimensions), audio et vidéo s'ouvrent dans un onglet ; les autres binaires montrent leur type et leurs premiers octets, avec « Ouvrir dans l'application » et « Afficher dans l'explorateur »
 - **Plus de 70 langages colorés** : SQL (PostgreSQL, MySQL, SQL Server, PL/SQL), Go, C, C++, C#, Ruby, Shell, PowerShell, Dockerfile, TOML, Lua, Dart, Swift, R, Haskell, Elixir, Clojure, Protobuf, LaTeX… ; `Dockerfile`, `Makefile`, `Gemfile`, `.env` reconnus à leur nom
 - **Serveurs de langage installables en un clic** : TypeScript, Python, Rust, Go, C/C++, Java, PHP, CSS/HTML/JSON, YAML (schémas docker-compose, GitHub Actions, Kubernetes), Bash, Dockerfile, SQL, TOML, Svelte, C#, Ruby, Dart, Lua
-- Aperçu Markdown en direct, images locales comprises
+- Aperçu Markdown en direct : images locales, images HTTPS et badges (téléchargés par Atlas, jamais chargés par la fenêtre elle-même) ; aperçu SVG en direct avec zoom (Ctrl+Maj+V)
 - **Frameworks détectés, prêts à lancer** : Django, Flask, FastAPI (avec le `.venv` du projet, uv ou Poetry), Rails, .NET (chaque projet exécutable d'une solution, `dotnet watch`), Flutter et Dart, Go, Phoenix, Symfony, Deno, Swift, CMake, sbt, Zig et les cibles d'un Makefile ; Next.js, Nuxt, Angular, NestJS, SvelteKit, Astro, Expo… sont nommés à côté de leurs scripts npm
 
 ### ☕ Java, Spring Boot et Jakarta EE

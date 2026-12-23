@@ -202,6 +202,7 @@ pub fn run() {
             ext_index::extension_install_index,
             ext_index::extension_index_details,
             ext_index::extension_index_image,
+            ext_index::markdown_image,
             extensions::extension_open_vsx_search,
             ext_host::extension_run_command,
             ext_host::extension_activate,
